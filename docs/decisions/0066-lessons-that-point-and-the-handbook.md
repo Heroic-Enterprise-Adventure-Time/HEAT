@@ -1,0 +1,93 @@
+# 0066: Lessons that point, accomplished by doing, and the Handbook that lists them
+
+- **Status:** Decided; not built: the catalog, the record, the Handbook and the header's question mark by Issue-451, the pointer and the camp's lessons by Issue-452, the battle's lessons by Issue-453. The lessons' lines are first words, to be changed by looking.
+- **Date:** 2026-11-28
+- **Settles:** Issue-450: how a new player is led into the game, and how a feature is introduced to a player who is already playing. The owner asked for a tutorial that can be turned on and off, that tracks which lessons have and have not been accomplished, whose progress can be reset one lesson at a time, and that takes a new lesson in the middle of the existing progression. The owner's calls of 2026-11-28, in a design session.
+- **Amends:** 0061, "the header bar keeps its four items": the Handbook's question mark is a fifth, from Issue-451 on.
+
+## Decision
+
+**A catalog of lessons, each placed by its own condition and not by a position in a sequence.** A lesson has six fields:
+
+| Field | What it is |
+| --- | --- |
+| Title | Its name in the Handbook's list |
+| Line | The one sentence the page shows, which may take a name from what made the lesson relevant, such as the facility's |
+| Relevant when | A test over the player's data and the page; the lesson prompts only while it is true |
+| Points at | A trail of page elements; the mark is on the furthest one on the page |
+| Done when | An event the page sees, when the action succeeds |
+| Already true | A test over the player's data that credits the lesson with no event; some lessons have none |
+
+A lesson added later is one more entry with its own "relevant when", which is true for whoever has reached that point, a new player or one who has played for months. No other entry changes, and no player's record is migrated.
+
+**A lesson is accomplished by doing, not by being shown.** Its event counts whether or not the lesson was prompting, so a player who finds a control alone is never taught it. "Already true" credits a player who did the thing before the lessons existed, or in another browser. Where it can, a lesson teaches an action that can be done again, "build a facility" and not "build the mine", so that a lesson that was reset can be accomplished again.
+
+**A lesson's state is one of three: done, put away, or not yet.** It is done when its event was seen, or when it is already true and was not reset. Every prompt can be put away by hand, and "put away" is a state of its own, so the list never says the player did what they dismissed. A reset clears both for that one lesson and stops "already true" from crediting it, so it waits for its event.
+
+**A lesson points and never blocks.** The pointer is two things: a mark on the target itself, a ring on a menu entry, a button or a tile, which does not rest on motion alone; and one short line at the top of the content area's panel, with "Put away" and "Turn off tips". Nothing is locked while a lesson prompts. The pointer is not a bubble that floats over the regions, which decision 0065 keeps for the dialog. A target is an element of the page, never a spot in the scene: every facility in the scene is in the menu too.
+
+**A lesson points along a trail.** From another panel the mark is on the menu's entry; on the right panel it is on the button.
+
+**One prompt shows at a time:** the first lesson in the catalog's order that is relevant, not done and not put away, and none while the switch is off. The order is a priority among the lessons that are relevant, not a sequence. The first progression (decision 0031) is carried by "relevant when" reading the camp's stock: "You can build the Mine now" is what leads a new player from one step to the next.
+
+**One switch turns the prompts off and on** and leaves the record as it is. It is in the Handbook, and on every prompt's line.
+
+**The record is the browser's, under a key that names the player's id.** It holds the switch, and for each lesson whether its event was seen, whether it was put away and whether it was reset. A lesson's id is every player's, so a key with no player in it would give two players who share a browser one record. What this gives up: the record does not follow the player to another browser or device, and it goes when the browser's data is cleared. There, "already true" still credits what the player's data shows, and the lessons that have no such test prompt once more, each until the player next does the thing. The owner accepted that, to start; the record can move to the hub later without changing what the page does.
+
+**The Handbook is a page of its own at `/handbook`,** outside any camp as `/adventure` is, with the lessons as its first section, `/handbook/lessons`: the switch, and every lesson with its state and a reset. It is shaped to take more sections, recipes, a bestiary, an encyclopedia, each a design of its own and none designed here.
+
+**Its door is a fifth item in the header bar,** a small yellow question mark, so that it opens from a battle's page too. `docs/design/game.md`, "The page", gave the bar four items and "nothing more".
+
+**A warning is not a lesson.** Something to know with nothing to do, such as what a job is likely to do to a lone villager, belongs in the job's description, and there will be few: failing, working out what went wrong and changing the party is part of the game.
+
+**The catalog is a plain module in the client,** because its targets are the page's elements and the hub has no part while the record is the browser's. The record is a service with signals, as `docs/standards/angular.md` reads today.
+
+### The first lessons
+
+In the catalog's order.
+
+| Title | Line | Relevant when | Points at | Done when | Already true |
+| --- | --- | --- | --- | --- | --- |
+| Recruit a hero | "Recruit your first hero. A villager joins for nothing." | The camp has no living hero and a free slot | Heroes hall in the menu, then the villager's Recruit | A recruit succeeds | The player has ever had a hero |
+| Send a party | "Send a hero on a job." | A living hero at the camp, no open adventure | Job board, the board's first job, a hero tile, Depart | An adventure starts | A hero has XP, a camp holds a resource, an adventure is open, or an unlock is held |
+| Watch a battle | "The battle plays itself. Pause it or speed it up." | On the adventure's page, the run not over | The playback group | Pause or a speed is pressed | None |
+| Pay for a hero | "You can pay for another hero now." | The stock meets a recruit's cost and the hall has room | Heroes hall, then that Recruit | A paid recruit succeeds | The player has had two heroes or more |
+| Build | "You can build the Mine now." | The stock meets the cost of a facility or of a level | That facility in the menu, then Build | A build succeeds | Any facility above the level it starts at |
+| A facility's jobs | "The Mine posts jobs of its own." | A built facility that posts jobs, none of its jobs started | That facility, its first job, Depart | A facility's job starts | None |
+| Force an action | "Pick a hero's next action." | In a fight, a hero alive | A hero's ability buttons | An action is forced | None |
+| Retreat | "The party is in trouble. A retreat keeps what dropped." | In a fight, a hero down or badly hurt | Retreat | Retreat is ordered | None |
+| Retire a hero | "Nobody is left. Retire a hero to make room." | No living hero, the hall full | Heroes hall, a dead hero's tile, Retire | A retire succeeds | The player has a retired hero |
+
+The lessons are fewer than the first progression's steps, because three of its six steps are a recruit. Retreat is relevant only when the party is in trouble, because ordering one costs the job's pay and cannot be done for practice. "Send a party"'s test is one-sided: where it is true the player has certainly started a job, and a player it misses is prompted until their next one.
+
+**The build is three issues, in this order:** the catalog, the record, the Handbook and its door, with the six camp lessons listed and nothing prompting (Issue-451); the pointer, and the camp's lessons prompting (Issue-452); the battle's three lessons (Issue-453), which are also the first added to a catalog that players already have a record against.
+
+## Considered and not chosen
+
+- **A scripted first-run sequence,** a fixed chain of steps with the rest of the page locked, whose progress is the step reached. A lesson cannot be put into the middle of a chain without deciding what every player past that point has seen, and "off" means skipping all of it.
+- **Hints that are accomplished by being shown.** The record would say what the page said, not what the player can do, and a reset would only show the words again.
+- **A reference alone, or "new" badges alone.** A book of entries that unlock as features are reached does not get a new player moving, and a badge on what has not been opened teaches nothing. The Handbook is the first of these beside the lessons, not in place of them.
+- **No system, the content teaching by itself.** It does already: the first job cannot be failed, each step is paid by one run of the job before it (decision 0031), and a disabled button says why. That stays. It does not say what to do next, and it does not say that a battle can be paused or a hero told what to do.
+- **A lesson for each step of the first progression.** Three steps are the same action, and a lesson named for one facility could not be done again after a reset.
+- **Blocking the page while a lesson prompts,** with a spotlight on the one control. The owner's call: point only. A battle plays itself, and a page that stops the player from doing anything else is the heaviest part of a scripted tutorial.
+- **A bubble beside the target, floating over the regions.** The regions never overlap, and the one thing that stands over them is a dialog, which waits to be put away (decision 0065); a prompt does not wait.
+- **A pointer into the scene.** It would need the scene's coordinates at every scale, for a facility the menu already lists.
+- **The record in the hub,** an item for each lesson in the player's collection as an unlock has (decision 0059). It would follow the player to every device. It needs a key, a write and a field in the schema for something the page can mostly work out from the player's data. The owner's call: the browser to start, and move it if that proves wrong.
+- **A key with no player in it,** as a job's last party has (decision 0064). That key is safe because a hero's id is the player's own; a lesson's id is not.
+- **The Handbook's door as a last entry in the facility menu,** with the Handbook a panel under the camp. It was the agent's lean: the bar was cut to one line on a phone by Issue-444, and a panel would leave the scene in place. The owner chose to try the bar, kept small, because a yellow question mark is familiar. A door in the bar also opens from a battle's page, which has no menu, and the menu stays the scene's list of facilities.
+- **Warnings as lessons.** A lone villager sent to the wolves dies in every run of decision 0031's table, and a lesson could say so. There is nothing for the player to do that would accomplish it, and the owner wants that loss to be found: failure is part of the loop.
+- **Practising a retreat.** "Done when Retreat is ordered" would ask a player to give up a job's pay to clear a prompt. So the lesson is relevant only when a retreat is the right order.
+- **The catalog in the engine's content,** beside the unlocks. The engine and the hub would carry a list neither reads. The ids move there only if the record moves to the hub.
+- **NgRx SignalStore for the record.** Issue-204 would move the client's own state there and is not decided. The record is written as the standard reads today, and Issue-204 is told to convert it with the rest.
+
+## Facts checked
+
+- What the page reads of the player, from `packages/client/src/app/graphql/me.graphql`, `camp-fields.graphql` and `hero-fields.graphql` on 2026-11-28: each camp's facilities with their levels, its holdings and its counts of active and living heroes; each hero's level, XP, status and when it was recruited and retired; the open adventure; the unlocks. It holds no count of adventures and nothing that says which facility posted a job. So "Send a party" is credited from XP, a holding, an open adventure or an unlock, and "A facility's jobs" has no "already true".
+- The client keeps two things in the browser's local storage already: a job's last party (`camp/panels/last-party.ts`, decision 0064) and an open adventure's saved run (`adventure/run.ts`).
+- Not checked: whether `me.heroes` lists retired heroes, which "Recruit a hero" and "Retire a hero" read. The fragment asks for `retiredAt`, which suggests it; the hub's resolver was not read. Issue-451 checks it first.
+- Not measured: whether the header bar has room for a fifth item at 375 pixels with an adventure open. Adding up the paddings and gaps of `header.css` with guessed text widths says the four items come close to the full width already. Issue-451 carries a capture at that width, and the owner chooses from it between a tighter gap on a phone and the title giving way.
+- The shapes weighed, a scripted sequence, hints, guided objectives, an adaptive tutor, a reference and badges, are the common ones. The games named for each in the session were named from memory and not checked, so none is named here.
+
+## Where it is described
+
+`docs/design/game.md`, "The Handbook and its lessons" and "The page"; `docs/architecture/overview.md`, "Build order"; Issue-450, and the build issues Issue-451, Issue-452 and Issue-453.
