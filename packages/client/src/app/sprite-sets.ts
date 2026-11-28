@@ -13,8 +13,14 @@
 
 /** The clips of a set of each kind: a clip of several frames is `<clip>-0` on, and one of a single frame is its name alone. */
 export const SET_CLIPS = {
-  /** A hero or a monster: the camp's stills and walks, and the battle's clips, which face east. */
+  /** A hero: the camp's stills and walks, and the battle's clips, which face east. */
   figure: ['still-south', 'still-east', 'still-north', 'still-west', 'walk-south', 'walk-east', 'walk-north', 'stance-east', 'act-east', 'hit-east', 'down-east'],
+  /**
+   * A monster: the battle's clips alone, which face east and are mirrored for
+   * the other side. A monster is never in the camp, so it has no walk to the
+   * south or the north and no still facing them (assets.md, rule 28).
+   */
+  monster: ['walk-east', 'stance-east', 'act-east', 'hit-east', 'down-east'],
   prop: ['standing', 'hit', 'down'],
   weapon: ['swing'],
   /**
@@ -48,5 +54,5 @@ export const PORTRAIT = { clip: 'still-south', side: 24, scale: 2 } as const sat
 export const FRAMES = ['panel', 'primary', 'region', 'secondary'] as const;
 
 /** The areas under `art/` whose sets are packed, each served under `/art/<area>/<set>`, and the kind of set it holds. */
-export const PACKED_AREAS = { heroes: 'figure', monsters: 'figure', props: 'prop', weapons: 'weapon', fonts: 'font' } as const satisfies Record<string, SetKind>;
+export const PACKED_AREAS = { heroes: 'figure', monsters: 'monster', props: 'prop', weapons: 'weapon', fonts: 'font' } as const satisfies Record<string, SetKind>;
 export type PackedArea = keyof typeof PACKED_AREAS;

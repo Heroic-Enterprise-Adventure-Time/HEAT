@@ -18,7 +18,7 @@
 //     "waivers"?: [{ "check": "hit east: height drifts", "date": "...", "note": "..." }],
 //     "animations": { "walk": { "groupId": "...", "source"?: "<PixelLab name>",
 //                               "calls": [{ "directions": ["south"], "generations": 3, "date"?: "...", "note"?: "..." }] } } }
-// A monster's record says "kind": "monster" and lists "monsters" in place of "classes" and "presentation", and
+// A monster's record says "kind": "monster", which writes the east still and the east-facing animations alone, and lists "monsters" in place of "classes" and "presentation", and
 // may give "characterParameters" that differ from rule 8 (a quadruped's body_type and template). Each of its
 // animations may name its own "template" and "mode", or "mode": "v3" with its "actionDescription", and its
 // "frames" and, for act, its "holdFrame", where they differ from rule 11's (rule 28). Either kind may list the
@@ -41,7 +41,7 @@ const SET = {
   hit: { directions: ["east"], frames: 6 },
   down: { directions: ["east"], frames: 7, falls: true }, // the figure falls, so its height is meant to change
 };
-const STILLS = ["south", "east", "north", "west"];
+const ROTATIONS = ["south", "east", "north", "west"];
 const MAX_DRIFT = 2; // px of figure height across one animation, rule 13
 const FAR = 48; // RGB distance from the nearest rotation colour beyond which a colour is a stray, not a shade
 
@@ -60,6 +60,11 @@ if (!values.character || !values.out) {
   process.exit(2);
 }
 const record = values.record ? JSON.parse(readFileSync(values.record, "utf8")) : null;
+// A monster is drawn only in battle, facing east, so its set is its east still and its animations facing east
+// (rule 28): its walk has no south or north. Every rotation still gives the colours the checks compare against.
+const monster = record?.kind === "monster";
+if (monster) SET.walk.directions = ["east"];
+const STILLS = monster ? ["east"] : ROTATIONS;
 for (const [name, spec] of Object.entries(SET)) spec.frames = record?.animations?.[name]?.frames ?? spec.frames;
 const sourceName = Object.fromEntries(Object.keys(SET).map((n) => [n, record?.animations?.[n]?.source ?? n]));
 for (const pair of values.source) {
@@ -232,10 +237,11 @@ const write = (file, bytes, from) => {
 };
 
 const rotations = {};
-for (const d of STILLS) {
+for (const d of ROTATIONS) {
   const path = state.frames.rotations[d];
   if (!path) { failures.push(`no ${d} rotation`); continue; }
   rotations[d] = decodePng(zip.get(path));
+  if (!STILLS.includes(d)) continue;
   if (d === "west" && values["mirror-west"]) {
     const east = zip.get(state.frames.rotations.east);
     write("still-west.png", encodePng(mirror(decodePng(east))));
@@ -337,7 +343,6 @@ const TEMPLATES = { walk: "walking", stance: "fight-stance-idle-8-frames", act: 
 
 if (record) {
   const set = values.out.split(/[\\/]/).filter(Boolean).pop();
-  const monster = record.kind === "monster";
   // A set made before the engine has it names no monster or class, so its tags cannot be derived: they are given.
   if (record.madeFor && !record.tags) throw new Error("a record with madeFor gives its PixelLab tags in full");
   const total = (calls) => calls.reduce((n, c) => n + c.generations, 0);

@@ -24,8 +24,10 @@ const Feet = z.record(z.string(), z.number());
 
 /** What the build writes about a set of each kind, checked where it is read (angular.md, rule 4). */
 const SET_SCHEMAS = {
-  /** A hero's or a monster's set: its act's frame held until the action resolves (assets.md, rules 11 and 28). */
+  /** A hero's set: its act's frame held until the action resolves (assets.md, rule 11). */
   figure: z.object({ kind: z.literal('figure'), feet: Feet, actHold: z.number() }),
+  /** A monster's set: the same, for its east-facing clips alone (rule 28). */
+  monster: z.object({ kind: z.literal('monster'), feet: Feet, actHold: z.number() }),
   /** A prop's set: for a down that fades, the top row of its last frame's picture, above which it fades (rule 30). */
   prop: z.object({ kind: z.literal('prop'), feet: Feet, fadeAbove: z.nullable(z.number()) }),
   /** A weapon's set: its swing's hold frame, each frame's grip, and for a bow its frames' lengths and nocks (rule 33). */
@@ -43,7 +45,7 @@ type SetFacts = { readonly [Kind in SetKind]: z.output<(typeof SET_SCHEMAS)[Kind
 /** The same schemas, each as the schema of its kind's facts, which is how a kind not yet known is looked up. */
 const SCHEMA_OF: { readonly [Kind in SetKind]: z.ZodMiniType<SetFacts[Kind]> } = SET_SCHEMAS;
 
-/** Where a set of this kind is under `/art`: `heroes/<set>` or `monsters/<set>` for a figure. */
+/** Where a set of this kind is under `/art`: `heroes/<set>` for a figure, `monsters/<set>` for a monster. */
 export type SetPath<Kind extends SetKind> = `${{ [Area in PackedArea]: (typeof PACKED_AREAS)[Area] extends Kind ? Area : never }[PackedArea]}/${string}`;
 
 export interface SpriteSet<Kind extends SetKind> {

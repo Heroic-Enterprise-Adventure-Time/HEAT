@@ -110,6 +110,15 @@ test("packSet refuses a set with fewer frames than its provenance says, naming t
   );
 });
 
+test("packSet takes a monster's east-facing clips alone, holds its act and counts its frames by direction", () => {
+  const frames = figure().filter((f) => !/^still-|^walk-(south|north)-/.test(f.name));
+  const { json } = packSet({ set: "monsters/test", kind: "monster", frames, provenance: figureProvenance });
+  assert.deepEqual([json.set.kind, json.set.actHold], ["monster", 2]);
+  assert.deepEqual(Object.keys(json.animations).sort(), [...SET_CLIPS.monster].sort());
+  const short = { animations: { walk: { directions: ["east"], framesPerDirection: 4 } } };
+  assert.throws(() => packSet({ set: "monsters/test", kind: "monster", frames, provenance: short }), /^Error: monsters\/test: walk-east has 3 frames, and its provenance says 4$/);
+});
+
 test("packSet refuses a set without a clip the scenes ask for, naming the set and the clip", () => {
   const frames = figure().filter((f) => f.name !== "act-east-0" && f.name !== "still-west");
   assert.throws(
