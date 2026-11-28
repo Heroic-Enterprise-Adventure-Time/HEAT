@@ -1,6 +1,6 @@
 # 0066: Lessons that point, accomplished by doing, and the Handbook that lists them
 
-- **Status:** Decided; not built: the catalog, the record, the Handbook and the header's question mark by Issue-451, the pointer and the camp's lessons by Issue-452, the battle's lessons by Issue-453. The lessons' lines are first words, to be changed by looking.
+- **Status:** Decided; not built: the catalog, the record, the Handbook and the header's question mark by Issue-451, the pointer and the camp's lessons by Issue-452, the battle's lessons by Issue-453.
 - **Date:** 2026-11-28
 - **Settles:** Issue-450: how a new player is led into the game, and how a feature is introduced to a player who is already playing. The owner asked for a tutorial that can be turned on and off, that tracks which lessons have and have not been accomplished, whose progress can be reset one lesson at a time, and that takes a new lesson in the middle of the existing progression. The owner's calls of 2026-11-28, in a design session.
 - **Amends:** 0061, "the header bar keeps its four items": the Handbook's question mark is a fifth, from Issue-451 on.
@@ -34,9 +34,11 @@ A lesson added later is one more entry with its own "relevant when", which is tr
 
 **The record is the browser's, under a key that names the player's id.** It holds the switch, and for each lesson whether its event was seen, whether it was put away and whether it was reset. A lesson's id is every player's, so a key with no player in it would give two players who share a browser one record. What this gives up: the record does not follow the player to another browser or device, and it goes when the browser's data is cleared. There, "already true" still credits what the player's data shows, and the lessons that have no such test prompt once more, each until the player next does the thing. The owner accepted that, to start; the record can move to the hub later without changing what the page does.
 
-**The Handbook is a page of its own at `/handbook`,** outside any camp as `/adventure` is, with the lessons as its first section, `/handbook/lessons`: the switch, and every lesson with its state and a reset. It is shaped to take more sections, recipes, a bestiary, an encyclopedia, each a design of its own and none designed here.
+**The Handbook is a page of its own at `/handbook`,** outside any camp as `/adventure` is, with the lessons as its first section, `/handbook/lessons`: the switch, and every lesson with its state and a reset. It is shaped to take more sections, recipes, a bestiary, an encyclopedia, each a design of its own and none designed here. The routes and the comment that lists the page's addresses are `packages/client/src/app/app.routes.ts`, which `/handbook` joins.
 
-**Its door is a fifth item in the header bar,** a small yellow question mark, so that it opens from a battle's page too. `docs/design/game.md`, "The page", gave the bar four items and "nothing more".
+**Below the header bar the Handbook's page is one framed region,** at a width that reads well, on a wide window and a phone alike, with a link back to the camp. It has no scene, no facility menu and no bottom nav: it is a place to read, and nothing on it is done in a camp.
+
+**Its door is a fifth item in the header bar,** a small yellow question mark, so that it opens from a battle's page too. `docs/design/game.md`, "The page", gave the bar four items and "nothing more". The four are drawn by `packages/client/src/app/header/header.html`, laid out in one line by `header.css`, whose rules for a phone were written for four, and tested by `header.spec.ts`; Issue-451 changes all three.
 
 **A warning is not a lesson.** Something to know with nothing to do, such as what a job is likely to do to a lone villager, belongs in the job's description, and there will be few: failing, working out what went wrong and changing the party is part of the game.
 
@@ -44,21 +46,23 @@ A lesson added later is one more entry with its own "relevant when", which is tr
 
 ### The first lessons
 
-In the catalog's order.
+In the catalog's order. Decided: the nine lessons and their order. **Working assumption,** the whole table: each lesson's line, its condition, its targets and its two tests are a first draft, which the issues that build the lessons, and looking, change.
 
 | Title | Line | Relevant when | Points at | Done when | Already true |
 | --- | --- | --- | --- | --- | --- |
-| Recruit a hero | "Recruit your first hero. A villager joins for nothing." | The camp has no living hero and a free slot | Heroes hall in the menu, then the villager's Recruit | A recruit succeeds | The player has ever had a hero |
+| Recruit a hero | "Recruit your first hero. A villager joins for nothing." | The camp recruits the villager, and has no living hero and a free slot | Heroes hall in the menu, then the villager's Recruit | A recruit succeeds | The player has ever had a hero |
 | Send a party | "Send a hero on a job." | A living hero at the camp, no open adventure | Job board, the board's first job, a hero tile, Depart | An adventure starts | A hero has XP, a camp holds a resource, an adventure is open, or an unlock is held |
 | Watch a battle | "The battle plays itself. Pause it or speed it up." | On the adventure's page, the run not over | The playback group | Pause or a speed is pressed | None |
-| Pay for a hero | "You can pay for another hero now." | The stock meets a recruit's cost and the hall has room | Heroes hall, then that Recruit | A paid recruit succeeds | The player has had two heroes or more |
-| Build | "You can build the Mine now." | The stock meets the cost of a facility or of a level | That facility in the menu, then Build | A build succeeds | Any facility above the level it starts at |
-| A facility's jobs | "The Mine posts jobs of its own." | A built facility that posts jobs, none of its jobs started | That facility, its first job, Depart | A facility's job starts | None |
+| Pay for a hero | "You can pay for another hero now." | A living hero at the camp, room in the hall, and a stock that meets the cost of a recruit the hall offers | Heroes hall, then that Recruit | A paid recruit succeeds | The player has had two heroes or more |
+| Build | "You can build the Mine now." | The camp can build a facility or a level now: the stock meets its cost, and nothing it needs first is missing | That facility in the menu, then Build | A build succeeds | Any facility above the level it starts at |
+| A facility's jobs | "The Mine posts jobs of its own." | The camp has built a facility that posts jobs, and has a living hero and no open adventure | That facility, its first job, Depart | A facility's job starts | None |
 | Force an action | "Pick a hero's next action." | In a fight, a hero alive | A hero's ability buttons | An action is forced | None |
 | Retreat | "The party is in trouble. A retreat keeps what dropped." | In a fight, a hero down or badly hurt | Retreat | Retreat is ordered | None |
-| Retire a hero | "Nobody is left. Retire a hero to make room." | No living hero, the hall full | Heroes hall, a dead hero's tile, Retire | A retire succeeds | The player has a retired hero |
+| Retire a hero | "Nobody is left. Retire a hero to make room." | The camp recruits the villager, has no living hero, and its hall is full | Heroes hall, a dead hero's tile, Retire | A retire succeeds | The player has a retired hero |
 
 The lessons are fewer than the first progression's steps, because three of its six steps are a recruit. Retreat is relevant only when the party is in trouble, because ordering one costs the job's pay and cannot be done for practice. "Send a party"'s test is one-sided: where it is true the player has certainly started a job, and a player it misses is prompted until their next one.
+
+Three conditions are narrower than they first read, each for a case the review of PR-454 found. "Pay for a hero" needs a living hero at the camp, because with none the next villager is free ("The heroes hall" in `docs/design/game.md`), and a free recruit would never clear a prompt that says "pay". "Recruit a hero" and "Retire a hero" apply only at a camp that recruits the villager, because Highcrag recruits none (decision 0059) and its hall has no Recruit to point at. "A facility's jobs" has no test of whether one of its jobs was ever started, which the player's data does not hold: it is relevant while the facility stands, and it stops prompting when the lesson is done, as every lesson does.
 
 **The build is three issues, in this order:** the catalog, the record, the Handbook and its door, with the six camp lessons listed and nothing prompting (Issue-451); the pointer, and the camp's lessons prompting (Issue-452); the battle's three lessons (Issue-453), which are also the first added to a catalog that players already have a record against.
 
