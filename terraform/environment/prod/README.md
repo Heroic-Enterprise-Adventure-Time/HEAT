@@ -12,10 +12,12 @@ HEAT's production environment, `heat.dcg-games.com` in the `heat-prod` account, 
 
 It brings prod every region of the page in the wooden 9-slice frame with a slim sign-in on the header (PR-445), an adventure's result in a dialog (PR-443), and a picked hero in sage green with a job opened on its last party (PR-442). It is a client release: the hub's code, schema and data are as the sixteenth release left them. Read back at about 11:50 UTC:
 - **Through `audit-heat-prod`:** `heat-prod-hub` is `Active` on `nodejs26.x`. It has:
+  - the code hash version 16 had, as the release pull request expected of a release that changed no hub source;
   - `HEAT_VERSION` b398d9c and `HEAT_PREVIOUS_VERSION` 9d66d55 (`v2026.11.28`);
+  - the layer `AWSOpenTelemetryDistroJs:16` and its wrapper, as the earlier releases left them;
   - `live` at version 17 and `previous` at 16, both published on `nodejs26.x`, so from this release both aliases run Node 26.
 - **From the laptop:** `/` is 200, `/config.json` reports version b398d9c, and an anonymous `POST /graphql` is 401.
-- **Not read:** the function's layer and code hash, and prod's traces after the apply. The audit sign-in expired minutes after the read-back above.
+- **The traces from prod:** `scripts/trace-report.mjs --stack heat-prod`, through `plan-heat-prod` under decision 0055's standing yes, found 9 of the 9 requests the hub logged at b398d9c after the apply traced, a submit of an adventure among them. The layer, the code hash and the traces were read after the owner refreshed the agent's sign-in, which had expired after the read-back above.
 
 The first apply, below, is kept as the record of that apply and its read-back. Later releases have changed the root since.
 
