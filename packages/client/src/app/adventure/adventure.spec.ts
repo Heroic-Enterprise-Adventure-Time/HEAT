@@ -688,6 +688,24 @@ describe("the battle's lessons on the adventure's page (Issue-453)", () => {
     expect(lessons.seen.slice(3)).toEqual([{ kind: 'force' }, { kind: 'retreat' }]);
   });
 
+  it('tells the lessons of no retreat when the party falls with none ordered, and takes none once it has fallen (Issue-460)', async () => {
+    // A lone villager against the wolves, which it does not come back from (decision 0031).
+    const wolves: AdventureView = {
+      ...adventure,
+      job: { id: 'wolves-on-the-mill-road', name: 'Wolves on the mill road', description: 'Two wolves on the road.' },
+      snapshot: { ...adventure.snapshot, jobId: 'wolves-on-the-mill-road', heroes: adventure.snapshot.heroes.filter((h) => h.unitType === 'villager') },
+    };
+    const game = fakeGame(() => ({ ...result, outcome: 'defeat', rewards: [], credited: [], lost: [] }), wolves);
+    const { run, lessons } = await renderAdventure(game);
+    await run(120_000);
+    await resultDialog('Defeat!');
+    // The page played a run the engine ends in a defeat, not only one the fake hub answered as one.
+    const log = must(game.submitted[0], 'the log the page submitted');
+    expect(replay(wolves.snapshot as AdventureSnapshot, wolves.seed, log).result.outcome).toBe('defeat');
+    expect(button('Retreat')).toBeDisabled();
+    expect(lessons.seen).toEqual([]);
+  });
+
   it("puts the prompting lesson away, and turns the tips off, from its line's buttons", async () => {
     const { user, lessons } = await renderAdventure(fakeGame());
     lessons.prompt.set(WATCH);
