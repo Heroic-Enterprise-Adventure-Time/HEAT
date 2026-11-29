@@ -1,0 +1,173 @@
+{
+  "set": "bear-03",
+  "kind": "monster sprite set",
+  "monsters": [],
+  "madeFor": "A Millbrook wildlife monster, a heavy, tough enemy drawn larger than a hero, made before the engine has it (Issue-449). The issue that adds the bear to the engine names it in monsters.",
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "characterId": "0be8ed6c-49bf-4677-8c90-ca012080b4a6",
+    "name": "Bear 03",
+    "tags": ["heat", "monster", "bear"]
+  },
+  "character": {
+    "tool": "create_character",
+    "via": "MCP",
+    "createdAt": "2026-11-29T00:07:29.907994+00:00",
+    "parameters": {
+      "description": "big shaggy brown bear with a heavy hump at the shoulders, long dark claws, small ears, snarling, warm earthy tones, NES-era retro pixel art, few colors",
+      "mode": "standard",
+      "n_directions": 4,
+      "size": 44,
+      "view": "low top-down",
+      "outline": "single color black outline",
+      "shading": "flat shading",
+      "detail": "low detail",
+      "proportions": null,
+      "body_type": "quadruped",
+      "template": "bear"
+    },
+    "canvas": [64, 64],
+    "generations": 1,
+    "note": "A quadruped on PixelLab's bear template, made at size 44 so the battle shows it larger than a hero: rule 28. proportions applies to humanoids only."
+  },
+  "files": {
+    "still": {
+      "frames": ["still-east.png"],
+      "canvas": [64, 64],
+      "from": "the character's rotations"
+    }
+  },
+  "animations": {
+    "walk": {
+      "template": "walk-6-frames",
+      "mode": "template",
+      "via": "MCP",
+      "groupId": "e1853571-4152-447e-899b-944e068bdc08",
+      "directions": ["east"],
+      "framesPerDirection": 6,
+      "canvas": [64, 64],
+      "files": "walk-east-<0..5>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28"
+        }
+      ],
+      "generations": 1
+    },
+    "stance": {
+      "template": "idle-long",
+      "mode": "template",
+      "via": "MCP",
+      "groupId": "d3ab228b-06f6-4f5a-a6dc-bb0f2278c20b",
+      "directions": ["east"],
+      "framesPerDirection": 15,
+      "canvas": [64, 64],
+      "files": "stance-east-<0..14>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28",
+          "note": "The bear template has no idle; idle-long is its nearest, 15 frames."
+        }
+      ],
+      "generations": 1
+    },
+    "act": {
+      "actionDescription": "rears its head back and swipes forward with one front paw, claws out, then sets the paw down in its stance",
+      "mode": "v3",
+      "via": "MCP",
+      "groupId": "1431fb4e-076a-486a-b46c-4ccc3455a044",
+      "directions": ["east"],
+      "framesPerDirection": 5,
+      "canvas": [80, 80],
+      "holdFrame": 3,
+      "files": "act-east-<0..4>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28",
+          "note": "frame_count 4; frame 0 is the east rotation. It came out a lunge with the head low and the mouth open rather than the paw swipe described; the owner kept it. Hold frame 3, where the lunge lands."
+        }
+      ],
+      "generations": 1
+    },
+    "hit": {
+      "actionDescription": "flinches backward from a blow to the head, then recovers to standing",
+      "mode": "v3",
+      "via": "MCP",
+      "groupId": "8e50824d-487a-4e0a-90e7-d0999a13db75",
+      "directions": ["east"],
+      "framesPerDirection": 7,
+      "canvas": [80, 80],
+      "files": "hit-east-<0..6>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28",
+          "note": "frame_count 6; frame 0 is the east rotation"
+        }
+      ],
+      "generations": 1
+    },
+    "down": {
+      "actionDescription": "staggers, its legs give way and it collapses onto its side, lying still",
+      "mode": "v3",
+      "via": "MCP",
+      "groupId": "c44cf61d-dc9e-4756-aa49-ad68fee00f99",
+      "directions": ["east"],
+      "framesPerDirection": 7,
+      "canvas": [80, 80],
+      "files": "down-east-<0..6>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28",
+          "note": "frame_count 6; frame 0 is the east rotation"
+        }
+      ],
+      "generations": 1
+    }
+  },
+  "animationGenerations": 5,
+  "waivedChecks": [
+    {
+      "failure": "act east: height drifts 4 px",
+      "check": "act east: height drifts",
+      "date": "2026-11-28",
+      "note": "4 px: the bear drops its head to lunge, by design. Waived by the owner on sight. Rule 29."
+    },
+    {
+      "failure": "hit east: height drifts 7 px",
+      "check": "hit east: height drifts",
+      "date": "2026-11-28",
+      "note": "7 px: the bear crouches from the blow, by design. Waived by the owner on sight. Rule 29."
+    }
+  ],
+  "rejected": [
+    {
+      "name": "Bear 01",
+      "characterId": "1e6d992c-6105-4abe-9e26-3500d3517e73",
+      "description": "big shaggy brown bear with a heavy hump at the shoulders, long dark claws, small ears, snarling, warm earthy tones, NES-era retro pixel art, few colors",
+      "note": "size 32: no larger than the boar"
+    },
+    {
+      "name": "Bear 02",
+      "characterId": "cbb45921-42d2-4414-ba4d-444a20715d6a",
+      "description": "hulking grizzled brown bear, thick fur lighter at the muzzle and shoulders, broad head, mouth open showing teeth, warm earthy tones, NES-era retro pixel art, few colors",
+      "note": "size 32: no larger than the boar"
+    }
+  ],
+  "verified": "Every PNG here is byte-identical to the same file in PixelLab's own export of the character (export version 3.1, 2026-11-29)."
+}
