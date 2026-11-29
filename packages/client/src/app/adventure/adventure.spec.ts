@@ -692,7 +692,7 @@ describe("the battle's lessons on the adventure's page (Issue-453)", () => {
     const { user, lessons } = await renderAdventure(fakeGame());
     lessons.prompt.set(WATCH);
     await user.click(await screen.findByRole('button', { name: 'Put away' }));
-    await user.click(button('Turn off tips'));
+    await user.click(button('Tips off'));
     expect(lessons.putAway).toEqual(['watch-a-battle']);
     expect(lessons.tips).toEqual([false]);
   });

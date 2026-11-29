@@ -16,7 +16,7 @@
 } @else if (byCaravan(); as words) {
   <p class="note">{{ words }}</p>
 } @else {
-  <p>No living heroes.</p>
+  <p>{{ noLiving() }}</p>
 }
 
 @if (game.onTheWay().length > 0) {

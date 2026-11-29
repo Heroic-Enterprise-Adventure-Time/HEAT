@@ -203,7 +203,7 @@ describe('Camp', () => {
     const { router, scene, user, lessons } = await renderCamp(game);
     expect(router.url).toBe('/camp/millbrook/heroes-hall');
     expect(panel().getByRole('heading', { name: 'Heroes hall', level: 2 })).toBeInTheDocument();
-    expect(panel().getByText('No living heroes.')).toBeInTheDocument();
+    expect(panel().getByText('No living heroes. A villager joins for nothing.')).toBeInTheDocument();
     expect(costOf('villager')).toEqual(['Free']);
 
     await user.click(recruitButton('villager'));
@@ -212,6 +212,17 @@ describe('Camp', () => {
     expect(lessons).toEqual([{ kind: 'recruit', unitType: 'villager' }]);
     await waitFor(() => { expect(scene.shown.at(-1)).toEqual({ heroes: [{ id: 'h1', spriteSet: 'villager-01' }], arriving: 'h1' }); });
     expect(costOf('villager')).toEqual(['timber 20']);
+  });
+
+  it('says the free villager joins for nothing while the hall has a slot for it, and with the hall full, to retire a hero', async () => {
+    const game = fakeGame([{ ...wren, status: 'DEAD' }]);
+    await renderCamp(game);
+    expect(panel().getByText('No living heroes. A villager joins for nothing.')).toBeInTheDocument();
+
+    game.offers.set([{ unitType: 'villager', cost: [], reason: 'The hall is full. Retire a hero to free a slot.' }]);
+    expect(await panel().findByText('No living heroes.')).toBeInTheDocument();
+    expect(recruit('villager').getByText('The hall is full. Retire a hero to free a slot.')).toBeInTheDocument();
+    expect(recruitButton('villager')).toBeDisabled();
   });
 
   it("shows each recruit's price beside the camp's balance, and why one cannot be had", async () => {
@@ -233,7 +244,7 @@ describe('Camp', () => {
     game.refuse = new Refusal('HallFull', 'the heroes hall is full');
     await waitFor(() => { expect(recruitButton('villager')).toBeEnabled(); });
     await user.click(recruitButton('villager'));
-    expect(await recruit('villager').findByText('The hall is full.')).toHaveRole('alert');
+    expect(await recruit('villager').findByText('The hall is full. Retire a hero to free a slot.')).toHaveRole('alert');
     expect(game.recruited).toHaveLength(2);
     expect(lessons).toEqual([{ kind: 'recruit', unitType: 'villager' }]);
     expect(recruit('fighter').queryByRole('alert')).not.toBeInTheDocument();
@@ -650,7 +661,7 @@ describe("Camp, a lesson's pointer (Issue-452)", () => {
     const { user, pointing } = await renderCamp(fakeGame([{ ...wren, status: 'DEAD' }]));
     pointing.prompt.set({
       id: 'retire-a-hero',
-      line: 'Nobody is left. Retire a hero to make room.',
+      line: 'Nobody is alive and the hall is full. Retire a hero to free a slot.',
       trail: [TARGET.menu('heroes-hall'), TARGET.hero('h1'), TARGET.retire('h1')],
     });
     await waitFor(() => { expect(panel().getByRole('link', { name: 'Wren' })).toHaveClass(MARK); });
@@ -665,7 +676,7 @@ describe("Camp, a lesson's pointer (Issue-452)", () => {
     pointing.prompt.set(RECRUIT);
     await user.click(await panel().findByRole('button', { name: 'Put away' }));
     expect(pointing.putAway).toEqual(['recruit-a-hero']);
-    await user.click(panel().getByRole('button', { name: 'Turn off tips' }));
+    await user.click(panel().getByRole('button', { name: 'Tips off' }));
     expect(pointing.tips).toEqual([false]);
   });
 });

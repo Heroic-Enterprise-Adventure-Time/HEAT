@@ -30,14 +30,14 @@ describe('LessonLine (Issue-452)', () => {
     expect(region).toHaveTextContent(/^You can build the mine now\.$/);
     expect(screen.getByRole('group', { name: 'This tip' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Put away' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Turn off tips' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tips off' })).toBeInTheDocument();
   });
 
   it('asks for the lesson to be put away and for the tips to be turned off, and does neither itself', async () => {
     const { asked, user } = await renderLine('Send a hero on a job.');
     await user.click(screen.getByRole('button', { name: 'Put away' }));
     expect(asked).toEqual({ putAway: 1, tipsOff: 0 });
-    await user.click(screen.getByRole('button', { name: 'Turn off tips' }));
+    await user.click(screen.getByRole('button', { name: 'Tips off' }));
     expect(asked).toEqual({ putAway: 1, tipsOff: 1 });
     expect(screen.getByRole('status')).toHaveTextContent(/^Send a hero on a job\.$/);
   });

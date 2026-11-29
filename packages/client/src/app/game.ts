@@ -336,7 +336,8 @@ function recruitReason(refusal: ReturnType<typeof recruitRefusal>): string | nul
     case 'HALL_LEVEL':
       return `Needs a level ${refusal.hallLevel} hall.`;
     case 'HALL_FULL':
-      return 'The hall is full.';
+      // Every time, and not by a lesson, which teaches once (Issue-458): retiring a hero, dead or living, is what frees a slot.
+      return 'The hall is full. Retire a hero to free a slot.';
     case 'INSUFFICIENT_RESOURCES':
       return `Not enough ${refusal.short.map((s) => s.material).join(' or ')}.`;
   }

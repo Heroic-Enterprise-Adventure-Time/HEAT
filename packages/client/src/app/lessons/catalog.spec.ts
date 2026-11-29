@@ -194,7 +194,7 @@ describe("a lesson's prompt (Issue-452)", () => {
   it('points a camp whose hall is full of the dead at the hall, one of the dead and its Retire', () => {
     const dead = ['h1', 'h2', 'h3', 'h4'].map((id) => newHero({ id, status: 'DEAD' }));
     expect(prompt('retire-a-hero', playerAt({ activeHeroes: 4, livingHeroes: 0 }, dead))).toEqual({
-      line: 'Nobody is left. Retire a hero to make room.',
+      line: 'Nobody is alive and the hall is full. Retire a hero to free a slot.',
       trail: [TARGET.menu('heroes-hall'), TARGET.hero('h1'), TARGET.retire('h1')],
     });
   });
