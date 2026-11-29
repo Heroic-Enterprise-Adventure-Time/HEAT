@@ -26,6 +26,7 @@ A sandbox stack has one more function, `playtest`, at `POST /playtest/grant`, wh
 - **OWASP Top 10 2021, A05 "Security Misconfiguration"** (OWASP, read 2026-11-29): its first examples include unnecessary features that are enabled or installed, such as services and pages. A route that exists only in the environment that needs it is the hardening that A05 asks for.
 - **Cognito and federated users** (Amazon Cognito developer guide, user pools with third-party identity providers, read 2026-11-29): a user who signs in through a provider is created in the pool at that first sign-in. Administrator-only creation of users (decision 0022) does not stop it.
 - **IAM and DynamoDB transactions** (Amazon DynamoDB developer guide, "Using IAM with DynamoDB transactions", read 2026-11-29): `TransactWriteItems` is authorized one item at a time, by that item's own action: `PutItem`, `UpdateItem`, `DeleteItem` or `ConditionCheckItem`. So the grant's role needs no transaction action of its own.
+- **An HTTP API with no such route** (heat-dev's API, called anonymously from the laptop on 2026-11-29): `POST /playtest/grant` answers 404 `{"message":"Not Found"}`, while `POST /graphql` without a token answers the authorizer's 401. The route is matched before any authorizer runs, so dev's and prod's 404 says only that the route is absent. On heat-sb362, the same anonymous call answered 401.
 
 ## Considered and not chosen
 
