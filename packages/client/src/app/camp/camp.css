@@ -84,6 +84,9 @@
   --mark-reach: calc(-2 * var(--border-thick));
 
   outline-color: var(--mark-on-bar);
+
+  /* The menu is always on the page, so nothing scrolls to show its entry. */
+  scroll-margin: 0;
 }
 
 .entry:focus-visible {

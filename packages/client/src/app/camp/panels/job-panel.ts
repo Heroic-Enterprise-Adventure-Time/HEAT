@@ -217,9 +217,11 @@ export class JobPanel {
   /** Whether the picks make a party that can set out: somebody picked, and for a caravan, nothing its rules refuse. */
   protected readonly canDepart = computed(() => this.picked().size > 0 && this.caravanReason() === null);
   /**
-   * What a lesson points at here (Issue-452; decision 0066): the first
-   * hero's tile while nobody is picked, since any hero makes a party, and
-   * then Depart, which is a target only once it can be pressed.
+   * What a lesson points at here (Issue-452; decision 0066): the party's
+   * heroes while nobody is picked, and then Depart, which is a target only
+   * once it can be pressed. The mark is round the list and on no one tile,
+   * because the page does not say which hero suits a job (decision 0058):
+   * a ring on the first tile sent a lumberjack to the mine's veins.
    */
   protected readonly partyTarget = computed(() => {
     const poster = this.routed.poster();

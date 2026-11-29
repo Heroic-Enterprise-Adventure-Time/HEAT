@@ -167,6 +167,8 @@ const HIGHCRAG_BOARD = jobsPostedBy('highcrag', 'job-board');
 
 /** A hero's tile in the party pick, a toggle named by the hero. */
 const tile = (name: string) => within(screen.getByRole('group', { name: 'Party' })).getByRole('button', { name });
+/** The list of the party's heroes, which a lesson's mark goes round. */
+const tiles = () => within(screen.getByRole('group', { name: 'Party' })).getByRole('list');
 const job = (name: string) => within(itemHolding('Jobs', 'link', name));
 
 describe('Job board', () => {
@@ -305,7 +307,11 @@ describe('Job board', () => {
     expect(game.started).toEqual([{ location: 'highcrag', jobId: 'ore-from-the-crag', heroIds: ['h1'] }]);
   });
 
-  it("marks a lesson's way to Depart: the job in the board's list, a hero while nobody is picked, and then Depart (Issue-452)", async () => {
+  it("marks a lesson's way to Depart: the job in the board's list, the party's heroes while nobody is picked and no one of them, and then Depart, each brought into view (Issue-452)", async () => {
+    // jsdom has no scrollIntoView: the spec gives every element one that says who was asked.
+    const shown: string[] = [];
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: function (this: HTMLElement) { shown.push(this.textContent.trim().split(/\s+/).slice(0, 4).join(' ')); } });
+    onTestFinished(() => { Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView'); });
     const { user, pointing } = await renderJobs(fakeGame(party), '/camp/millbrook/job-board');
     pointing.prompt.set({
       id: 'send-a-party',
@@ -317,14 +323,18 @@ describe('Job board', () => {
     expect(panel().getByRole('status')).toHaveTextContent('Send a hero on a job.');
 
     await user.click(panel().getByRole('link', { name: 'Pick up sticks' }));
-    await waitFor(() => { expect(tile('Wren')).toHaveClass('lesson-mark'); });
+    await waitFor(() => { expect(tiles()).toHaveClass('lesson-mark'); });
+    expect(tile('Wren')).not.toHaveClass('lesson-mark');
     expect(tile('Moss')).not.toHaveClass('lesson-mark');
     expect(depart()).toBeDisabled();
     expect(depart()).not.toHaveClass('lesson-mark');
 
     await user.click(tile('Moss'));
     await waitFor(() => { expect(depart()).toHaveClass('lesson-mark'); });
-    expect(tile('Wren')).not.toHaveClass('lesson-mark');
+    expect(tiles()).not.toHaveClass('lesson-mark');
+    await waitFor(() => { expect(shown.at(-1)).toBe('Depart'); });
+    expect(shown.filter((name) => name === 'Depart')).toHaveLength(1);
+    expect(shown.slice(-3)).toEqual(['Pick up sticks', expect.stringContaining('Wren'), 'Depart']);
   });
 
   it("shows a start's refusal in place, in the player's words", async () => {

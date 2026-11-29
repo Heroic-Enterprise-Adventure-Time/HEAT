@@ -34,6 +34,12 @@ h4 {
   margin: 0;
 }
 
+/* A lesson's mark round the party's heroes stands clear of the tiles' own frames. */
+.tiles.lesson-mark {
+  --mark-rest: var(--space-sm);
+  --mark-reach: calc(var(--space-sm) + var(--border-thick));
+}
+
 .tiles,
 .chips,
 .jobs,

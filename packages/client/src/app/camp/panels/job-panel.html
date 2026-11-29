@@ -34,14 +34,13 @@
   } @else {
     <div role="group" aria-labelledby="party-title" aria-describedby="party-size">
       <p id="party-size">Pick one to {{ maxParty }} heroes.</p>
-      <ul class="tiles">
+      <ul class="tiles" [heatLessonTarget]="partyTarget()">
         @for (hero of game.livingHere(); track hero.id) {
           <li>
             <heat-hero-tile
               [hero]="hero"
               [picked]="picked().has(hero.id)"
               [disabled]="!picked().has(hero.id) && picked().size >= maxParty"
-              [target]="$first ? partyTarget() : null"
               (toggled)="toggle(hero.id)"
             />
           </li>

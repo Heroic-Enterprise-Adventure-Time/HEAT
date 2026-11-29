@@ -25,7 +25,7 @@ export const TARGET = {
   recruit: (unitType: string): TargetKey => `recruit:${unitType}`,
   /** A job's link in its poster's list. */
   job: (jobId: string): TargetKey => `job:${jobId}`,
-  /** A hero's tile in the party pick of a job the poster lists. */
+  /** The party's heroes, all of them and no one tile, on the page of a job the poster lists. */
   party: (poster: FacilityKind): TargetKey => `party:${poster}`,
   /** Depart, on the page of a job the poster lists. */
   depart: (poster: FacilityKind): TargetKey => `depart:${poster}`,

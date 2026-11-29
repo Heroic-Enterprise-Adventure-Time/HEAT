@@ -122,6 +122,9 @@
 
   outline: var(--border-thick) dashed var(--mark-on-panel);
   outline-offset: var(--mark-rest);
+
+  /* Brought into view (`LessonTarget`) clear of the phone's bottom nav, which lies over the page's foot, and with what stands beside it, a cost or a note. */
+  scroll-margin: calc(var(--menu-row-height) + var(--space-md));
 }
 
 /* The mark beckons, for a player who has not asked for less motion (angular.md, rule 23); a focused control's ring stands still. */
