@@ -48,6 +48,11 @@ module "environment" {
   functions = jsondecode(file("${path.module}/../../../manifest.json")).functions
   dist_dir  = "${path.module}/../../../dist"
 
+  # The playtest function and its route, POST /playtest/grant, which gives a
+  # camp resources for play-testing (decision 0067): this root alone deploys
+  # it, and the module refuses it for any name but heat-sb<issue>.
+  sandbox_only_functions = true
+
   user_pool_id  = one(data.aws_cognito_user_pools.base.ids)
   app_client_id = local.ci_client_id
 

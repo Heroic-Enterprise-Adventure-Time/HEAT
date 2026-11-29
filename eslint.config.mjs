@@ -121,6 +121,20 @@ export default tseslint.config(
     rules: { 'no-console': 'error' },
   },
 
+  // The playtest function is a sandbox stack's alone (decision 0067): dev and
+  // prod hold none of its code because nothing in the hub imports it, so the
+  // hub's bundle has none of it. It imports the hub; never the other way.
+  {
+    files: ['packages/hub/src/**/*.ts'],
+    ignores: ['packages/hub/src/playtest/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['**/playtest/**', './playtest/**'], message: 'The playtest function is a sandbox stack\'s alone (decision 0067): the hub never imports it.' }] },
+      ],
+    },
+  },
+
   // The client: every one of Angular's component rules, and every one of its
   // template rules for templates in .html files and, through the processor,
   // inline ones (docs/standards/angular.md).

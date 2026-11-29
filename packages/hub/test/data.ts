@@ -46,6 +46,19 @@ export async function storedItem(db: DynamoDBDocumentClient, table: string, key:
   return (await db.send(new GetCommand({ TableName: table, Key: key, ConsistentRead: true }))).Item;
 }
 
+/** The player's ledger entries as stored, read past the repository: every one, or those whose sort key starts with the prefix, as a build's `LEDGER#build-`. */
+export async function ledgerItems(db: DynamoDBDocumentClient, table: string, p: string, prefix = "LEDGER#"): Promise<Record<string, unknown>[]> {
+  const r = await db.send(
+    new QueryCommand({
+      TableName: table,
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :sk)",
+      ExpressionAttributeValues: { ":pk": `PLAYER#${p}`, ":sk": prefix },
+      ConsistentRead: true,
+    }),
+  );
+  return r.Items ?? [];
+}
+
 /** A feed item as settlement writes it (decision 0050), settled at the given time: a lone villager home from the wolves, unless overridden. */
 export function recentAdventure(location: string, at: Date, overrides: Partial<RecentAdventure> = {}): RecentAdventure {
   return {

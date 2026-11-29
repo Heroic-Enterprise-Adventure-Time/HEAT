@@ -7,11 +7,13 @@
 # repository secret HEAT_E2E_HANDOVER_KEY; the rest is not secret. The file is
 # the run's stack-handover artifact, kept for a day.
 #
-# Usage: E2E_PASSWORD=<password> E2E_HANDOVER_KEY=<key> scripts/stack-handover.sh seal <file> <site url> <ci client id> <username>
+# Usage: E2E_PASSWORD=<password> E2E_HANDOVER_KEY=<key> scripts/stack-handover.sh seal <file> <site url> <api url> <ci client id> <username>
 #        E2E_HANDOVER_KEY=<key> scripts/stack-handover.sh open <file>
 #
 # open masks the password and writes everything to GITHUB_ENV for later steps:
-# E2E_SITE_URL, E2E_CI_CLIENT_ID, E2E_USERNAME and E2E_PASSWORD. The password
+# E2E_SITE_URL, E2E_API_URL, E2E_CI_CLIENT_ID, E2E_USERNAME and E2E_PASSWORD.
+# The API's own URL is for the one check that cannot go through the site:
+# that dev and prod have no POST /playtest/grant (decision 0067). The password
 # and the key travel by environment and stdin, so neither is in a process list.
 set -eu
 
@@ -22,13 +24,15 @@ file="${2:?file}"
 case "$mode" in
   seal)
     site_url="${3:?site url}"
-    client_id="${4:?ci client id}"
-    username="${5:?username}"
+    api_url="${4:?api url}"
+    client_id="${5:?ci client id}"
+    username="${6:?username}"
     : "${E2E_PASSWORD:?E2E_PASSWORD must be set}"
     sealed="$(printf '%s' "$E2E_PASSWORD" | openssl enc -aes-256-cbc -pbkdf2 -a -A -pass env:E2E_HANDOVER_KEY)"
     mkdir -p "$(dirname "$file")"
     {
       echo "E2E_SITE_URL=$site_url"
+      echo "E2E_API_URL=$api_url"
       echo "E2E_CI_CLIENT_ID=$client_id"
       echo "E2E_USERNAME=$username"
       echo "E2E_SEALED_PASSWORD=$sealed"

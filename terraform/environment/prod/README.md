@@ -33,11 +33,11 @@ The first apply, below, is kept as the record of that apply and its read-back. L
 | Test users | `player1`, `player2`, created by the apply job | none, and no `test-users.txt` |
 | Authorizer audiences | the `ci` client and the browser client | the browser client alone |
 | Parameters | the six | five: no `app_client_id` |
-| Smoke test | the whole loop, signed in as `e2e@heat-dev.dcg-games.com` | the token-free half of `scripts/e2e.mjs` (`--anonymous`): the page, `config.json` with the deploy's version, the managed login page, the hand-off to Google, 401 at `/graphql`; nothing signs in, nothing is written, no cold start is read |
+| Smoke test | the whole loop, signed in as `e2e@heat-dev.dcg-games.com` | the token-free half of `scripts/e2e.mjs` (`--anonymous`): the page, `config.json` with the deploy's version, the managed login page, the hand-off to Google, 401 at `/graphql`, 404 at the API's `/playtest/grant` (decision 0067); nothing signs in, nothing is written, no cold start is read |
 | Applied by | `deploy.yml`, on every merge to `main` | `release.yml`, on every merge to `release`, behind the guard, then the tag and the Release |
 | Who merges the apply | the owner, any pull request to `main` | the owner, the release pull request from `main` (or a hotfix branch) to `release` |
 
-Everything else is the same literal: thirty-day log retention, point-in-time recovery and deletion protection on both tables, a throttle of 10 requests a second with a burst of 20 (heat-prod's Lambda concurrency quota is the new-account 10, read 2026-10-18, and prod is its only stack; the quota is raised when players arrive, and the throttle with it), no extra callback URL, `PriceClass_100`, the alarms to the owner's address, and no provisioned concurrency (the overview's cold-start item; the bootstrap boundary denies it in any case).
+Everything else is the same literal: thirty-day log retention, point-in-time recovery and deletion protection on both tables, a throttle of 10 requests a second with a burst of 20 (heat-prod's Lambda concurrency quota is the new-account 10, read 2026-10-18, and prod is its only stack; the quota is raised when players arrive, and the throttle with it), no extra callback URL, no `playtest` function (`sandbox_only_functions` false, decision 0067), `PriceClass_100`, the alarms to the owner's address, and no provisioned concurrency (the overview's cold-start item; the bootstrap boundary denies it in any case).
 
 ## Layout
 

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { type DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
+import { type DynamoDBDocumentClient, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
 import { mapValues, range } from "es-toolkit";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -11,7 +11,7 @@ import { type Tables } from "../src/db/client.js";
 import { BuildRefused, campLevels, InsufficientBalance, RecruitRefused, Repository, TransactionConflict } from "../src/db/repository.js";
 import { recruitHero } from "../src/recruit.js";
 import { HallFull, InsufficientResources, MaxLevel, Requires } from "../src/refusals.js";
-import { balances as balancesAt, build as buildAt, connected, heroFixture, player, stock as stockAt, whole } from "./data.js";
+import { balances as balancesAt, build as buildAt, connected, heroFixture, ledgerItems, player, stock as stockAt, whole } from "./data.js";
 import { playerKeys } from "./keys.js";
 import { cancelled, everyInterleaving, type Race, winnerBefore } from "./race.js";
 import { BAD_USER_INPUT, refusal } from "./refusal.js";
@@ -30,16 +30,7 @@ const stock = (p: string, holdings: Partial<Record<Material, number>>) => stockA
 const balances = (p: string) => balancesAt(repo, p, at);
 const buildTo = (p: string, kind: FacilityKind, level: number) => buildAt(repo, p, at, kind, level);
 
-async function ledger(p: string): Promise<Record<string, unknown>[]> {
-  const r = await db.send(
-    new QueryCommand({
-      TableName: tables.player,
-      KeyConditionExpression: "PK = :pk AND begins_with(SK, :sk)",
-      ExpressionAttributeValues: { ":pk": `PLAYER#${p}`, ":sk": "LEDGER#build-" },
-    }),
-  );
-  return r.Items ?? [];
-}
+const ledger = (p: string) => ledgerItems(db, tables.player, p, "LEDGER#build-");
 
 
 describe("buildFacility: the mine", () => {

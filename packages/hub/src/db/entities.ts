@@ -172,6 +172,32 @@ export function createService(client: DynamoDBDocumentClient, tables: Tables) {
     onPlayer,
   );
   /**
+   * A sandbox stack's grant applied (decision 0067): where, and what it asked
+   * for, stored whole as the feed's credits are; none for a fill. It is the
+   * grant's own record, written first in its transaction, so that a request id
+   * is one grant even when the cap left nothing to credit, and a reuse with
+   * other input is told from a repeat.
+   */
+  const grant = new Entity(
+    {
+      model: { entity: "grant", service, version },
+      attributes: {
+        playerId,
+        requestId: text,
+        location: text,
+        resources: { type: CustomAttributeType<Reward[]>("any") },
+        grantedAt: text,
+      },
+      indexes: {
+        primary: {
+          pk: playerPk,
+          sk: { field: KEY.sk, composite: ["requestId"], template: TEMPLATES.grant, casing: "none" },
+        },
+      },
+    },
+    onPlayer,
+  );
+  /**
    * The snapshot and the result are stored whole, typed from the engine's and
    * the settlement's own types: a `map` would state them a second time, and
    * drops a nested field it does not declare, on a write and on a read.
@@ -271,7 +297,7 @@ export function createService(client: DynamoDBDocumentClient, tables: Tables) {
     },
     onLocation,
   );
-  return new Service({ adventure, camp, facility, hero, holding, ledger, open, profile, recent, sighting, unlock }, { client });
+  return new Service({ adventure, camp, facility, grant, hero, holding, ledger, open, profile, recent, sighting, unlock }, { client });
 }
 
 export type HeatService = ReturnType<typeof createService>;
