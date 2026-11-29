@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { DeleteCommand, type DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import type { Context as LambdaContext } from "aws-lambda";
-import { constantCase, sumBy } from "es-toolkit";
+import { constantCase } from "es-toolkit";
 import { type GraphQLSchema, isInputObjectType, isObjectType } from "graphql";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -12,6 +12,7 @@ import type { Tables } from "../src/db/client.js";
 import { Repository } from "../src/db/repository.js";
 import { schema } from "../src/schema/schema.js";
 import { MAX_ABILITY_ID, MAX_OVERRIDES } from "../src/submit.js";
+import { type Checked, refusing } from "./checks.js";
 import { connected, emptyResult, player, putRecentAdventure, putSettledAdventure, putUnlock, recentAdventure, settledAdventure } from "./data.js";
 import { event, type Handler, loadHandler } from "./event.js";
 import { locationKeys } from "./keys.js";
@@ -68,25 +69,6 @@ async function invalid(query: string, variables: Record<string, unknown>, player
   const res = await handler(event(query, variables, playerId, headers), {} as LambdaContext);
   expect(res.statusCode).toBe(400);
   return JSON.parse(res.body ?? "{}") as Reply<unknown>;
-}
-
-/** A zod schema as the walk reads it: its own check, the checks added to it, and what an array or an object holds. */
-interface Checked {
-  def: { check?: string; checks?: { _zod: { def: { check: string } } }[]; element?: Checked; shape?: Record<string, Checked> };
-}
-
-/**
- * How many of a zod schema's checks can refuse a value: its own, as a UUID's
- * format is, each one added to it that is not a rewrite (`overwrite`, which
- * `toLowerCase` is), and those of an array's elements and an object's
- * fields. A type alone is not counted: the field's GraphQL type refuses that
- * before zod runs.
- */
-function refusing(checked: Checked): number {
-  const own = checked.def.check === undefined ? 0 : 1;
-  const added = (checked.def.checks ?? []).filter((c) => c._zod.def.check !== "overwrite").length;
-  const held = [...(checked.def.element ? [checked.def.element] : []), ...Object.values(checked.def.shape ?? {})];
-  return own + added + sumBy(held, refusing);
 }
 
 /**

@@ -2,6 +2,7 @@
 
 - **Status:** Decided
 - **Date:** 2026-11-29
+- **Amends:** 0012, "the one place authorization is enforced": the playtest function, on a sandbox stack alone, authorizes its grant; and 0023, the player table "read only through the hub": that function reads and writes it too.
 - **Settles:** Issue-362. Play-testing a facility, a recruit or a job past the first level needs a camp that holds what it costs. Earning that through adventures takes an hour of play per test, and nothing else could put resources in a camp on a sandbox stack: the agent's AWS access is read only (`docs/process/code-changes.md`, rule 19), and the hub has no request that credits a camp except settling an adventure.
 
 ## Decision
@@ -12,7 +13,7 @@ A sandbox stack has one more function, `playtest`, at `POST /playtest/grant`, wh
 - **Deployed by the sandbox root alone.** `manifest.json` marks the function `"sandboxOnly": true`. The environment module deploys a function so marked only where the root sets `sandbox_only_functions`, which has no default, and a validation refuses it unless the name prefix is `heat-sb<issue>`. The sandbox root sets it true and the dev and prod roots set it false. On dev and prod there is no function, role, log group or route for it, and the distribution does not forward the path, so a request to it there reaches nothing. The one part of it in the hub's bundle is the repository's `Repository.grant` and `grantCause`, because the repository is one class and the only caller of DynamoDB (decision 0041). No resolver or route of the hub calls them.
 - **Checked on every stack.** The stack test sends an anonymous `POST` to the API's own `/playtest/grant`. On a sandbox stack it expects 401, from the authorizer. On dev and prod it expects 404, because the API has no such route. prod's smoke test runs the same check. On a sandbox stack the test then grants one hide and checks that repeating the request credits nothing.
 - **Who and what.** Any player signed in to a sandbox stack, through the same JWT authorizer as `/graphql`. The grant is for the caller's own camp only: the player is the token's `sub`, and a player named in the body is ignored. It grants resources only, never heroes, facilities, unlocks or XP. Each grant stops at the warehouse's cap, as every credit does. A location the player has not unlocked is refused by the read and again by the transaction.
-- **Written like every other credit.** The grant is one transaction, `Repository.grant`. It runs on the condition that the camp's balances and warehouse level are still what was read, and that the location's unlock is still held. Each material gets a ledger entry, `LEDGER#grant-<requestId>#grant#<material>`, which can exist only once. A repeated request id therefore credits nothing and is answered with the camp as it stands. The ledger still sums to the balances.
+- **Written like every other credit.** The grant is one transaction, `Repository.grant`. It runs on the condition that the camp's balances and warehouse level are still what was read, and that the location's unlock is still held. The grant's own record, `GRANT#<requestId>`, holds the location and what the request asked for, none for a fill, and is written first and only if absent, so a request id is one grant even when the cap left nothing to credit. A repeat of the request therefore credits nothing and is answered with the camp as it stands, and the id reused at another location or for other resources is refused as malformed (`docs/standards/graphql.md`, rule 7). Each material gets a ledger entry, `LEDGER#grant-<requestId>#grant#<material>`, so the ledger still sums to the balances.
 - **Its role is narrower than the hub's.** It can write its own log group and call `xray:PutTraceSegments`. On the player table alone it can `Query`, `PutItem`, `UpdateItem` and `ConditionCheckItem`. It has no access to the location table, the replay index or the replay bucket.
 - **The command.** `scripts/playtest-grant.mjs --issue <n> --username <email> [--location <id>] [--resource <material>=<amount> ...]` signs in as a base test user through the `ci` client and calls the route. With no resource named, it fills every material to the cap. It builds no stack name but `heat-sb<issue>` (`docs/process/development.md`, rule 15).
 
@@ -38,7 +39,8 @@ A sandbox stack has one more function, `playtest`, at `POST /playtest/grant`, wh
 
 ## Where it is described
 
-- `docs/architecture/camps.md`: the ledger's `grant-<requestId>` cause, and the item that says it is built.
+- `docs/architecture/camps.md`: the grant's record, the ledger's `grant-<requestId>` cause, and the item that says it is built.
+- `docs/standards/graphql.md`, rule 13, the one reader of the player table besides the hub, and rule 31, how a function outside Apollo logs.
 - `docs/architecture/overview.md`, "Services" and "Environments".
 - `docs/process/development.md`, rule 15: the command.
 - `terraform/modules/environment/README.md`, `terraform/environment/sandbox/README.md`, and the dev and prod READMEs.

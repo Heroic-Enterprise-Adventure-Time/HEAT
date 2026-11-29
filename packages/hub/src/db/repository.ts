@@ -137,7 +137,13 @@ export interface Build {
   requires: readonly Requirement[];
 }
 
-/** The ledger's cause for a sandbox stack's grant (decision 0067): the request's id, so a repeat of the request finds its entries. */
+/** A sandbox stack's grant as its record holds it (decision 0067): where, and what it asked for, none for a fill. */
+export interface GrantApplied {
+  location: string;
+  resources?: Reward[];
+}
+
+/** The ledger's cause for a sandbox stack's grant (decision 0067): the request's id, so the grant's entries sit under it. */
 export function grantCause(requestId: string): string {
   return `grant-${requestId}`;
 }
@@ -507,7 +513,7 @@ function unlockHeld(items: TransactionItems, playerId: string, ...locations: str
  * stack's grant under its own (decision 0067). Written once for the four
  * (graphql.md, rule 28). A credit of nothing writes the entry alone. An entry
  * that exists already is a repeat, `repeated`: an adventure that is closed, or
- * a grant applied.
+ * a grant applied, which its own record says first.
  */
 function cappedCredits(
   items: TransactionItems,
@@ -617,6 +623,18 @@ export class Repository {
    * key order (decision 0059). An unlock this deploy's content does not know
    * is left out, as it is from a result.
    */
+  /**
+   * A sandbox stack's grant applied under the request id, or undefined: its
+   * location and what it asked for (decision 0067). A Query of its one item,
+   * because the playtest function's role reads the player table by Query
+   * alone.
+   */
+  async grantApplied(playerId: string, requestId: string): Promise<GrantApplied | undefined> {
+    const { data } = await this.service.entities.grant.query.primary({ playerId, requestId }).go(STRONG);
+    const found = data.find((g) => g.requestId === requestId);
+    return found && { location: found.location, ...(found.resources ? { resources: found.resources } : {}) };
+  }
+
   async unlocks(playerId: string): Promise<EarnedUnlock[]> {
     const { data } = await this.service.entities.unlock.query.primary({ playerId }).go({ ...STRONG, pages: "all" });
     return data.flatMap(({ unlock, earnedAt, adventureId }) => (isUnlockId(unlock) ? [{ unlock, earnedAt, adventureId }] : []));
@@ -1282,26 +1300,31 @@ export class Repository {
   }
 
   /**
-   * A sandbox stack's grant (decision 0067), in one transaction: the camp's
-   * warehouse checked at the level the cap was computed from, each holding
-   * credited up to that cap on the condition that its balance is the one read,
-   * with a ledger entry `LEDGER#grant-<requestId>#grant#<material>` saying the
-   * credit and what the cap lost, so the ledger still accounts for every
-   * balance, and the location's unlock checked where it needs one. No hub
-   * resolver calls it: its one caller is the playtest function, which only a
-   * sandbox stack deploys (src/playtest/).
+   * A sandbox stack's grant (decision 0067), in one transaction: the grant's
+   * own record, `GRANT#<requestId>`, with the location and what the request
+   * asked for, none for a fill, created only if absent and first, so that a
+   * repeat is told as one whatever else moved; the camp's warehouse checked at
+   * the level the cap was computed from; each holding credited up to that cap
+   * on the condition that its balance is the one read, with a ledger entry
+   * `LEDGER#grant-<requestId>#grant#<material>` saying the credit and what the
+   * cap lost, so the ledger still accounts for every balance; and the
+   * location's unlock checked where it needs one. No hub resolver calls it:
+   * its one caller is the playtest function, which only a sandbox stack
+   * deploys (src/playtest/).
    *
-   * Throws AlreadyApplied when the grant's entries exist, which is a repeat of
-   * the request; CampChanged when a balance or the warehouse moved since the
-   * read, for the caller to read again; LocationLocked when the unlock is not
-   * held.
+   * Throws AlreadyApplied when the grant's record exists, which is the request
+   * id used before; CampChanged when a balance or the warehouse moved since
+   * the read, for the caller to read again; LocationLocked when the unlock is
+   * not held.
    */
-  async grant(playerId: string, camp: Camp, requestId: string, credits: readonly CappedCredit[]): Promise<void> {
+  async grant(playerId: string, camp: Camp, requestId: string, asked: readonly Reward[] | undefined, credits: readonly CappedCredit[], now = new Date()): Promise<void> {
     const { location } = camp;
     const failures: Failure[] = [];
     const on = failing(failures);
+    const record = { playerId, requestId, location, grantedAt: now.toISOString(), ...(asked ? { resources: [...asked] } : {}) };
     const result = await this.service.transaction
       .write((items) => [
+        on(AlreadyApplied, items.grant.create(record).commit()),
         on(CampChanged, warehouseHeld(items, playerId, location, camp.stored, camp.warehouseLevel)),
         ...cappedCredits(items, on, playerId, grantCause(requestId), location, "grant", credits, AlreadyApplied),
         ...unlockHeld(items, playerId, location).map((check) => on(LocationLocked, check)),

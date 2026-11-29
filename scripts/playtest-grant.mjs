@@ -36,6 +36,7 @@ export function parseArgs(argv) {
     } else if (flag === "--resource") {
       const match = /^([a-z]+)=([1-9][0-9]*)$/.exec(value);
       if (!match) throw new Error(`--resource is <material>=<amount above zero>, not ${value}`);
+      if (parsed.resources.some((r) => r.material === match[1])) throw new Error(`--resource names ${match[1]} once`);
       parsed.resources.push({ material: match[1], amount: Number(match[2]) });
     } else {
       throw new Error(`unknown option ${flag}\n${usage}`);

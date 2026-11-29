@@ -1,17 +1,21 @@
 import { randomUUID } from "node:crypto";
 
-import { type DynamoDBDocumentClient, QueryCommand } from "@aws-sdk/lib-dynamodb";
+import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import type { Context as LambdaContext } from "aws-lambda";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { LOCATIONS, MATERIALS, must, STARTING_LOCATION, warehouseCapacity } from "@heat/engine";
 
 import type { Tables } from "../src/db/client.js";
-import { type EarnedUnlock, grantCause, type Repository } from "../src/db/repository.js";
+import { CampChanged, type EarnedUnlock, grantCause, Repository, TransactionConflict } from "../src/db/repository.js";
+import { logger } from "../src/observability.js";
 import { grantResources } from "../src/playtest/grant.js";
-import { balances, build, connected, player, putUnlock, stock } from "./data.js";
+import { Conflict } from "../src/refusals.js";
+import { SETTLE_ATTEMPTS } from "../src/submit.js";
+import { type Checked, refusing } from "./checks.js";
+import { balances, build, connected, ledgerItems, player, putUnlock, stock, storedItem } from "./data.js";
 import { type Handler, loadPlaytestHandler, post } from "./event.js";
-import { everyInterleaving, winnerBefore } from "./race.js";
+import { cancelled, everyInterleaving, winnerBefore } from "./race.js";
 import { BAD_USER_INPUT, refusal } from "./refusal.js";
 
 /**
@@ -23,10 +27,16 @@ let db: DynamoDBDocumentClient;
 let tables: Tables;
 let repo: Repository;
 let handler: Handler;
+let grantRequest: Checked;
 
 beforeAll(async () => {
   ({ db, tables, repo } = connected());
   handler = await loadPlaytestHandler();
+  grantRequest = (await import("../src/playtest/handler.js")).GrantRequest;
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 const at = STARTING_LOCATION;
@@ -37,15 +47,7 @@ const full = (amount: number) => Object.fromEntries(MATERIALS.map((m) => [m, amo
 
 /** The player's ledger entries, by sort key, with each one's delta and what the cap lost. */
 async function ledger(p: string): Promise<Record<string, { delta: unknown; lost: unknown }>> {
-  const r = await db.send(
-    new QueryCommand({
-      TableName: tables.player,
-      KeyConditionExpression: "PK = :pk AND begins_with(SK, :sk)",
-      ExpressionAttributeValues: { ":pk": `PLAYER#${p}`, ":sk": "LEDGER#" },
-      ConsistentRead: true,
-    }),
-  );
-  const items: Record<string, unknown>[] = r.Items ?? [];
+  const items = await ledgerItems(db, tables.player, p);
   return Object.fromEntries(items.map((e) => [String(e["SK"]), { delta: e["delta"], lost: e["lost"] }]));
 }
 
@@ -58,6 +60,9 @@ async function ledgerBalances(p: string): Promise<Record<string, number>> {
   }
   return sums;
 }
+
+/** The grant's own record as stored, or undefined. */
+const grantRecord = (p: string, requestId: string) => storedItem(db, tables.player, { PK: `PLAYER#${p}`, SK: `GRANT#${requestId}` });
 
 describe("grant: the verb", () => {
   it("fills every material to a level-1 warehouse's cap, one ledger entry each, which account for the balances", async () => {
@@ -88,11 +93,24 @@ describe("grant: the verb", () => {
     expect(await balances(repo, p, at)).toEqual(full(warehouseCapacity(2)));
   });
 
-  it("credits nothing to a camp already full, and writes no entry", async () => {
+  it("writes the grant's record, where and what it asked for, beside its entries", async () => {
+    const p = player();
+    const requestId = randomUUID();
+    await grantResources(repo, p, at, requestId, [{ material: "ore", amount: 5 }]);
+    expect(await grantRecord(p, requestId)).toMatchObject({ location: at, requestId, resources: [{ material: "ore", amount: 5 }] });
+  });
+
+  it("credits nothing to a camp already full, and still writes the grant's record, so a retry after spending credits nothing", async () => {
     const p = player();
     await stock(repo, p, at, full(cap));
-    expect(await grantResources(repo, p, at, randomUUID())).toMatchObject({ credited: [], lost: [], repeated: false });
+    const requestId = randomUUID();
+    expect(await grantResources(repo, p, at, requestId)).toMatchObject({ credited: [], lost: [], repeated: false });
     expect(await ledger(p)).toEqual({});
+    expect(await grantRecord(p, requestId)).toMatchObject({ location: at });
+    expect((await grantRecord(p, requestId))?.["resources"]).toBeUndefined();
+    await stock(repo, p, at, { ore: 0 });
+    expect(await grantResources(repo, p, at, requestId)).toMatchObject({ credited: [], repeated: true });
+    expect(await balances(repo, p, at)).toMatchObject({ ore: 0 });
   });
 
   it("credits nothing on a repeated request, and answers the camp as it is", async () => {
@@ -102,6 +120,36 @@ describe("grant: the verb", () => {
     const again = await grantResources(repo, p, at, requestId, [{ material: "ore", amount: 5 }]);
     expect(again).toMatchObject({ credited: [], lost: [], repeated: true, holdings: [{ material: "ore", balance: 5 }] });
     expect(await balances(repo, p, at)).toEqual({ ore: 5 });
+  });
+
+  it("answers a repeat that names the same resources in another order as a repeat", async () => {
+    const p = player();
+    const requestId = randomUUID();
+    await grantResources(repo, p, at, requestId, [{ material: "ore", amount: 5 }, { material: "stone", amount: 3 }]);
+    expect(await grantResources(repo, p, at, requestId, [{ material: "stone", amount: 3 }, { material: "ore", amount: 5 }])).toMatchObject({ repeated: true });
+    expect(await balances(repo, p, at)).toEqual({ ore: 5, stone: 3 });
+  });
+
+  it.each([
+    { name: "other resources", again: [{ material: "timber" as const, amount: 5 }] },
+    { name: "another amount", again: [{ material: "ore" as const, amount: 6 }] },
+    { name: "a fill", again: undefined },
+  ])("refuses the request id reused for $name as malformed, and credits nothing", async ({ again }) => {
+    const p = player();
+    const requestId = randomUUID();
+    await grantResources(repo, p, at, requestId, [{ material: "ore", amount: 5 }]);
+    expect(await refusal(grantResources(repo, p, at, requestId, again))).toMatchObject({ ...BAD_USER_INPUT, message: `the request id ${requestId} was used for another grant` });
+    expect(await balances(repo, p, at)).toEqual({ ore: 5 });
+    expect(await ledgerBalances(p)).toEqual({ ore: 5 });
+  });
+
+  it("refuses the request id reused at another location as malformed, and credits nothing there", async () => {
+    const p = player();
+    await putUnlock(db, tables.player, p, road);
+    const requestId = randomUUID();
+    await grantResources(repo, p, at, requestId, [{ material: "ore", amount: 5 }]);
+    expect(await refusal(grantResources(repo, p, highcrag.id, requestId, [{ material: "ore", amount: 5 }]))).toMatchObject(BAD_USER_INPUT);
+    expect(await balances(repo, p, highcrag.id)).toEqual({});
   });
 
   it("refuses a location the player has not unlocked, by its read, and writes nothing", async () => {
@@ -119,8 +167,10 @@ describe("grant: the verb", () => {
       get: (target, key, receiver): unknown =>
         key === "unlocks" ? () => Promise.resolve([held]) : (Reflect.get(target, key, receiver) as unknown),
     });
-    expect(await refusal(grantResources(fooled, p, highcrag.id, randomUUID()))).toMatchObject(BAD_USER_INPUT);
+    const requestId = randomUUID();
+    expect(await refusal(grantResources(fooled, p, highcrag.id, requestId))).toMatchObject(BAD_USER_INPUT);
     expect(await balances(repo, p, highcrag.id)).toEqual({});
+    expect(await grantRecord(p, requestId)).toBeUndefined();
   });
 
   it("grants at a location once the player holds its unlock, into that camp's own stock", async () => {
@@ -155,6 +205,27 @@ describe("grant: the verb", () => {
     });
     expect(interleavings).toBeGreaterThan(0);
   });
+
+  it("runs again from its first read when another transaction still committing cancels it, and caps the two together", async () => {
+    const interleavings = await everyInterleaving(async (k) => {
+      const p = player();
+      const race = cancelled(repo, "grant", new TransactionConflict("conflict"), k, () => grantResources(repo, p, at, randomUUID(), [{ material: "hide", amount: 70 }]));
+      await grantResources(race.repo, p, at, randomUUID(), [{ material: "hide", amount: 70 }]);
+      const hide = race.ran() ? cap : 70;
+      expect(await balances(repo, p, at)).toEqual({ hide });
+      expect(await ledgerBalances(p)).toEqual({ hide });
+      return race.ran();
+    });
+    expect(interleavings).toBeGreaterThan(0);
+  });
+
+  it("answers Conflict when the camp moves on every attempt, and writes nothing", async () => {
+    const p = player();
+    const grant = vi.spyOn(Repository.prototype, "grant").mockRejectedValue(new CampChanged("condition failed"));
+    expect(await refusal(grantResources(repo, p, at, randomUUID()))).toBeInstanceOf(Conflict);
+    expect(grant).toHaveBeenCalledTimes(SETTLE_ATTEMPTS);
+    expect(await balances(repo, p, at)).toEqual({});
+  });
 });
 
 /** The handler's answer: its status and its JSON body. */
@@ -163,41 +234,54 @@ async function send(body: string, playerId?: string): Promise<{ status: number |
   return { status: res.statusCode, body: JSON.parse(res.body ?? "{}") as Record<string, unknown> };
 }
 
-/** Each body the request's checks refuse, with the words it is refused in: one case per check (graphql.md, rule 30, held here too). */
-const REFUSED: readonly { name: string; body: unknown; words: string }[] = [
+const body = (resources?: unknown) => ({ location: at, requestId: randomUUID(), ...(resources === undefined ? {} : { resources }) });
+
+/**
+ * One body for each check of the request's schema, with the words it is
+ * refused in (docs/standards/graphql.md, rule 30): the test below walks
+ * `GrantRequest` and counts its checks against these, so a check added later
+ * fails it until it has a case.
+ */
+const CHECKS: readonly { name: string; body: unknown; words: string }[] = [
   { name: "no location", body: { location: "", requestId: randomUUID() }, words: "a location is named" },
   { name: "a request id that is no UUID", body: { location: at, requestId: "r-1" }, words: "a request id is a UUID" },
-  { name: "a material the content does not have", body: { location: at, requestId: randomUUID(), resources: [{ material: "gold", amount: 1 }] }, words: `a material is one of ${MATERIALS.join(", ")}` },
-  { name: "an amount of nothing", body: { location: at, requestId: randomUUID(), resources: [{ material: "ore", amount: 0 }] }, words: "an amount is above zero" },
-  {
-    name: "more resources than there are materials",
-    body: { location: at, requestId: randomUUID(), resources: [...MATERIALS, "ore"].map((material) => ({ material, amount: 1 })) },
-    words: `at most ${MATERIALS.length} resources`,
-  },
+  { name: "an amount that is not whole", body: body([{ material: "ore", amount: 1.5 }]), words: "an amount is a whole number" },
+  { name: "an amount of nothing", body: body([{ material: "ore", amount: 0 }]), words: "an amount is above zero" },
+  { name: "more resources than there are materials", body: body([...MATERIALS, "ore"].map((material) => ({ material, amount: 1 }))), words: `at most ${MATERIALS.length} resources` },
+  { name: "a material named twice", body: body([{ material: "ore", amount: 1 }, { material: "ore", amount: 2 }]), words: "each material is named once" },
+];
+
+/** What a type alone refuses, which the walk does not count: a plain route has no GraphQL type in front of zod. */
+const TYPES: readonly { name: string; body: unknown; words: string }[] = [
+  { name: "a material the content does not have", body: body([{ material: "gold", amount: 1 }]), words: `a material is one of ${MATERIALS.join(", ")}` },
 ];
 
 describe("the playtest function's handler", () => {
   it("grants into the caller's own camp, whatever the body names", async () => {
     const p = player();
     const other = player();
-    const { status, body } = await send(JSON.stringify({ location: at, requestId: randomUUID(), playerId: other }), p);
+    const { status, body: answered } = await send(JSON.stringify({ location: at, requestId: randomUUID(), playerId: other }), p);
     expect(status).toBe(200);
-    expect(body).toMatchObject({ location: at, repeated: false });
+    expect(answered).toMatchObject({ location: at, repeated: false });
     expect(await balances(repo, p, at)).toEqual(full(cap));
     expect(await balances(repo, other, at)).toEqual({});
   });
 
   it("refuses a caller with no subject with 401, which the authorizer makes unreachable", async () => {
-    expect((await send(JSON.stringify({ location: at, requestId: randomUUID() }))).status).toBe(401);
+    expect((await send(JSON.stringify(body()))).status).toBe(401);
   });
 
   it("refuses a body that is not JSON with 400", async () => {
     expect(await send("not json", player())).toEqual({ status: 400, body: { message: "the body is not JSON" } });
   });
 
-  it.each(REFUSED)("refuses $name with 400, in its words", async ({ body, words }) => {
+  it("has a case for every check of the request's schema", () => {
+    expect(CHECKS).toHaveLength(refusing(grantRequest));
+  });
+
+  it.each([...CHECKS, ...TYPES])("refuses $name with 400, in its words", async ({ body: sent, words }) => {
     const p = player();
-    const answer = await send(JSON.stringify(body), p);
+    const answer = await send(JSON.stringify(sent), p);
     expect(answer.status).toBe(400);
     expect(String(answer.body["message"])).toContain(words);
     expect(await balances(repo, p, at)).toEqual({});
@@ -206,5 +290,23 @@ describe("the playtest function's handler", () => {
   it("refuses a location the caller has no camp at with 400", async () => {
     const answer = await send(JSON.stringify({ location: highcrag.id, requestId: randomUUID() }), player());
     expect(answer).toEqual({ status: 400, body: { message: `there is no camp of yours at ${highcrag.id}` } });
+  });
+
+  it("answers 409 when the camp kept changing", async () => {
+    vi.spyOn(Repository.prototype, "grant").mockRejectedValue(new CampChanged("condition failed"));
+    const answer = await send(JSON.stringify(body()), player());
+    expect(answer).toEqual({ status: 409, body: { message: "the camp kept changing while granting; nothing was granted" } });
+  });
+
+  it("logs one line per request, with its route, status and duration, and a warning with a refusal's words", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => undefined);
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    await send(JSON.stringify(body()), player());
+    await send("not json", player());
+    expect(info.mock.calls.map(([message, fields]) => [message, fields])).toEqual([
+      ["playtest request", { route: "POST /playtest/grant", status: 200, durationMs: expect.any(Number) as unknown }],
+      ["playtest request", { route: "POST /playtest/grant", status: 400, durationMs: expect.any(Number) as unknown }],
+    ]);
+    expect(warn.mock.calls).toEqual([["playtest refused", { route: "POST /playtest/grant", status: 400, error: "the body is not JSON" }]]);
   });
 });

@@ -130,7 +130,7 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ group: ['**/playtest/*', './playtest/*'], message: 'The playtest function is a sandbox stack\'s alone (decision 0067): the hub never imports it.' }] },
+        { patterns: [{ group: ['**/playtest/**', './playtest/**'], message: 'The playtest function is a sandbox stack\'s alone (decision 0067): the hub never imports it.' }] },
       ],
     },
   },

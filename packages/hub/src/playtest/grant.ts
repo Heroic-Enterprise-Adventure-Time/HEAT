@@ -1,9 +1,9 @@
 import { MATERIALS, type Reward, warehouseCapacity } from "@heat/engine";
 
 import { retryingConflicts } from "../conflict.js";
-import { AlreadyApplied, CampChanged, type Holding, LocationLocked, type Repository } from "../db/repository.js";
+import { AlreadyApplied, CampChanged, type GrantApplied, type Holding, LocationLocked, type Repository } from "../db/repository.js";
 import { campLocation, refuseNoCamp } from "../locations.js";
-import { Conflict } from "../refusals.js";
+import { badInput, Conflict } from "../refusals.js";
 import { cappedCredits, SETTLE_ATTEMPTS } from "../submit.js";
 
 /**
@@ -17,10 +17,15 @@ import { cappedCredits, SETTLE_ATTEMPTS } from "../submit.js";
  * the rest lost, each holding on the condition that its balance and the
  * warehouse are those read, read again when they moved, as settlement does,
  * and each with a ledger entry under the request's id, so the ledger still
- * accounts for every balance and a repeated request credits nothing. With no
- * resources named, it fills every material to the cap. It writes nothing but
- * holdings and their ledger entries: a facility, a hero or an unlock is
- * reached through the game's own verbs, with what the grant gave.
+ * accounts for every balance. With no resources named, it fills every
+ * material to the cap. It writes nothing but its own record, holdings and
+ * their ledger entries: a facility, a hero or an unlock is reached through
+ * the game's own verbs, with what the grant gave.
+ *
+ * The request id names the grant, as a recruit's names the hero
+ * (docs/standards/graphql.md, rule 7): its record is written once, so a
+ * repeat credits nothing and is answered with the camp as it is, and the id
+ * reused at another location or for other resources is refused as malformed.
  *
  * A location the caller has no camp at is refused as every verb that takes a
  * location refuses it, by the read and by the transaction's condition
@@ -51,12 +56,14 @@ async function grantOnce(repo: Repository, playerId: string, locationId: string,
     const balances = new Map(camp.holdings.map((h) => [h.material, h.balance]));
     const credits = cappedCredits(wanted ?? fill(camp.warehouseLevel, balances), camp.warehouseLevel, balances);
     try {
-      await repo.grant(playerId, camp, requestId, credits);
+      await repo.grant(playerId, camp, requestId, wanted, credits);
     } catch (e) {
       // A balance or the warehouse moved since the read: read the camp again at once, as settlement does.
       if (e instanceof CampChanged) continue;
       if (e instanceof LocationLocked) refuseNoCamp(at.id);
       if (!(e instanceof AlreadyApplied)) throw e;
+      const before = await repo.grantApplied(playerId, requestId);
+      if (before && !sameGrant(before, at.id, wanted)) badInput(`the request id ${requestId} was used for another grant`);
       const after = await repo.camp(playerId, at.id);
       return { location: at.id, warehouseLevel: after.warehouseLevel, credited: [], lost: [], holdings: after.holdings, repeated: true };
     }
@@ -81,4 +88,11 @@ function fill(warehouseLevel: number, balances: ReadonlyMap<string, number>): Re
     const amount = cap - (balances.get(material) ?? 0);
     return amount > 0 ? [{ material, amount }] : [];
   });
+}
+
+/** Whether a request asks for what the grant applied under its id asked for: the same location, and the same resources in any order, or a fill again. */
+function sameGrant(before: GrantApplied, location: string, wanted: readonly Reward[] | undefined): boolean {
+  const asked = (rewards: readonly Reward[] | undefined) =>
+    rewards === undefined ? "fill" : JSON.stringify([...rewards].sort((a, b) => a.material.localeCompare(b.material)).map((r) => [r.material, r.amount]));
+  return before.location === location && asked(before.resources) === asked(wanted);
 }

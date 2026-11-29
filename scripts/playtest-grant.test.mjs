@@ -29,6 +29,10 @@ test("refuses a resource that is not <material>=<amount above zero>", () => {
   }
 });
 
+test("refuses a material named twice, which the route refuses too", () => {
+  assert.throws(() => parseArgs([...user, "--resource", "ore=1", "--resource", "ore=2"]), /--resource names ore once/);
+});
+
 test("refuses an issue that is not a number, so no name but heat-sb<issue> is ever built", () => {
   assert.throws(() => parseArgs(["--issue", "dev", "--username", "u"]), /--issue is an issue number/);
 });

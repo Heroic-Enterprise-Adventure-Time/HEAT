@@ -137,7 +137,7 @@ This section is its own document, `docs/architecture/adventure-loop.md`: the see
 
 ## Camps, heroes and resources
 
-This section is its own document, `docs/architecture/camps.md`: the player table's keys, the hero's item, the recruit, retire, build and settle transactions, and the location table's keys for the heroes seen at a location, recent adventures and replays by job (decisions 0026, 0029 and 0050); a player's unlocks, and the refusal of a location the player has not unlocked (decision 0059, Issue-351); and a caravan's cargo and passengers (decision 0059, Issue-354).
+This section is its own document, `docs/architecture/camps.md`: the player table's keys, the hero's item, the recruit, retire, build and settle transactions and a sandbox stack's grant (decision 0067), and the location table's keys for the heroes seen at a location, recent adventures and replays by job (decisions 0026, 0029 and 0050); a player's unlocks, and the refusal of a location the player has not unlocked (decision 0059, Issue-351); and a caravan's cargo and passengers (decision 0059, Issue-354).
 
 ## Live location channel
 
