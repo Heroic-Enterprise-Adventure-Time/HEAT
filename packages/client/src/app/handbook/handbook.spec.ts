@@ -15,7 +15,7 @@ import { renderAt } from '../testing/render-at';
 import { wordsOf } from '../testing/texts-of';
 
 /** The Handbook as the application reaches it, for a signed-in player whose data is the one given. */
-async function renderHandbook(player: PlayerView, url = '/handbook') {
+async function renderHandbook(player: PlayerView | null, url = '/handbook') {
   const view = await renderAt(url, routes, [
     { provide: Session, useValue: fakeSession(PLAYER) },
     { provide: Game, useValue: { player: signal(player), location: signal('highcrag') } },
@@ -39,6 +39,14 @@ describe('the Handbook (Issue-451)', () => {
     expect(router.url).toBe('/handbook/lessons');
     expect(screen.getByRole('heading', { name: 'Handbook', level: 1 })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to Camp' })).toHaveAttribute('href', '/camp/highcrag');
+  });
+
+  it('says it is loading until the player is read, and shows no switch that the record could contradict', async () => {
+    saveLessonRecord('p1', { version: 1, tips: false, lessons: {} });
+    await renderHandbook(null);
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tips' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Lessons' })).not.toBeInTheDocument();
   });
 
   it('lists every lesson with its state in words and its Reset', async () => {

@@ -32,6 +32,9 @@ export class Lessons {
     return id === null ? EMPTY_RECORD : loadLessonRecord(id);
   });
 
+  /** Whether the player is read, and so whether there is a record to show and to change. */
+  readonly ready = computed(() => this.playerId() !== null);
+
   /** The switch: whether the lessons prompt. Nothing prompts until Issue-452. */
   readonly tips = computed(() => this.record().tips);
 

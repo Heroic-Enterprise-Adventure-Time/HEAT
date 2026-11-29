@@ -89,4 +89,4 @@ The design and architecture documents say what is true now. They are edited as t
 | [0063](0063-the-scale-downs-trivy-would-fail.md) | The scale-downs trivy would fail: no customer-managed keys, no WAF, and no edge or bucket access logs | Decided |
 | [0064](0064-a-jobs-last-party-in-the-browser.md) | A job's last party is kept in the browser | Decided, amended |
 | [0065](0065-a-dialog-over-the-pages-regions.md) | A dialog over the page's regions, and the result of an adventure in one | Decided, amended |
-| [0066](0066-lessons-that-point-and-the-handbook.md) | Lessons that point, accomplished by doing, and the Handbook that lists them | Decided |
+| [0066](0066-lessons-that-point-and-the-handbook.md) | Lessons that point, accomplished by doing, and the Handbook that lists them | Decided, amended |

@@ -16,7 +16,9 @@ const STATE_WORDS: Readonly<Record<LessonState, string>> = {
  * changes nothing of what was accomplished, and every lesson of the catalog
  * with its state in words and its Reset. A reset returns that one lesson to
  * "Not yet", where it waits to be done again; a lesson that is not yet done
- * has nothing to reset, which its state beside the button says.
+ * has nothing to reset, which its state beside the button says. Until the
+ * player is read there is no record to show, and the section says so: the
+ * switch would otherwise show as on, whatever the browser kept.
  */
 @Component({
   selector: 'heat-lessons-section',

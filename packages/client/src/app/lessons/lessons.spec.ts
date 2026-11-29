@@ -26,6 +26,7 @@ describe('Lessons (Issue-451)', () => {
   it('lists nothing and keeps nothing until the player is read', () => {
     const { lessons } = lessonsOf(null);
     expect(lessons.list()).toEqual([]);
+    expect(lessons.ready()).toBe(false);
     lessons.saw({ kind: 'build' });
     lessons.setTips(false);
     expect(lessons.tips()).toBe(true);
