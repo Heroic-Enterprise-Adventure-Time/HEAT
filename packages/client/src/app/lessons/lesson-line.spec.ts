@@ -39,6 +39,6 @@ describe('LessonLine (Issue-452)', () => {
     expect(asked).toEqual({ putAway: 1, tipsOff: 0 });
     await user.click(screen.getByRole('button', { name: 'Turn off tips' }));
     expect(asked).toEqual({ putAway: 1, tipsOff: 1 });
-    expect(screen.getByRole('status')).toHaveTextContent('Send a hero on a job.');
+    expect(screen.getByRole('status')).toHaveTextContent(/^Send a hero on a job\.$/);
   });
 });

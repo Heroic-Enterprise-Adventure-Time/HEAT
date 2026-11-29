@@ -6,6 +6,7 @@ import { type FacilityKind, must } from '@heat/engine';
 import { routes } from '../app.routes';
 import { type CampView, Game, type HeroView, type RecruitOffer, type SeenHeroView, upgradeOffer } from '../game';
 import { Refusal } from '../hub';
+import { LESSON_MARK } from '../lessons/lesson-target';
 import type { Prompting } from '../lessons/lessons';
 import { TARGET } from '../lessons/target-key';
 import { Session } from '../session';
@@ -602,7 +603,7 @@ describe("Camp, a lesson's pointer (Issue-452)", () => {
     trail: [TARGET.menu('heroes-hall'), TARGET.recruit('villager')],
   };
   /** The class a control wears while a lesson points at it. The mark has no role and no name to find it by: the line is the half that is read. */
-  const MARK = 'lesson-mark';
+  const MARK = LESSON_MARK;
   const entry = (name: string) => menu().getByRole('link', { name });
   /** The lesson's line, the one live region of the hall's panel and of a facility's. */
   const line = () => panel().getByRole('status');
@@ -619,13 +620,13 @@ describe("Camp, a lesson's pointer (Issue-452)", () => {
     const { user, pointing } = await renderCamp(fakeGame([]));
     const region = line();
     pointing.prompt.set(RECRUIT);
-    await waitFor(() => { expect(region).toHaveTextContent(RECRUIT.line); });
+    await waitFor(() => { expect(within(region).getByText(RECRUIT.line)).toBeInTheDocument(); });
     expect(recruitButton('villager')).toHaveClass(MARK);
     expect(entry('Heroes hall')).not.toHaveClass(MARK);
 
     await user.click(entry('Job board'));
     await waitFor(() => { expect(entry('Heroes hall')).toHaveClass(MARK); });
-    expect(line()).toHaveTextContent(RECRUIT.line);
+    expect(within(line()).getByText(RECRUIT.line)).toBeInTheDocument();
   });
 
   it('does not mark a control that cannot be pressed now: the mark stays on the step before it', async () => {

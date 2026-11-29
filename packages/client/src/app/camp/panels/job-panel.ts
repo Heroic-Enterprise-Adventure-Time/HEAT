@@ -221,15 +221,19 @@ export class JobPanel {
    * heroes while nobody is picked, and then Depart, which is a target only
    * once it can be pressed. The mark is round the list and on no one tile,
    * because the page does not say which hero suits a job (decision 0058):
-   * a ring on the first tile sent a lumberjack to the mine's veins.
+   * a ring on the first tile sent a lumberjack to the mine's veins. Both
+   * are named by the poster and by this job, so a lesson that names one job
+   * marks nothing on the page of another (the review of PR-457).
    */
   protected readonly partyTarget = computed(() => {
     const poster = this.routed.poster();
-    return poster && this.picked().size === 0 ? TARGET.party(poster) : null;
+    const job = this.job();
+    return poster && job && this.picked().size === 0 ? TARGET.party(poster, job.id) : null;
   });
   protected readonly departTarget = computed(() => {
     const poster = this.routed.poster();
-    return poster ? TARGET.depart(poster) : null;
+    const job = this.job();
+    return poster && job ? TARGET.depart(poster, job.id) : null;
   });
   /** Whether the party is setting out, while the hub answers. */
   protected readonly pending = signal(false);

@@ -108,7 +108,7 @@ describe("a lesson's prompt (Issue-452)", () => {
   it("points a camp with a living hero at the board, its first job, a hero and Depart", () => {
     expect(prompt('send-a-party', playerAt(ONE_ALIVE, [newHero()]))).toEqual({
       line: 'Send a hero on a job.',
-      trail: [TARGET.menu('job-board'), TARGET.job('pick-up-sticks'), TARGET.party('job-board'), TARGET.depart('job-board')],
+      trail: [TARGET.menu('job-board'), TARGET.job('pick-up-sticks'), TARGET.party('job-board', 'pick-up-sticks'), TARGET.depart('job-board', 'pick-up-sticks')],
     });
   });
 
@@ -161,7 +161,7 @@ describe("a lesson's prompt (Issue-452)", () => {
     const withMine = playerAt({ ...ONE_ALIVE, facilities: facilities({ mine: 1 }) }, [newHero()]);
     expect(prompt('a-facilitys-jobs', withMine)).toEqual({
       line: 'The mine posts jobs of its own.',
-      trail: [TARGET.menu('mine'), TARGET.job('ore-from-the-hill'), TARGET.party('mine'), TARGET.depart('mine')],
+      trail: [TARGET.menu('mine'), TARGET.job('ore-from-the-hill'), TARGET.party('mine', 'ore-from-the-hill'), TARGET.depart('mine', 'ore-from-the-hill')],
     });
     const withBoth = playerAt({ ...ONE_ALIVE, facilities: facilities({ mine: 1, 'lumber-camp': 1 }) }, [newHero()]);
     expect(prompt('a-facilitys-jobs', withBoth)?.line).toBe('The lumber camp posts jobs of its own.');

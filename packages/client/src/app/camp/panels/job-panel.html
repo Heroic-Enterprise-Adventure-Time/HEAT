@@ -34,7 +34,7 @@
   } @else {
     <div role="group" aria-labelledby="party-title" aria-describedby="party-size">
       <p id="party-size">Pick one to {{ maxParty }} heroes.</p>
-      <ul class="tiles" [heatLessonTarget]="partyTarget()">
+      <ul class="tiles" aria-labelledby="party-title" [heatLessonTarget]="partyTarget()">
         @for (hero of game.livingHere(); track hero.id) {
           <li>
             <heat-hero-tile

@@ -4,6 +4,14 @@ import { LessonPointer } from './lesson-pointer';
 import type { TargetKey } from './target-key';
 
 /**
+ * The class the marked element wears, which `primitives.css` draws. The mark
+ * has no role and no name, so a spec that asks whether a control is marked
+ * asks for this class, and reads it from here
+ * (`docs/standards/angular-detail.md`, "Rule 15").
+ */
+export const LESSON_MARK = 'lesson-mark';
+
+/**
  * Makes an element one a lesson can point at (Issue-452; decision 0066):
  * `[heatLessonTarget]="target.build(kind)"` on the button, the link or the
  * tile itself. While the element is on the page it is on the trail of any
@@ -22,7 +30,7 @@ import type { TargetKey } from './target-key';
  */
 @Directive({
   selector: '[heatLessonTarget]',
-  host: { '[class.lesson-mark]': 'marked()' },
+  host: { [`[class.${LESSON_MARK}]`]: 'marked()' },
 })
 export class LessonTarget {
   private readonly pointer = inject(LessonPointer, { optional: true });

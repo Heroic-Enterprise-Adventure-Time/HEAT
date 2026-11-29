@@ -127,9 +127,16 @@ function canSetOut({ player, camp }: CampLessonView): boolean {
   return player.openAdventure === null && player.heroes.some((hero) => hero.location === camp.location && hero.status === 'ALIVE');
 }
 
-/** The trail to a job's Depart: its poster's entry, the job in the poster's list, the party's heroes to pick from, and Depart. */
+/**
+ * The trail to a job's Depart: its poster's entry, the job in the poster's
+ * list, and on that job's page the party's heroes to pick from and Depart.
+ * On the page of another job the poster lists, the mark is back on the
+ * poster's entry, which leads to the list: the lesson names the first job
+ * that can be started, and the board also lists the wolves, which a villager
+ * sent alone does not come back from (the review of PR-457).
+ */
 function trailToDepart(poster: FacilityKind, job: Job): readonly TargetKey[] {
-  return [TARGET.menu(poster), TARGET.job(job.id), TARGET.party(poster), TARGET.depart(poster)];
+  return [TARGET.menu(poster), TARGET.job(job.id), TARGET.party(poster, job.id), TARGET.depart(poster, job.id)];
 }
 
 export const LESSONS = [
