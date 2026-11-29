@@ -307,7 +307,7 @@ export const LESSONS = [
       const dead = player.heroes.find((hero) => hero.location === camp.location && hero.status === 'DEAD');
       if (!dead) return null;
       return {
-        line: 'Nobody is left. Retire a hero to make room.',
+        line: 'Nobody is alive and the hall is full. Retire a hero to free a slot.',
         trail: [TARGET.menu('heroes-hall'), TARGET.hero(dead.id), TARGET.retire(dead.id)],
       };
     },

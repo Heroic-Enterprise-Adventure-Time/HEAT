@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 
-import { Game, type RecruitOffer, type RecruitRefusal } from '../../game';
+import { Game, HALL_FULL_WORDS, type RecruitOffer, type RecruitRefusal } from '../../game';
 import { refusalWords } from '../../hub';
 import { LessonTarget } from '../../lessons/lesson-target';
 import { Lessons } from '../../lessons/lessons';
@@ -15,7 +15,7 @@ import { FacilityBuild } from './facility-build';
 /** The hub's refusals of a recruit, by type, in the player's words; any other is shown as the hub put it. */
 const REFUSALS: Readonly<Record<RecruitRefusal, string>> = {
   HallLevel: 'The hall is not at the level this needs.',
-  HallFull: 'The hall is full.',
+  HallFull: HALL_FULL_WORDS,
   InsufficientResources: 'The camp cannot pay for this now.',
   Conflict: 'The camp changed while recruiting, and nobody was recruited. Try again.',
 };
@@ -26,7 +26,8 @@ const REFUSALS: Readonly<Record<RecruitRefusal, string>> = {
  * circles (decision 0061); the roster as hero tiles, each a link to the
  * hero's card, grouped living, dead and retired, the retired collapsed, and at a
  * camp with nobody alive whose location offers no hero for nothing, why it
- * is empty and that a hero comes by caravan (Issue-352); the heroes on
+ * is empty and that a hero comes by caravan (Issue-352), and where the
+ * villager is free and has a slot, that it joins for nothing (Issue-458); the heroes on
  * their way by caravan, each holding a slot the count includes, so a hall
  * that looks to have room and refuses a recruit says why (Issue-355); every
  * unit type the location recruits, its price as resource chips that know
@@ -59,6 +60,17 @@ export class HallPanel {
     return this.dead().length > 0 || this.game.retiredHere().length > 0
       ? `No living hero is here. Nobody at ${camp.name} joins for nothing: the next comes by caravan from another camp.`
       : `No hero is here yet. Nobody at ${camp.name} joins for nothing: its first hero comes by caravan from another camp.`;
+  });
+  /**
+   * What the hall says where nobody is alive and the free villager answers
+   * how a hero gets here: that it joins for nothing, while the hall has a
+   * slot for it (Issue-458). A player whose last hero died has had the
+   * lesson "Recruit a hero" already, so the page says it every time. With
+   * the hall full the villager's own note says to retire a hero.
+   */
+  protected readonly noLiving = computed(() => {
+    const free = this.game.recruits().find((offer) => offer.cost.length === 0 && offer.reason === null);
+    return free ? `No living heroes. A ${free.unitType} joins for nothing.` : 'No living heroes.';
   });
   /** The unit type being recruited while the hub answers; every recruit waits for it. */
   protected readonly pending = signal<string | null>(null);

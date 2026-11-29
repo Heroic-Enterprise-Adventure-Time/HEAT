@@ -359,7 +359,7 @@ describe('Game', () => {
   it('says the hall is full when every slot holds a dead hero, before what it costs', async () => {
     const { game, run } = setup(playerWith([], 4, 0));
     await run();
-    expect(game.recruits().map((r) => r.reason)).toEqual(['The hall is full.', 'The hall is full.', 'The hall is full.', 'The hall is full.', 'Needs a level 2 hall.']);
+    expect(game.recruits().map((r) => r.reason)).toEqual(['The hall is full. Retire a hero to free a slot.', 'The hall is full. Retire a hero to free a slot.', 'The hall is full. Retire a hero to free a slot.', 'The hall is full. Retire a hero to free a slot.', 'Needs a level 2 hall.']);
   });
 
   it('retires a hero, which moves it to the retired and makes the villager free again', async () => {
