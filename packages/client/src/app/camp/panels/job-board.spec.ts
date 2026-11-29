@@ -8,6 +8,7 @@ import { routes } from '../../app.routes';
 import { FRAME_LOOP } from '../../frame-loop';
 import { type AdventureView, Game, type HeroView, type RecentAdventureView, type ReplayView } from '../../game';
 import { Refusal } from '../../hub';
+import { TARGET } from '../../lessons/target-key';
 import { Session } from '../../session';
 import { fakeCampScene } from '../../testing/fake-camp-scene';
 import { fakeIcons } from '../../testing/fake-icons';
@@ -157,7 +158,7 @@ async function renderJobs(game: ReturnType<typeof fakeGame>, url: string) {
     fakeIcons,
     testLayoutSizes,
   ]);
-  return { ...view, lessons: lessons.seen };
+  return { ...view, lessons: lessons.seen, pointing: lessons };
 }
 
 const WOLVES = '/camp/millbrook/job-board/jobs/wolves-on-the-mill-road';
@@ -302,6 +303,28 @@ describe('Job board', () => {
     await user.click(depart());
     await waitFor(() => { expect(router.url).toBe('/adventure'); });
     expect(game.started).toEqual([{ location: 'highcrag', jobId: 'ore-from-the-crag', heroIds: ['h1'] }]);
+  });
+
+  it("marks a lesson's way to Depart: the job in the board's list, a hero while nobody is picked, and then Depart (Issue-452)", async () => {
+    const { user, pointing } = await renderJobs(fakeGame(party), '/camp/millbrook/job-board');
+    pointing.prompt.set({
+      id: 'send-a-party',
+      line: 'Send a hero on a job.',
+      trail: [TARGET.menu('job-board'), TARGET.job('pick-up-sticks'), TARGET.party('job-board'), TARGET.depart('job-board')],
+    });
+    await waitFor(() => { expect(panel().getByRole('link', { name: 'Pick up sticks' })).toHaveClass('lesson-mark'); });
+    expect(panel().getByRole('link', { name: 'Wolves on the mill road' })).not.toHaveClass('lesson-mark');
+    expect(panel().getByRole('status')).toHaveTextContent('Send a hero on a job.');
+
+    await user.click(panel().getByRole('link', { name: 'Pick up sticks' }));
+    await waitFor(() => { expect(tile('Wren')).toHaveClass('lesson-mark'); });
+    expect(tile('Moss')).not.toHaveClass('lesson-mark');
+    expect(depart()).toBeDisabled();
+    expect(depart()).not.toHaveClass('lesson-mark');
+
+    await user.click(tile('Moss'));
+    await waitFor(() => { expect(depart()).toHaveClass('lesson-mark'); });
+    expect(tile('Wren')).not.toHaveClass('lesson-mark');
   });
 
   it("shows a start's refusal in place, in the player's words", async () => {

@@ -56,6 +56,11 @@ h3 {
   color: var(--link-on-bar);
 }
 
+/* A lesson's mark on the bar takes the bar's gold, as the camp's menu gives it (camp.css, .entry.lesson-mark). */
+.bar .lesson-mark {
+  outline-color: var(--mark-on-bar);
+}
+
 .beside {
   display: flex;
   flex-wrap: wrap;

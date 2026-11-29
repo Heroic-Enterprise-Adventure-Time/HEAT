@@ -5,7 +5,9 @@ import { ActivatedRoute } from '@angular/router';
 
 import { Game, type RetireRefusal } from '../../game';
 import { refusalWords } from '../../hub';
+import { LessonTarget } from '../../lessons/lesson-target';
 import { Lessons } from '../../lessons/lessons';
+import { TARGET } from '../../lessons/target-key';
 import { BackLink } from '../../primitives/back-link';
 import { CampState } from '../camp-state';
 
@@ -24,7 +26,7 @@ const REFUSALS: Readonly<Record<RetireRefusal, string>> = {
  */
 @Component({
   selector: 'heat-hero-card',
-  imports: [BackLink, DatePipe],
+  imports: [BackLink, DatePipe, LessonTarget],
   templateUrl: './hero-card.html',
   styleUrl: './panel.css',
 })
@@ -33,6 +35,8 @@ export class HeroCard {
   private readonly camp = inject(CampState);
   private readonly lessons = inject(Lessons);
   private readonly params = toSignal(inject(ActivatedRoute).paramMap);
+  /** The key Retire and its confirmation answer to when a lesson points at them (Issue-452). */
+  protected readonly target = TARGET;
   protected readonly hero = computed(() => {
     const id = this.params()?.get('hero');
     return [...this.game.heroesHere(), ...this.game.retiredHere()].find((h) => h.id === id) ?? null;

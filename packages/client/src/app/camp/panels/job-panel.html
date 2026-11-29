@@ -41,6 +41,7 @@
               [hero]="hero"
               [picked]="picked().has(hero.id)"
               [disabled]="!picked().has(hero.id) && picked().size >= maxParty"
+              [target]="$first ? partyTarget() : null"
               (toggled)="toggle(hero.id)"
             />
           </li>
@@ -109,7 +110,14 @@
         <p class="note">{{ reason }}</p>
       }
     }
-    <button type="button" class="button primary" [disabled]="picked().size === 0 || caravanReason() !== null || pending()" (click)="depart(job.id)">
+    <button
+      type="button"
+      class="button primary"
+      [disabled]="!canDepart() || pending()"
+      [heatLessonTarget]="departTarget()"
+      [lessonTargetReady]="canDepart()"
+      (click)="depart(job.id)"
+    >
       <heat-icon name="depart" />
       Depart
     </button>

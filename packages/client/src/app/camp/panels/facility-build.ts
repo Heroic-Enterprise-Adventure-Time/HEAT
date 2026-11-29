@@ -4,7 +4,9 @@ import type { FacilityKind } from '@heat/engine';
 
 import { type BuildRefusal, Game, type UpgradeOffer } from '../../game';
 import { refusalWords } from '../../hub';
+import { LessonTarget } from '../../lessons/lesson-target';
 import { Lessons } from '../../lessons/lessons';
+import { TARGET } from '../../lessons/target-key';
 import { Icon } from '../../primitives/icon';
 import { ResourceChip } from '../../primitives/resource-chip';
 
@@ -25,7 +27,7 @@ const REFUSALS: Readonly<Record<BuildRefusal, string>> = {
  */
 @Component({
   selector: 'heat-facility-build',
-  imports: [Icon, ResourceChip],
+  imports: [Icon, LessonTarget, ResourceChip],
   templateUrl: './facility-build.html',
   styleUrl: './panel.css',
 })
@@ -33,6 +35,8 @@ export class FacilityBuild {
   protected readonly game = inject(Game);
   private readonly lessons = inject(Lessons);
   readonly kind = input.required<FacilityKind>();
+  /** The key the control answers to when a lesson points at it (Issue-452). */
+  protected readonly target = TARGET;
   protected readonly offer = computed(() => this.game.upgrade(this.kind()));
   /** Whether a build is under way, while the hub answers. */
   protected readonly pending = signal(false);

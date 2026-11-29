@@ -9,7 +9,14 @@
         <li><heat-resource-chip [material]="cost.material" [amount]="cost.amount" [have]="cost.balance" /></li>
       }
     </ul>
-    <button type="button" class="button primary" [disabled]="pending() || offer.reason !== null" (click)="build(offer)">
+    <button
+      type="button"
+      class="button primary"
+      [disabled]="pending() || offer.reason !== null"
+      [heatLessonTarget]="target.build(offer.kind)"
+      [lessonTargetReady]="offer.reason === null"
+      (click)="build(offer)"
+    >
       <heat-icon name="build" />
       {{ offer.level === 1 ? 'Build' : 'Upgrade' }}
     </button>

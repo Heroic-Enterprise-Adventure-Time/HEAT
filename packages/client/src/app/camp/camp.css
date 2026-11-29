@@ -78,6 +78,14 @@
   box-shadow: inset 0 calc(-1 * var(--border-thick)) 0 var(--marker-active);
 }
 
+/* A lesson's mark on an entry (primitives.css, .lesson-mark): inside it, as its focus ring is, in the bar's gold. Before the focus ring, which is drawn over it. */
+.entry.lesson-mark {
+  --mark-rest: calc(-1 * var(--border-thick));
+  --mark-reach: calc(-2 * var(--border-thick));
+
+  outline-color: var(--mark-on-bar);
+}
+
 .entry:focus-visible {
   outline: var(--border) solid var(--focus-on-bar);
   outline-offset: calc(-1 * var(--border));

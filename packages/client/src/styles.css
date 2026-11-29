@@ -72,6 +72,8 @@
   --focus-on-panel: var(--gold-dark);
   --focus-on-bar: var(--gold);
   --help-on-bar: var(--gold); /* the Handbook's question mark in the header bar */
+  --mark-on-panel: var(--gold-dark); /* a lesson's mark on the control it points at, and its line's edge */
+  --mark-on-bar: var(--gold);
 
   /* Actions: the main action's fill where no frame draws it, and a disabled button's label; a button's face is its frame's art. */
   --action: var(--gold);

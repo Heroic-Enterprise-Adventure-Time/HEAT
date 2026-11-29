@@ -2,7 +2,9 @@ import { Component, computed, inject, signal } from '@angular/core';
 
 import { Game, type RecruitOffer, type RecruitRefusal } from '../../game';
 import { refusalWords } from '../../hub';
+import { LessonTarget } from '../../lessons/lesson-target';
 import { Lessons } from '../../lessons/lessons';
+import { TARGET } from '../../lessons/target-key';
 import { HeroTile } from '../../primitives/hero-tile';
 import { Icon } from '../../primitives/icon';
 import { ResourceChip } from '../../primitives/resource-chip';
@@ -33,7 +35,7 @@ const REFUSALS: Readonly<Record<RecruitRefusal, string>> = {
  */
 @Component({
   selector: 'heat-hall-panel',
-  imports: [FacilityBuild, HeroTile, Icon, ResourceChip, Slots],
+  imports: [FacilityBuild, HeroTile, Icon, LessonTarget, ResourceChip, Slots],
   templateUrl: './hall-panel.html',
   styleUrl: './panel.css',
 })
@@ -41,6 +43,8 @@ export class HallPanel {
   protected readonly game = inject(Game);
   private readonly camp = inject(CampState);
   private readonly lessons = inject(Lessons);
+  /** The keys a dead hero's tile and each Recruit answer to when a lesson points at one (Issue-452). */
+  protected readonly target = TARGET;
   protected readonly dead = computed(() => this.game.heroesHere().filter((h) => h.status === 'DEAD'));
   /**
    * Why nobody is alive here and how a hero gets here, at a camp whose

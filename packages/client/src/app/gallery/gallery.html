@@ -114,6 +114,26 @@
     }
   </section>
 
+  <section aria-labelledby="lesson">
+    <h2 id="lesson">A lesson's line and mark</h2>
+    <p>What a lesson points with (decision 0066): one line at the top of the panel, and a mark on the one control to press next, here on each kind of control it can stand on. With less motion asked for, the mark stands still.</p>
+    <div class="frame">
+      <heat-lesson-line [line]="lessonLine" />
+      <div class="row">
+        <button type="button" class="button primary lesson-mark">
+          <heat-icon name="build" />
+          Build
+        </button>
+        <button type="button" class="button secondary lesson-mark">Retire</button>
+        <a routerLink="/gallery" class="lesson-mark">Pick up sticks</a>
+        <heat-hero-tile [hero]="spareHero" [target]="markedTile" />
+      </div>
+    </div>
+    <div class="bar">
+      <a routerLink="/gallery" class="link-on-bar lesson-mark">an entry on the bar</a>
+    </div>
+  </section>
+
   <section aria-labelledby="bar">
     <h2 id="bar">The bar</h2>
     <div class="bar">
