@@ -4,6 +4,7 @@ import type { FacilityKind } from '@heat/engine';
 
 import { type BuildRefusal, Game, type UpgradeOffer } from '../../game';
 import { refusalWords } from '../../hub';
+import { Lessons } from '../../lessons/lessons';
 import { Icon } from '../../primitives/icon';
 import { ResourceChip } from '../../primitives/resource-chip';
 
@@ -30,6 +31,7 @@ const REFUSALS: Readonly<Record<BuildRefusal, string>> = {
 })
 export class FacilityBuild {
   protected readonly game = inject(Game);
+  private readonly lessons = inject(Lessons);
   readonly kind = input.required<FacilityKind>();
   protected readonly offer = computed(() => this.game.upgrade(this.kind()));
   /** Whether a build is under way, while the hub answers. */
@@ -42,6 +44,7 @@ export class FacilityBuild {
     this.pending.set(true);
     try {
       await this.game.build(offer.kind, offer.level);
+      this.lessons.saw({ kind: 'build' });
     } catch (e) {
       this.refused.set(refusalWords(e, REFUSALS));
     } finally {

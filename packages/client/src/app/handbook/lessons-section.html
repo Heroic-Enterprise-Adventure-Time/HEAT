@@ -1,0 +1,20 @@
+<section aria-labelledby="lessons-title">
+  <h2 id="lessons-title">Lessons</h2>
+
+  <p class="tips">
+    <button type="button" class="button secondary" [attr.aria-pressed]="lessons.tips()" (click)="lessons.setTips(!lessons.tips())">Tips</button>
+    <span aria-hidden="true">{{ lessons.tips() ? 'On' : 'Off' }}</span>
+  </p>
+
+  <ul aria-labelledby="lessons-title">
+    @for (lesson of lessons.list(); track lesson.id) {
+      <li>
+        <span class="title">{{ lesson.title }}</span>
+        <span class="state" [class.done]="lesson.state === 'done'">{{ stateWords[lesson.state] }}</span>
+        <button type="button" class="button secondary" [disabled]="lesson.state === 'not-yet'" (click)="lessons.reset(lesson.id)">
+          Reset&ngsp;<span class="visually-hidden">{{ lesson.title }}</span>
+        </button>
+      </li>
+    }
+  </ul>
+</section>

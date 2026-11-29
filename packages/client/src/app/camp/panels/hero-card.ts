@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 
 import { Game, type RetireRefusal } from '../../game';
 import { refusalWords } from '../../hub';
+import { Lessons } from '../../lessons/lessons';
 import { BackLink } from '../../primitives/back-link';
 import { CampState } from '../camp-state';
 
@@ -30,6 +31,7 @@ const REFUSALS: Readonly<Record<RetireRefusal, string>> = {
 export class HeroCard {
   protected readonly game = inject(Game);
   private readonly camp = inject(CampState);
+  private readonly lessons = inject(Lessons);
   private readonly params = toSignal(inject(ActivatedRoute).paramMap);
   protected readonly hero = computed(() => {
     const id = this.params()?.get('hero');
@@ -47,6 +49,7 @@ export class HeroCard {
     this.pending.set(true);
     try {
       const hero = await this.game.retire(id);
+      this.lessons.saw({ kind: 'retire' });
       this.confirming.set(null);
       this.camp.leaving.set(hero.id);
     } catch (e) {

@@ -7,6 +7,7 @@ import { FACILITIES, type Material, MAX_PARTY } from '@heat/engine';
 
 import { Game, type StartRefusal } from '../../game';
 import { Refusal, refusalWords } from '../../hub';
+import { Lessons } from '../../lessons/lessons';
 import { BackLink } from '../../primitives/back-link';
 import { HeroTile } from '../../primitives/hero-tile';
 import { Icon } from '../../primitives/icon';
@@ -86,6 +87,7 @@ const NO_RIDERS = 'Nobody else is here to ride.';
 export class JobPanel {
   protected readonly game = inject(Game);
   private readonly router = inject(Router);
+  private readonly lessons = inject(Lessons);
   protected readonly maxParty = MAX_PARTY;
 
   private readonly routed = injectRoutedJob();
@@ -253,6 +255,7 @@ export class JobPanel {
       const location = this.game.location();
       const party = [...this.picked()];
       await this.game.startAdventure(location, jobId, party, caravan);
+      this.lessons.saw({ kind: 'start', facility: this.job()?.facility });
       // Kept only once the party has left: a refused party is not the last one sent.
       saveLastParty(location, jobId, party);
       await this.router.navigate(['/adventure']);

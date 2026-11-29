@@ -55,14 +55,16 @@ describe('Header', () => {
     const { session, user } = await renderHeader(null, null);
     expect(screen.getByText('HEAT')).toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Handbook' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Sign in with Google' }));
     expect(session.signedIn).toBe(1);
   });
 
-  it('shows a signed-in player their camps, a link to the open adventure and sign-out', async () => {
+  it('shows a signed-in player their camps, a link to the open adventure, the Handbook and sign-out', async () => {
     const { session, user } = await renderHeader(PLAYER, player);
     expect(textsOf(screen.getAllByRole('option'))).toEqual(['Millbrook']);
     expect(screen.getByRole('link', { name: 'Adventure in progress' })).toHaveAttribute('href', '/adventure');
+    expect(screen.getByRole('link', { name: 'Handbook' })).toHaveAttribute('href', '/handbook');
     expect(screen.getByText('player@example.com')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(session.signedOut).toBe(1);

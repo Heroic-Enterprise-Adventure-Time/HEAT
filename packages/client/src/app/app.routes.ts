@@ -35,8 +35,10 @@ export const signedIn: CanActivateFn = (_route, state) => {
  * secondary views behind a panel's "more" menu are its children, the board's
  * `job-board/recent` and a job's `<job>/replays` (decision 0061); and the
  * open adventure is `/adventure`, outside any camp (Issue-115), and any settled
- * adventure's replay is `/replays/<id>`, beside it (Issue-290). Anything else
- * goes home, which sends a signed-in player on to their camp.
+ * adventure's replay is `/replays/<id>`, beside it (Issue-290). The Handbook
+ * is `/handbook`, outside any camp too, with its sections under it, the
+ * lessons at `/handbook/lessons`, where it opens (Issue-451; decision 0066).
+ * Anything else goes home, which sends a signed-in player on to their camp.
  */
 export const routes: Routes = [
   { path: '', component: Home, pathMatch: 'full' },
@@ -62,6 +64,16 @@ export const routes: Routes = [
   { path: 'adventure', loadComponent: () => import('./adventure/adventure').then((m) => m.Adventure), canActivate: [signedIn] },
   // The replay plays in the same scene, so it shares the battle's chunks.
   { path: 'replays/:id', loadComponent: () => import('./adventure/replay').then((m) => m.Replay), canActivate: [signedIn] },
+  // A place to read, not needed at first load: the page and its sections are loaded on first use (Issue-451).
+  {
+    path: 'handbook',
+    loadComponent: () => import('./handbook/handbook').then((m) => m.Handbook),
+    canActivate: [signedIn],
+    children: [
+      { path: '', redirectTo: 'lessons', pathMatch: 'full' },
+      { path: 'lessons', loadComponent: () => import('./handbook/lessons-section').then((m) => m.LessonsSection) },
+    ],
+  },
   // The shared primitives in every state, for review at the stack's URL (Issue-384): samples only, so no sign-in.
   { path: 'gallery', loadComponent: () => import('./gallery/gallery').then((m) => m.Gallery) },
   { path: '**', redirectTo: '' },

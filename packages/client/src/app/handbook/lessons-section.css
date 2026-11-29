@@ -1,0 +1,45 @@
+h2 {
+  margin: 0 0 var(--space-md);
+  font-size: var(--text-lg);
+}
+
+/* The switch, with its state in words beside it. */
+.tips {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin: 0 0 var(--space-lg);
+  font-weight: bold;
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+/* A lesson's line: its title takes the room, its state and its Reset stand at the end. Positioned, so the button's hidden label stays inside the line. */
+li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  padding: var(--space-sm) 0;
+  border-top: var(--border-thin) solid var(--line-soft);
+}
+
+.title {
+  flex: 1;
+  font-weight: bold;
+}
+
+/* A state is told in its words; a lesson done is bolder than one that waits, and nothing more. */
+.state {
+  color: var(--on-panel-quiet);
+}
+
+.state.done {
+  color: var(--on-panel);
+  font-weight: bold;
+}

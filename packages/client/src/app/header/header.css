@@ -38,14 +38,29 @@ header {
   cursor: pointer;
 }
 
+/*
+ * The Handbook's door (decision 0066): a small yellow question mark, a link
+ * like the open adventure's, named "Handbook" for a screen reader.
+ */
+.handbook {
+  padding: 0 var(--space-sm);
+  color: var(--help-on-bar);
+  font-size: var(--text-lg);
+  font-weight: bold;
+  text-decoration: none;
+}
+
 .adventure:hover,
 .adventure:focus-visible,
+.handbook:hover,
+.handbook:focus-visible,
 .account:hover,
 .account:focus-visible {
   background: var(--surface-bar-raised);
 }
 
 .adventure:focus-visible,
+.handbook:focus-visible,
 .account:focus-visible {
   outline: var(--border) solid var(--focus-on-bar);
   outline-offset: var(--border-thin);
