@@ -2,22 +2,22 @@
 
 HEAT's production environment, `heat.dcg-games.com` in the `heat-prod` account, in one root and one apply, the shape of the `dev` root: the `base` module (the hosted zone, the certificate for the zone name and its wildcard, the account's one user pool with Google as its identity provider), the `environment` module on top of it (the two tables, the function, the HTTP API, the site at the zone apex, the browser client, the alarms) and the `login-domain` module last (`auth.heat.dcg-games.com`). Applied by the pipeline on every merge to `release`, through the release pull request, followed by the smoke test, the tag and the GitHub Release (decisions 0016 as confirmed, 0017, 0018 as amended, 0020, 0021 as amended; the overview's "Environments"). History: Issue-41.
 
-**Status: at `v2026.11.28.1` (b398d9c), the seventeenth release, applied by the pipeline on 2026-11-28 by the `Release` run on the merge of PR-447 (Issue-446), run 46141196105, under the `prod` GitHub environment.** The run:
+**Status: at `v2026.11.29` (a898b15), the eighteenth release, applied by the pipeline on 2026-11-29 by the `Release` run on the merge of PR-464 (Issue-463), run 46307499052, under the `prod` GitHub environment.** The run:
 - passed the guard, "Release source", on the merge from `main`
 - applied 0 added, 3 changed, 0 destroyed from the bundles its no-role build job handed over: the function's two version variables, and both aliases moved
 - passed the allow-list check
 - published the client and `config.json`
 - passed the anonymous smoke test
-- wrote the tag `v2026.11.28.1` and its GitHub Release
+- wrote the tag `v2026.11.29` and its GitHub Release
 
-It brings prod every region of the page in the wooden 9-slice frame with a slim sign-in on the header (PR-445), an adventure's result in a dialog (PR-443), and a picked hero in sage green with a job opened on its last party (PR-442). It is a client release: the hub's code, schema and data are as the sixteenth release left them. Read back at about 11:50 UTC:
+It brings prod the lessons of decision 0066: the Handbook and the browser's record of the lessons (PR-456), a mark and one line that point at the camp's lessons (PR-457) and at the battle's controls (PR-459), the owner's calls on what those left open (PR-461) and the Retreat lesson held back at a wipe (PR-462); and the art of three Millbrook wildlife monsters (PR-455). It is a client release: the hub's code, schema and data are as the seventeenth release left them. Read back at about 20:40 UTC:
 - **Through `audit-heat-prod`:** `heat-prod-hub` is `Active` on `nodejs26.x`. It has:
-  - the code hash version 16 had, as the release pull request expected of a release that changed no hub source;
-  - `HEAT_VERSION` b398d9c and `HEAT_PREVIOUS_VERSION` 9d66d55 (`v2026.11.28`);
+  - the code hash versions 16 and 17 had, as the release pull request expected of a release that changed no hub source;
+  - `HEAT_VERSION` a898b15 and `HEAT_PREVIOUS_VERSION` b398d9c (`v2026.11.28.1`);
   - the layer `AWSOpenTelemetryDistroJs:16` and its wrapper, as the earlier releases left them;
-  - `live` at version 17 and `previous` at 16, both published on `nodejs26.x`, so from this release both aliases run Node 26.
-- **From the laptop:** `/` is 200, `/config.json` reports version b398d9c, and an anonymous `POST /graphql` is 401.
-- **The traces from prod:** `scripts/trace-report.mjs --stack heat-prod`, through `plan-heat-prod` under decision 0055's standing yes, found 9 of the 9 requests the hub logged at b398d9c after the apply traced, a submit of an adventure among them. The layer, the code hash and the traces were read after the owner refreshed the agent's sign-in, which had expired after the read-back above.
+  - `live` at version 18 and `previous` at 17, both published on `nodejs26.x`.
+- **From the laptop:** `/` is 200, `/config.json` reports version a898b15, and an anonymous `POST /graphql` is 401.
+- **Not read:** the traces from prod. `scripts/trace-report.mjs` was not run for this release, because the read-back came before the owner's signed-in play at a898b15.
 
 The first apply, below, is kept as the record of that apply and its read-back. Later releases have changed the root since.
 
