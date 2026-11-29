@@ -208,7 +208,7 @@ export default tseslint.config(
   // A service has nothing to render, so its spec injects it through TestBed,
   // which Testing Library has no replacement for.
   {
-    files: ['packages/client/src/app/{app,game,hub,session,updates}.spec.ts'],
+    files: ['packages/client/src/app/{app,game,hub,session,updates}.spec.ts', 'packages/client/src/app/lessons/{lessons,lesson-pointer}.spec.ts'],
     rules: {
       'no-restricted-imports': ['error', { paths: testingImports }],
     },

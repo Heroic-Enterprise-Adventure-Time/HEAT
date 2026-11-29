@@ -1,0 +1,193 @@
+{
+  "set": "boar-01",
+  "kind": "monster sprite set",
+  "monsters": [],
+  "madeFor": "A Millbrook wildlife monster, a stocky charger, made before the engine has it (Issue-449). The issue that adds the boar to the engine names it in monsters.",
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "characterId": "4d5fed76-5d94-428e-9e2f-3dde5016f26b",
+    "name": "Boar 01",
+    "tags": ["heat", "monster", "boar"]
+  },
+  "character": {
+    "tool": "create_character",
+    "via": "MCP",
+    "createdAt": "2026-11-28T22:38:47.894025+00:00",
+    "parameters": {
+      "description": "bristly dark brown wild boar with pale curved tusks and a ridge of stiff hair along its back, head low, warm earthy tones, NES-era retro pixel art, few colors",
+      "mode": "standard",
+      "n_directions": 4,
+      "size": 32,
+      "view": "low top-down",
+      "outline": "single color black outline",
+      "shading": "flat shading",
+      "detail": "low detail",
+      "proportions": null,
+      "body_type": "quadruped",
+      "template": "bear"
+    },
+    "canvas": [48, 48],
+    "generations": 1,
+    "note": "A quadruped on PixelLab's bear template: rule 28. proportions applies to humanoids only."
+  },
+  "files": {
+    "still": {
+      "frames": ["still-east.png"],
+      "canvas": [48, 48],
+      "from": "the character's rotations"
+    }
+  },
+  "animations": {
+    "walk": {
+      "template": "walk-6-frames",
+      "mode": "template",
+      "via": "MCP",
+      "groupId": "8d3cf8b1-78dc-4404-ac13-04c9e375b184",
+      "directions": ["east"],
+      "framesPerDirection": 6,
+      "canvas": [48, 48],
+      "files": "walk-east-<0..5>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28"
+        }
+      ],
+      "generations": 1
+    },
+    "stance": {
+      "template": "idle-long",
+      "mode": "template",
+      "via": "MCP",
+      "groupId": "a5526e51-5531-49b7-95c7-27559363077c",
+      "directions": ["east"],
+      "framesPerDirection": 15,
+      "canvas": [48, 48],
+      "files": "stance-east-<0..14>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28",
+          "note": "The bear template has no idle; idle-long is its nearest, 15 frames."
+        },
+        {
+          "directions": ["east"],
+          "generations": null,
+          "via": "website",
+          "date": "2026-11-28",
+          "note": "Re-rolled by the owner on PixelLab's website, which shows no receipt. The three re-rolls of stance, act and hit cost 4 generations together, read from get_balance before (1738) and after (1734); how they split is not known, so each call records null, as knight-06 and priest-02 do."
+        }
+      ],
+      "generations": 1
+    },
+    "act": {
+      "actionDescription": "lowers its head and charges forward, hooking upward with its tusks, then pulls back to its stance",
+      "mode": "v3",
+      "via": "MCP",
+      "groupId": "388b796d-0053-436d-bea9-04f88cfde737",
+      "directions": ["east"],
+      "framesPerDirection": 5,
+      "canvas": [64, 64],
+      "holdFrame": 2,
+      "files": "act-east-<0..4>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28",
+          "note": "frame_count 4; frame 0 is the east rotation"
+        },
+        {
+          "directions": ["east"],
+          "generations": null,
+          "via": "website",
+          "date": "2026-11-28",
+          "note": "Re-rolled by the owner on PixelLab's website, which shows no receipt. The three re-rolls of stance, act and hit cost 4 generations together, read from get_balance before (1738) and after (1734); how they split is not known, so each call records null, as knight-06 and priest-02 do."
+        }
+      ],
+      "generations": 1
+    },
+    "hit": {
+      "actionDescription": "flinches backward from a blow to the head, then recovers to standing",
+      "mode": "v3",
+      "via": "MCP",
+      "groupId": "1e8e02fc-45d8-4fd9-96ee-1ca8126d1404",
+      "directions": ["east"],
+      "framesPerDirection": 7,
+      "canvas": [64, 64],
+      "files": "hit-east-<0..6>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28",
+          "note": "frame_count 6; frame 0 is the east rotation"
+        },
+        {
+          "directions": ["east"],
+          "generations": null,
+          "via": "website",
+          "date": "2026-11-28",
+          "note": "Re-rolled by the owner on PixelLab's website, which shows no receipt. The three re-rolls of stance, act and hit cost 4 generations together, read from get_balance before (1738) and after (1734); how they split is not known, so each call records null, as knight-06 and priest-02 do."
+        }
+      ],
+      "generations": 1
+    },
+    "down": {
+      "actionDescription": "staggers, its legs give way and it collapses onto its side, lying still",
+      "mode": "v3",
+      "via": "MCP",
+      "groupId": "c403da72-c3e9-4ee7-b9cb-b1e9d7005ca9",
+      "directions": ["east"],
+      "framesPerDirection": 7,
+      "canvas": [64, 64],
+      "files": "down-east-<0..6>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28",
+          "note": "frame_count 6; frame 0 is the east rotation"
+        }
+      ],
+      "generations": 1
+    }
+  },
+  "animationGenerations": 5,
+  "waivedChecks": [
+    {
+      "failure": "stance east: height drifts 4 px",
+      "check": "stance east: height drifts",
+      "date": "2026-11-28",
+      "note": "4 px: the idle raises and lowers the head. Kept by the owner after a re-roll on the website: \"better, but not great, ok for now\". Rule 13."
+    },
+    {
+      "failure": "act east: height drifts 5 px",
+      "check": "act east: height drifts",
+      "date": "2026-11-28",
+      "note": "5 px: the boar drops its head to charge, by design. Kept by the owner after a re-roll on the website: \"better, but not great, ok for now\". Rule 29."
+    },
+    {
+      "failure": "hit east: height drifts 8 px",
+      "check": "hit east: height drifts",
+      "date": "2026-11-28",
+      "note": "8 px: the boar crouches from the blow, by design. Kept by the owner after a re-roll on the website: \"better, but not great, ok for now\". Rule 29."
+    }
+  ],
+  "rejected": [
+    {
+      "name": "Boar 02",
+      "characterId": "42f03bfc-595a-4bae-bee2-be42ec9994ef",
+      "description": "stocky grey-brown wild boar, short legs, long snout with small white tusks, coarse bristly coat, warm earthy tones, NES-era retro pixel art, few colors"
+    }
+  ],
+  "verified": "Every PNG here is byte-identical to the same file in PixelLab's own export of the character (export version 3.1, 2026-11-29)."
+}

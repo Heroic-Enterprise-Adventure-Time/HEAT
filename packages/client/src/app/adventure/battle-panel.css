@@ -51,6 +51,13 @@ p {
   margin-bottom: var(--space-md);
 }
 
+/* A lesson's mark round a group of buttons stands clear of the buttons' own frames, as round the party's heroes (panel.css, .tiles). */
+.playback.lesson-mark,
+.abilities.lesson-mark {
+  --mark-rest: var(--space-sm);
+  --mark-reach: calc(var(--space-sm) + var(--border-thick));
+}
+
 .after {
   display: flex;
   flex-wrap: wrap;

@@ -1,5 +1,5 @@
 main {
-  max-width: 40rem;
+  max-width: var(--reading-width);
   margin: 0 auto;
   padding: 3rem var(--space-xl);
 }

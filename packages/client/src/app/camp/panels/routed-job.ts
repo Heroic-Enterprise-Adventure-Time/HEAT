@@ -2,7 +2,7 @@ import { computed, inject, type Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
-import { FACILITIES, type Job } from '@heat/engine';
+import { FACILITIES, type FacilityKind, type Job } from '@heat/engine';
 
 import { Game } from '../../game';
 import { CampState } from '../camp-state';
@@ -10,6 +10,8 @@ import { postedJob, posterOf } from './job-words';
 
 /** The job a panel's route names, and the name of the poster that lists it. */
 export interface RoutedJob {
+  /** The poster the address names, a facility or the job board; null for an address that names no facility. */
+  readonly poster: Signal<FacilityKind | null>;
   /** The poster's name, the facility in the address or the job board, for the back link; "Camp" for an address that names no facility. */
   readonly posterName: Signal<string>;
   /** The job id as the address spells it, whether or not its poster posts it; null for an address that names none. */
@@ -31,6 +33,7 @@ export function injectRoutedJob(): RoutedJob {
   const poster = computed(() => posterOf(params()?.get('facility')));
   const jobId = computed(() => params()?.get('job') ?? null);
   return {
+    poster,
     posterName: computed(() => {
       const kind = poster();
       return kind ? FACILITIES[kind].name : 'Camp';

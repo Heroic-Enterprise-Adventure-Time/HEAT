@@ -19,6 +19,7 @@
   <span class="spacer"></span>
 
   @if (session.user(); as user) {
+    <a class="handbook" routerLink="/handbook"><span aria-hidden="true">?</span><span class="visually-hidden">Handbook</span></a>
     <span class="who">{{ user.email ?? user.name ?? 'Signed in' }}</span>
     <button type="button" class="account" (click)="session.signOut()">Sign out</button>
   } @else {

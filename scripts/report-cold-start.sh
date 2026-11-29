@@ -21,7 +21,9 @@ while [ "$attempt" -lt 12 ]; do
     cold="$(printf '%s\n' "$lines" | tr '\t' ' ' | grep -m1 'Init Duration' || true)"
     if [ -n "$cold" ]; then
       init="$(printf '%s' "$cold" | sed -E 's/.*Init Duration: ([0-9.]+) ms.*/\1/')"
-      duration="$(printf '%s' "$cold" | sed -E 's/.*REPORT.*[^d] Duration: ([0-9.]+) ms.*Billed.*/\1/')"
+      # The request's own Duration follows its RequestId; Billed and Init carry the word too, and a
+      # RequestId may end in any hex digit, so the field is found by what precedes it.
+      duration="$(printf '%s' "$cold" | sed -E 's/.*RequestId: [^ ]+ Duration: ([0-9.]+) ms.*/\1/')"
       memory="$(printf '%s' "$cold" | sed -E 's/.*Max Memory Used: ([0-9]+) MB.*/\1/')"
       echo "Cold start: ${init} ms of initialization, ${duration} ms for the first request, ${memory} MB used." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
       exit 0

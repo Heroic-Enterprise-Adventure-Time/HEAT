@@ -329,6 +329,14 @@ function levelGives(at: string, kind: FacilityKind, level: number): string | nul
   return posted.length === 0 ? null : `Posts a new job: ${posted.map((job) => job.name).join(' and ')}.`;
 }
 
+/**
+ * What a full hall says, every time and not by a lesson, which teaches once
+ * (Issue-458): retiring a hero, dead or living, is what frees a slot. The
+ * engine's reason below and the hall's words for the hub's refusal both say
+ * it, so it is written once.
+ */
+export const HALL_FULL_WORDS = 'The hall is full. Retire a hero to free a slot.';
+
 /** Why the hall cannot recruit a unit type now, in the player's words, or null when it can. */
 function recruitReason(refusal: ReturnType<typeof recruitRefusal>): string | null {
   if (!refusal) return null;
@@ -336,7 +344,7 @@ function recruitReason(refusal: ReturnType<typeof recruitRefusal>): string | nul
     case 'HALL_LEVEL':
       return `Needs a level ${refusal.hallLevel} hall.`;
     case 'HALL_FULL':
-      return 'The hall is full.';
+      return HALL_FULL_WORDS;
     case 'INSUFFICIENT_RESOURCES':
       return `Not enough ${refusal.short.map((s) => s.material).join(' or ')}.`;
   }

@@ -1,0 +1,13 @@
+<div class="lesson" [class.prompting]="line() !== null">
+  <p class="line" role="status" [attr.aria-label]="lineLabel">
+    @if (line(); as words) {
+      {{ words }}
+    }
+  </p>
+  @if (line() !== null) {
+    <div class="actions" role="group" [attr.aria-label]="groupLabel">
+      <button type="button" class="button secondary" (click)="putAway.emit()">{{ putAwayLabel }}</button>
+      <button type="button" class="button secondary" (click)="tipsOff.emit()">{{ tipsOffLabel }}</button>
+    </div>
+  }
+</div>

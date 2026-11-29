@@ -3,6 +3,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { type AdventureEvent, type AdventureSnapshot, type AdventureTimeline, must, type PartyOrder } from '@heat/engine';
 
 import { type AdventureView, Game } from '../game';
+import { Lessons } from '../lessons/lessons';
 import { spendHold } from './battle/clip-hold';
 import { applyEvent, emptyField, type Field, isEntry, jobCart, timelineCart } from './field';
 import { AdventureRun, forgetRun, loadRun, type Run, saveRun, TimelineRun } from './run';
@@ -36,10 +37,15 @@ const SAVE_EVERY_MS = 1000;
  * nothing of them, so a run and its replay wait alike and verify as before.
  * The run's last action is waited for too: the log is submitted, and the
  * result shown, once that wait is over.
+ *
+ * The lessons hear of the pause, a speed, a forced action and a retreat
+ * here, where the run takes them (Issue-453; decision 0066), the pause and
+ * the speeds of a replay too, since they are the same control.
  */
 @Injectable()
 export class Play {
   private readonly game = inject(Game);
+  private readonly lessons = inject(Lessons);
   private adventure: AdventureView | null = null;
   private run: Run | null = null;
   private live: AdventureRun | null = null;
@@ -138,10 +144,12 @@ export class Play {
 
   togglePause(): void {
     this.paused.update((p) => !p);
+    this.lessons.saw({ kind: 'playback' });
   }
 
   setSpeed(speed: Speed): void {
     this.speed.set(speed);
+    this.lessons.saw({ kind: 'playback' });
   }
 
   /** Forces a hero's next action; it waits for the hero's turn and is dropped if not usable then. */
@@ -149,6 +157,7 @@ export class Play {
     if (!this.live || this.live.complete) return;
     this.live.force(heroId, abilityId);
     this.queued.update((q) => new Map(q).set(heroId, abilityId));
+    this.lessons.saw({ kind: 'force' });
   }
 
   /** Press on or retreat; retreat stays selected until press on is given. */
@@ -156,6 +165,7 @@ export class Play {
     if (!this.live || this.live.complete) return;
     this.live.orderParty(order);
     this.field.update((field) => (field ? { ...field, order } : field));
+    if (order === 'retreat') this.lessons.saw({ kind: 'retreat' });
   }
 
   /** Submits again after the hub could not be reached. */

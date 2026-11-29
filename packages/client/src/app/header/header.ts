@@ -6,8 +6,10 @@ import { Session } from '../session';
 
 /**
  * The thin header bar above the scene: the title, the location select, the
- * open adventure, which links to it, and sign-in. It is part of the page, not of the 320×180
- * scene, so it reads at any scale (decision 0026).
+ * open adventure, which links to it, the Handbook's question mark, on every
+ * page a signed-in player sees (Issue-451; decision 0066), and sign-in. It is
+ * part of the page, not of the 320×180 scene, so it reads at any scale
+ * (decision 0026).
  */
 @Component({
   selector: 'heat-header',

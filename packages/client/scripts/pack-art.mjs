@@ -127,12 +127,15 @@ export function glyphFrames({ set, atlas, layout, glyphs, ink, outline }) {
   });
 }
 
+/** The kinds whose animations are recorded by direction, a hero's and a monster's (assets.md, rules 11 and 28). */
+const CHARACTER_KINDS = new Set(["figure", "monster"]);
+
 /** Refuses a clip whose frames are not as many as the set's provenance says, so a frame left out of a commit fails the build. */
 function checkCounts(set, kind, clips, provenance) {
   for (const [name, animation] of Object.entries(provenance.animations ?? {})) {
-    const stated = kind === "figure" ? animation.framesPerDirection : animation.frames;
+    const stated = CHARACTER_KINDS.has(kind) ? animation.framesPerDirection : animation.frames;
     if (stated === undefined) continue;
-    const names = kind === "figure" ? (animation.directions ?? []).map((d) => `${name}-${d}`) : [name];
+    const names = CHARACTER_KINDS.has(kind) ? (animation.directions ?? []).map((d) => `${name}-${d}`) : [name];
     for (const clip of names) {
       const found = clips.get(clip)?.length ?? 0;
       if (found !== stated) throw new Error(`${set}: ${clip} has ${found} frames, and its provenance says ${stated}`);
@@ -143,7 +146,7 @@ function checkCounts(set, kind, clips, provenance) {
 /** How the provenance says a set plays, as much as a scene reads (assets.md, rules 11, 28, 30 and 33). */
 function playOf(set, kind, clips, provenance) {
   const animations = provenance.animations ?? {};
-  if (kind === "figure") return { actHold: animations.act?.holdFrame ?? 0 };
+  if (CHARACTER_KINDS.has(kind)) return { actHold: animations.act?.holdFrame ?? 0 };
   // A font plays nothing: a scene reads its glyphs' pictures and no more.
   if (kind === "font") return {};
   if (kind === "prop") {

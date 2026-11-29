@@ -15,6 +15,7 @@ One short record per significant decision: what was chosen, what was considered 
 9. An issue that amends a detail of a record adds a section of its own, `## Amendment: <what> (Issue-n, <date>)`, after the last amendment and before "Considered and not chosen", and names it on the Status line (rules 6 and 7). It may list what that issue weighed and did not choose. An amendment that replaces the record's Decision, rather than adding to it, is a new record (rule 5; the review of PR-334, Issue-205).
 10. What a record decides is stated in its Decision section. "Considered and not chosen" says why a thing was not chosen and decides nothing (the review of PR-358, Issue-292).
 11. A record whose decision is not yet built says so on its Status line as `Decided; not built: ...`, naming each issue that builds a part, and its index row reads `Decided`. When an issue builds its part, the line names it as `built by Issue-n` (rule 6; the review of PR-387, Issue-383).
+12. A record's "Facts checked" section keeps what it said when the decision was made. A fact that a later issue checks or measures, where the section said "not checked" or "not measured", goes into that issue's Amendment section (rule 9), and the original bullet stays as written (rule 5; the review of PR-456, Issue-451).
 
 ## Why
 
@@ -89,3 +90,4 @@ The design and architecture documents say what is true now. They are edited as t
 | [0063](0063-the-scale-downs-trivy-would-fail.md) | The scale-downs trivy would fail: no customer-managed keys, no WAF, and no edge or bucket access logs | Decided |
 | [0064](0064-a-jobs-last-party-in-the-browser.md) | A job's last party is kept in the browser | Decided, amended |
 | [0065](0065-a-dialog-over-the-pages-regions.md) | A dialog over the page's regions, and the result of an adventure in one | Decided, amended |
+| [0066](0066-lessons-that-point-and-the-handbook.md) | Lessons that point, accomplished by doing, and the Handbook that lists them | Decided, amended |

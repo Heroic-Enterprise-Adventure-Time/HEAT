@@ -1,5 +1,5 @@
 import { NgOptimizedImage } from '@angular/common';
-import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, InjectionToken, signal, untracked, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, InjectionToken, type Provider, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
@@ -8,6 +8,11 @@ import { type FacilityKind, STARTING_LOCATION } from '@heat/engine';
 import { Game, type HeroView, type SeenHeroView } from '../game';
 import { ICON_PX } from '../icon-names';
 import { Icons } from '../icons';
+import { LessonLine } from '../lessons/lesson-line';
+import { LESSON_PLACE, LessonPointer } from '../lessons/lesson-pointer';
+import { LessonTarget } from '../lessons/lesson-target';
+import { Lessons } from '../lessons/lessons';
+import { TARGET } from '../lessons/target-key';
 import { CampState } from './camp-state';
 import { LAYOUT_SIZES } from './layout-sizes';
 import { iconScale, isSideBySide, menuLabels, stackedStageHeight } from './page-layout';
@@ -28,6 +33,15 @@ export const CAMP_SCENE_FACTORY = new InjectionToken<CampSceneFactory>('heat.cam
   factory: () => async (host, layout, levels, callbacks) => (await import('./scene/camp-scene')).createCampScene(host, layout, levels, callbacks),
 });
 
+/** The camp's lessons prompt at the camp on screen, and the battle's at none (Issue-453). */
+const CAMP_PLACE: Provider = {
+  provide: LESSON_PLACE,
+  useFactory: () => {
+    const game = inject(Game);
+    return computed(() => ({ camp: game.camp(), battle: null }));
+  },
+};
+
 /**
  * The camp, `/camp/<location>`, in the page's regions (Issue-89): the facility
  * menu, the scene, and the content area beside it, which always shows one
@@ -40,13 +54,16 @@ export const CAMP_SCENE_FACTORY = new InjectionToken<CampSceneFactory>('heat.cam
  * Every facility the camp has or may build is listed and drawn; one not yet
  * built stands as an unfinished building. While an adventure is open, the
  * menu ends with an entry that leads to it, `/adventure` (Issue-115).
+ * While a lesson prompts, its line stands at the top of the content area,
+ * above whichever panel is open, and every facility's entry in the menu is a
+ * target the lesson can point at (Issue-452; decision 0066).
  */
 @Component({
   selector: 'heat-camp',
-  imports: [NgOptimizedImage, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [LessonLine, LessonTarget, NgOptimizedImage, RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './camp.html',
   styleUrl: './camp.css',
-  providers: [CampState],
+  providers: [CampState, CAMP_PLACE, LessonPointer],
   host: {
     '(window:resize)': 'measure()',
   },
@@ -55,6 +72,8 @@ export class Camp {
   protected readonly game = inject(Game);
   protected readonly state = inject(CampState);
   protected readonly icons = inject(Icons);
+  protected readonly lessons = inject(Lessons);
+  private readonly pointer = inject(LessonPointer);
   private readonly router = inject(Router);
   private readonly createScene = inject(CAMP_SCENE_FACTORY);
   private readonly readSizes = inject(LAYOUT_SIZES);
@@ -62,6 +81,10 @@ export class Camp {
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
 
   protected readonly location = computed(() => this.params()?.get('location') ?? STARTING_LOCATION);
+  /** The keys the menu's entries answer to when a lesson points at one. */
+  protected readonly target = TARGET;
+  /** What the prompting lesson says, or null while none prompts. */
+  protected readonly lessonLine = computed(() => this.pointer.prompt()?.line ?? null);
 
   /** The window and the regions' sizes, measured together, since a font-size change moves both. */
   private readonly viewport = signal(this.measured());
@@ -124,6 +147,12 @@ export class Camp {
       this.mounts++;
       this.scene?.destroy();
     });
+  }
+
+  /** Puts away the lesson whose line is showing. */
+  protected putAway(): void {
+    const prompt = this.pointer.prompt();
+    if (prompt) this.lessons.putAway(prompt.id);
   }
 
   protected measure(): void {

@@ -34,7 +34,7 @@
   } @else {
     <div role="group" aria-labelledby="party-title" aria-describedby="party-size">
       <p id="party-size">Pick one to {{ maxParty }} heroes.</p>
-      <ul class="tiles">
+      <ul class="tiles" aria-labelledby="party-title" [heatLessonTarget]="partyTarget()">
         @for (hero of game.livingHere(); track hero.id) {
           <li>
             <heat-hero-tile
@@ -109,7 +109,14 @@
         <p class="note">{{ reason }}</p>
       }
     }
-    <button type="button" class="button primary" [disabled]="picked().size === 0 || caravanReason() !== null || pending()" (click)="depart(job.id)">
+    <button
+      type="button"
+      class="button primary"
+      [disabled]="!canDepart() || pending()"
+      [heatLessonTarget]="departTarget()"
+      [lessonTargetReady]="canDepart()"
+      (click)="depart(job.id)"
+    >
       <heat-icon name="depart" />
       Depart
     </button>

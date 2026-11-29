@@ -38,14 +38,34 @@ header {
   cursor: pointer;
 }
 
+/*
+ * The Handbook's door (decision 0066): a small yellow question mark, a link
+ * like the open adventure's, named "Handbook" for a screen reader. The mark
+ * stands in the middle of a box wider than itself, so that a finger finds it.
+ */
+.handbook {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  flex: none;
+  color: var(--help-on-bar);
+  font-size: var(--text-lg);
+  font-weight: bold;
+  text-decoration: none;
+}
+
 .adventure:hover,
 .adventure:focus-visible,
+.handbook:hover,
+.handbook:focus-visible,
 .account:hover,
 .account:focus-visible {
   background: var(--surface-bar-raised);
 }
 
 .adventure:focus-visible,
+.handbook:focus-visible,
 .account:focus-visible {
   outline: var(--border) solid var(--focus-on-bar);
   outline-offset: var(--border-thin);
@@ -53,11 +73,18 @@ header {
 
 /*
  * A phone keeps the bar to one line and the page's width: the email address
- * goes and sign-out stays; narrower still, the open adventure's link reads
+ * goes and sign-out stays, and the items stand closer, because with an
+ * adventure open the five of them are wider than a phone at the bar's own
+ * gap (Issue-451); narrower still, the open adventure's link reads
  * "Adventure", its full name kept for a screen reader (primitives.css,
  * .narrow-hidden; Issue-444).
  */
 @media (width <= 40rem) {
+  header {
+    gap: var(--space-sm);
+    padding: 0 var(--space-sm);
+  }
+
   .who {
     display: none;
   }

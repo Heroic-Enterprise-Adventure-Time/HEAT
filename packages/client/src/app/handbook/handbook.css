@@ -1,0 +1,24 @@
+/*
+ * The Handbook's page: one region in the region frame (primitives.css,
+ * .region), in the middle of the window at the width a page of text reads
+ * well at, with the page's gutter round it as round a camp's regions. On a
+ * phone it is the window's width less the gutters.
+ */
+:host {
+  display: block;
+  padding: var(--region-gap);
+}
+
+main {
+  box-sizing: border-box;
+  max-width: var(--reading-width);
+  margin: 0 auto;
+  padding: var(--space-lg) var(--space-xl);
+  background: var(--surface-panel);
+  color: var(--on-panel);
+}
+
+h1 {
+  margin: 0 0 var(--space-lg);
+  font-size: var(--text-xl);
+}

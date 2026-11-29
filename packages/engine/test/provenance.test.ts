@@ -17,7 +17,7 @@ interface Pictured {
   readonly canvas: Size;
 }
 
-/** A hero's or a monster's set: the four stills, and each animation by direction. A canvas that differs by direction is recorded by direction. */
+/** A hero's or a monster's set: its stills, four for a hero and the east one for a monster, and each animation by direction. A canvas that differs by direction is recorded by direction. */
 interface CharacterSet {
   readonly files: { readonly still: { readonly frames: readonly string[]; readonly canvas: Size } };
   readonly animations: Readonly<

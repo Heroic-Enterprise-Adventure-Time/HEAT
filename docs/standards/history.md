@@ -46,6 +46,8 @@ Rule 31. A candidate rule from the review of PR-373 (Issue-356), accepted by the
 
 Rule 33. A rule the owner accepted on the checkup of `6df7d6e`, added by Issue-396 on 2026-11-27: the hub's tests started `amazon/dynamodb-local:latest`, so each run of "Build and test" pulled whatever the tag pointed at that day. The reference went into a `FROM` line of a Dockerfile that nothing builds because Dependabot's `docker` ecosystem matches file names by `/dockerfile|containerfile/i` and reads no string in TypeScript, and its file updater moves a tag and a digest together (dependabot-core, read 2026-11-27). The rule went under a heading of its own after rule 32, so that rules 10 to 32 kept the numbers other documents cite.
 
+Rule 34, its second sentence. A candidate rule from the review of PR-459 (Issue-453), accepted by the owner on 2026-11-29 (Issue-458): `LessonLine`'s comment still said that the camp alone decided which lesson prompts after the adventure's page began to show the line, because the change gave the component a second page and never touched its file, so the first sentence's search of the files a change touches did not reach it. The comment was fixed in PR-459; the sentence was added by PR-461, which the review of PR-461 found had left out this account.
+
 Held back, `@graphql-tools/utils` overridden under `@apollo/server`. Dependabot alert 8 was reopened on 2026-11-17 by PR-311.
 
 Why. Latest with LTS preferred was stated by the owner as standing policy on 2026-10-14.
