@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 
 import { Game, type RecruitOffer, type RecruitRefusal } from '../../game';
 import { refusalWords } from '../../hub';
+import { Lessons } from '../../lessons/lessons';
 import { HeroTile } from '../../primitives/hero-tile';
 import { Icon } from '../../primitives/icon';
 import { ResourceChip } from '../../primitives/resource-chip';
@@ -39,6 +40,7 @@ const REFUSALS: Readonly<Record<RecruitRefusal, string>> = {
 export class HallPanel {
   protected readonly game = inject(Game);
   private readonly camp = inject(CampState);
+  private readonly lessons = inject(Lessons);
   protected readonly dead = computed(() => this.game.heroesHere().filter((h) => h.status === 'DEAD'));
   /**
    * Why nobody is alive here and how a hero gets here, at a camp whose
@@ -64,6 +66,7 @@ export class HallPanel {
     this.pending.set(offer.unitType);
     try {
       const hero = await this.game.recruit(offer.unitType);
+      this.lessons.saw({ kind: 'recruit', unitType: hero.unitType });
       this.camp.arriving.set(hero.id);
     } catch (e) {
       this.refused.set({ unitType: offer.unitType, words: refusalWords(e, REFUSALS) });

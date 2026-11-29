@@ -11,6 +11,7 @@ import { Refusal } from '../../hub';
 import { Session } from '../../session';
 import { fakeCampScene } from '../../testing/fake-camp-scene';
 import { fakeIcons } from '../../testing/fake-icons';
+import { fakeLessons } from '../../testing/fake-lessons';
 import { fakeSession, PLAYER } from '../../testing/fake-session';
 import { testLayoutSizes } from '../../testing/layout-sizes';
 import { depart, itemHolding, listItems, menu, panel, panelBox } from '../../testing/page';
@@ -143,9 +144,11 @@ function adventureOf(heroIds: readonly string[]): AdventureView {
   };
 }
 
-function renderJobs(game: ReturnType<typeof fakeGame>, url: string) {
-  return renderAt(url, routes, [
+async function renderJobs(game: ReturnType<typeof fakeGame>, url: string) {
+  const lessons = fakeLessons();
+  const view = await renderAt(url, routes, [
     { provide: Game, useValue: game },
+    lessons.provider,
     { provide: Session, useValue: fakeSession(PLAYER) },
     // The adventure's frames never come, so a run stays at its start.
     { provide: FRAME_LOOP, useValue: () => () => undefined },
@@ -154,6 +157,7 @@ function renderJobs(game: ReturnType<typeof fakeGame>, url: string) {
     fakeIcons,
     testLayoutSizes,
   ]);
+  return { ...view, lessons: lessons.seen };
 }
 
 const WOLVES = '/camp/millbrook/job-board/jobs/wolves-on-the-mill-road';
@@ -214,13 +218,15 @@ describe('Job board', () => {
 
   it('Departs through startAdventure and goes to the adventure, which shows the job and the party', async () => {
     const game = fakeGame(party);
-    const { router, user } = await renderJobs(game, WOLVES);
+    const { router, user, lessons } = await renderJobs(game, WOLVES);
     await user.click(tile('Wren'));
     await user.click(tile('Lark'));
     await waitFor(() => { expect(depart()).toBeEnabled(); });
     await user.click(depart());
     await waitFor(() => { expect(router.url).toBe('/adventure'); });
     expect(game.started).toEqual([{ location: 'millbrook', jobId: 'wolves-on-the-mill-road', heroIds: ['h1', 'h3'] }]);
+    // The job board's job names no facility, so it is no job of a facility's.
+    expect(lessons).toEqual([{ kind: 'start', facility: undefined }]);
 
     expect(await screen.findByRole('heading', { name: 'Wolves on the mill road', level: 2 })).toBeInTheDocument();
     // The run starts once the scene has loaded, or failed to as it does in jsdom.
@@ -308,14 +314,25 @@ describe('Job board', () => {
     expect(router.url).toBe(WOLVES);
   });
 
-  it("says to build the facility when the hub refuses a facility's job with Requires (Issue-133)", async () => {
+  it("tells the lessons that a facility's job started, with the facility that posts it (Issue-451)", async () => {
+    const game = fakeGame(party);
+    const { router, user, lessons } = await renderJobs(game, '/camp/millbrook/mine/jobs/ore-from-the-hill');
+    await user.click(tile('Wren'));
+    await waitFor(() => { expect(depart()).toBeEnabled(); });
+    await user.click(depart());
+    await waitFor(() => { expect(router.url).toBe('/adventure'); });
+    expect(lessons).toEqual([{ kind: 'start', facility: 'mine' }]);
+  });
+
+  it("says to build the facility when the hub refuses a facility's job with Requires, which is no lesson's event (Issue-133)", async () => {
     const game = fakeGame(party, () => new Refusal('Requires', 'Ore from the hill needs a level 1 mine first'));
-    const { user } = await renderJobs(game, '/camp/millbrook/mine/jobs/ore-from-the-hill');
+    const { user, lessons } = await renderJobs(game, '/camp/millbrook/mine/jobs/ore-from-the-hill');
     await user.click(tile('Wren'));
     await waitFor(() => { expect(depart()).toBeEnabled(); });
     await user.click(depart());
     expect(await screen.findByText('Build the mine first.')).toHaveRole('alert');
     expect(game.started[0]?.jobId).toBe('ore-from-the-hill');
+    expect(lessons).toEqual([]);
   });
 
   it("shows a refusal it has no words for as the hub put it", async () => {

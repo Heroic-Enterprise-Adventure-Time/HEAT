@@ -8,6 +8,7 @@ import { type CampView, Game, type HeroView, type RecruitOffer, type SeenHeroVie
 import { Refusal } from '../hub';
 import { Session } from '../session';
 import { fakeIcons } from '../testing/fake-icons';
+import { fakeLessons } from '../testing/fake-lessons';
 import { fakeSession, PLAYER } from '../testing/fake-session';
 import { testLayoutSizes } from '../testing/layout-sizes';
 import { itemHolding, listItems, menu, panel, panelBox } from '../testing/page';
@@ -145,15 +146,17 @@ function fakeScene() {
 
 async function renderCamp(game: ReturnType<typeof fakeGame>, url = '/camp/millbrook') {
   const scene = fakeScene();
+  const lessons = fakeLessons();
   const { router, user } = await renderAt(url, routes, [
     { provide: Game, useValue: game },
+    lessons.provider,
     { provide: Session, useValue: fakeSession(PLAYER) },
     { provide: CAMP_SCENE_FACTORY, useValue: scene.factory },
     fakeIcons,
     testLayoutSizes,
   ]);
   await waitFor(() => { expect(scene.callbacks).not.toBeNull(); });
-  return { router, scene, user };
+  return { router, scene, user, lessons: lessons.seen };
 }
 
 /**
@@ -194,7 +197,7 @@ const section = (name: string) => screen.getByRole('region', { name });
 describe('Camp', () => {
   it('shows the heroes hall at the camp itself, recruits the free villager and sends it walking in from the hall', async () => {
     const game = fakeGame([]);
-    const { router, scene, user } = await renderCamp(game);
+    const { router, scene, user, lessons } = await renderCamp(game);
     expect(router.url).toBe('/camp/millbrook/heroes-hall');
     expect(panel().getByRole('heading', { name: 'Heroes hall', level: 2 })).toBeInTheDocument();
     expect(panel().getByText('No living heroes.')).toBeInTheDocument();
@@ -203,6 +206,7 @@ describe('Camp', () => {
     await user.click(recruitButton('villager'));
     expect(await panel().findByRole('link', { name: 'Wren' })).toBeInTheDocument();
     expect(game.recruited).toEqual(['villager']);
+    expect(lessons).toEqual([{ kind: 'recruit', unitType: 'villager' }]);
     await waitFor(() => { expect(scene.shown.at(-1)).toEqual({ heroes: [{ id: 'h1', spriteSet: 'villager-01' }], arriving: 'h1' }); });
     expect(costOf('villager')).toEqual(['timber 20']);
   });
@@ -216,9 +220,9 @@ describe('Camp', () => {
     expect(recruitButton('fighter')).toBeDisabled();
   });
 
-  it("recruits a paid villager, and shows the hub's refusal in place on the recruit it refused", async () => {
+  it("recruits a paid villager, and shows the hub's refusal in place on the recruit it refused, which is no lesson's event", async () => {
     const game = fakeGame([wren]);
-    const { user } = await renderCamp(game);
+    const { user, lessons } = await renderCamp(game);
     await user.click(recruitButton('villager'));
     expect(await within(panel().getByRole('list', { name: 'Living' })).findByRole('link', { name: 'Linnet' })).toBeInTheDocument();
     expect(game.recruited).toEqual(['villager']);
@@ -228,6 +232,7 @@ describe('Camp', () => {
     await user.click(recruitButton('villager'));
     expect(await recruit('villager').findByText('The hall is full.')).toHaveRole('alert');
     expect(game.recruited).toHaveLength(2);
+    expect(lessons).toEqual([{ kind: 'recruit', unitType: 'villager' }]);
     expect(recruit('fighter').queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -313,7 +318,7 @@ describe('Camp', () => {
 
   it('retires a hero from its card behind a confirmation, and walks it back into the hall', async () => {
     const game = fakeGame([wren]);
-    const { scene, user } = await renderCamp(game, '/camp/millbrook/heroes-hall/heroes/h1');
+    const { scene, user, lessons } = await renderCamp(game, '/camp/millbrook/heroes-hall/heroes/h1');
     const confirmation = { name: /Retiring is permanent\./ };
 
     await user.click(panel().getByRole('button', { name: 'Retire' }));
@@ -321,11 +326,13 @@ describe('Camp', () => {
     await user.click(panel().getByRole('button', { name: 'Keep' }));
     await waitFor(() => { expect(panel().queryByRole('group', confirmation)).not.toBeInTheDocument(); });
     expect(game.retired).toEqual([]);
+    expect(lessons).toEqual([]);
 
     await user.click(panel().getByRole('button', { name: 'Retire' }));
     await user.click(await panel().findByRole('button', { name: 'Retire Wren' }));
     expect(await panel().findByText('retired on Oct 21, 2026')).toBeInTheDocument();
     expect(game.retired).toEqual(['h1']);
+    expect(lessons).toEqual([{ kind: 'retire' }]);
     expect(panel().queryByRole('button')).not.toBeInTheDocument();
     await waitFor(() => { expect(scene.shown.at(-1)).toEqual({ heroes: [], arriving: undefined, leaving: 'h1' }); });
   });
@@ -368,13 +375,14 @@ describe('Camp', () => {
 
   it("builds the mine with its cost beside the camp's balance, and draws it built", async () => {
     const game = fakeGame([]);
-    const { scene, user } = await renderCamp(game, '/camp/millbrook/mine');
+    const { scene, user, lessons } = await renderCamp(game, '/camp/millbrook/mine');
     const build = section('Build');
     expect(within(build).getByRole('heading', { name: 'Build' })).toBeInTheDocument();
     expect(buildCost(build)).toEqual(['timber 60', 'cloth 3']);
     await user.click(within(build).getByRole('button', { name: 'Build' }));
     expect(await panel().findByText('Level 1.')).toBeInTheDocument();
     expect(game.built).toEqual([['mine', 1]]);
+    expect(lessons).toEqual([{ kind: 'build' }]);
     const upgrade = section('Upgrade to level 2');
     expect(within(upgrade).getByText('Posts a new job: The deep seam.')).toBeInTheDocument();
     expect(within(upgrade).getByText('Not enough timber or stone.')).toBeInTheDocument();
@@ -421,13 +429,14 @@ describe('Camp', () => {
     expect(panel().getByText('The job board has no such job.')).toBeInTheDocument();
   });
 
-  it("shows the hub's refusal of a build in place", async () => {
+  it("shows the hub's refusal of a build in place, which is no lesson's event", async () => {
     const game = fakeGame([]);
     game.refuseBuild = new Refusal('InsufficientResources', 'level 1 costs 60 timber');
-    const { user } = await renderCamp(game, '/camp/millbrook/mine');
+    const { user, lessons } = await renderCamp(game, '/camp/millbrook/mine');
     await user.click(panel().getByRole('button', { name: 'Build' }));
     expect(await within(section('Build')).findByText('The camp cannot pay for this now.')).toHaveRole('alert');
     expect(game.built).toHaveLength(1);
+    expect(lessons).toEqual([]);
   });
 
   it('disables a build the camp cannot have, and says why', async () => {

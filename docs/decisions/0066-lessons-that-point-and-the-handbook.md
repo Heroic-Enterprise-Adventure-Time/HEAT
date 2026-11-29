@@ -1,6 +1,6 @@
 # 0066: Lessons that point, accomplished by doing, and the Handbook that lists them
 
-- **Status:** Decided; not built: the catalog, the record, the Handbook and the header's question mark by Issue-451, the pointer and the camp's lessons by Issue-452, the battle's lessons by Issue-453.
+- **Status:** Decided; the catalog, the record, the Handbook and the header's question mark built by Issue-451; amended 2026-11-28 by Issue-451 (the fourth lesson is "Recruit a specialist", where the table of "The first lessons" says "Pay for a hero"; where the lessons are built; the door on a phone; and the two facts "Facts checked" left to it); not built: the pointer and the camp's lessons by Issue-452, the battle's lessons by Issue-453.
 - **Date:** 2026-11-28
 - **Settles:** Issue-450: how a new player is led into the game, and how a feature is introduced to a player who is already playing. The owner asked for a tutorial that can be turned on and off, that tracks which lessons have and have not been accomplished, whose progress can be reset one lesson at a time, and that takes a new lesson in the middle of the existing progression. The owner's calls of 2026-11-28, in a design session.
 - **Amends:** 0061, "the header bar keeps its four items": the Handbook's question mark is a fifth, from Issue-451 on.
@@ -65,6 +65,28 @@ The lessons are fewer than the first progression's steps, because three of its s
 Three conditions are narrower than they first read, each for a case the review of PR-454 found. "Pay for a hero" needs a living hero at the camp, because with none the next villager is free ("The heroes hall" in `docs/design/game.md`), and a free recruit would never clear a prompt that says "pay". "Recruit a hero" and "Retire a hero" apply only at a camp that recruits the villager, because Highcrag recruits none (decision 0059) and its hall has no Recruit to point at. "A facility's jobs" has no test of whether one of its jobs was ever started, which the player's data does not hold: it is relevant while the facility stands, and it stops prompting when the lesson is done, as every lesson does.
 
 **The build is three issues, in this order:** the catalog, the record, the Handbook and its door, with the six camp lessons listed and nothing prompting (Issue-451); the pointer, and the camp's lessons prompting (Issue-452); the battle's three lessons (Issue-453), which are also the first added to a catalog that players already have a record against.
+
+## Amendment: the fourth lesson, where the lessons are built, and the door on a phone (Issue-451, 2026-11-28)
+
+**The fourth lesson is "Recruit a specialist", in place of "Pay for a hero".** Its row of the table in "The first lessons" is now:
+
+| Title | Line | Relevant when | Points at | Done when | Already true |
+| --- | --- | --- | --- | --- | --- |
+| Recruit a specialist | "You can recruit a Fighter now." | Room in the hall, and a stock that meets the cost of a specialist the hall offers | Heroes hall, then that Recruit | A specialist's recruit succeeds | The player has ever had a specialist |
+
+A specialist is a hero of a unit type that no camp ever recruits for nothing: every type but the villager, today. "Pay for a hero" was done when a paid recruit succeeds and already true for a player who has had two heroes or more. That test credits a player who never paid: the villager that replaces a dead one is free ("The heroes hall" in `docs/design/game.md`), and nothing in the player's data tells a villager that was paid for from one that was not. The owner changed the lesson on 2026-11-28, so that its event and its test ask the same thing, which a hero's unit type answers exactly. The condition the Decision gives "Pay for a hero", a living hero at the camp, went with it; the other two conditions under the table stand. What it gives up: the second villager of the first progression (decision 0031), the one paid recruit that is not a specialist, is no lesson's, so nothing prompts it; whether it needs a prompt is Issue-452's to settle by looking.
+
+**Where the lessons are built.** Under `packages/client/src/app/lessons/`: `catalog.ts`, the lessons and the state of one; `lesson-record.ts`, what the browser keeps, checked as it is read; and `lessons.ts`, the service. The component that ran an action tells the service what succeeded, a recruit, a start, a build or a retire, and the catalog says which lessons that accomplishes; `Game` does not, because the service reads `Game` for the player. The service reads the browser's record again before each change it writes, so that a second tab's marks are not written over, and again when the browser says another tab wrote it, the `storage` event, so that a second tab's list is true without a reload.
+
+**The door on the bar.** The mark is on the bar's right, before the player's address and sign-out, in a box of a rem and a half that does not shrink. On a phone the bar's items stand closer, a quarter of a rem apart, because the bar has no room for a fifth item at 375 pixels with an adventure open at its own gap. Measured on 2026-11-28 on the issue's stack, in Edge at the default font size: the five items with the gaps and the padding of `header.css` are 395 pixels wide, and the page scrolls sideways; with the phone's gap and padding they are 351; and with the title gone at the bar's own gap, 350. The tighter gap is built, and the owner chooses from the capture:
+
+![The header bar 375 pixels wide with an adventure open, three ways, on the sandbox stack heat-sb451 at commit 930ebaa, 2026-11-28: at the bar's own gap, where sign-out is cut off; with the phone's tighter gap, as built; and with the title gone at the bar's own gap](../images/header-phone-layouts.png)
+
+The question mark was drawn four ways on the same page, on a phone and on a wide bar: a plain gold mark, which is built, in a round outline, on a gold disc and in a square outline. The owner asked for gold and was not sure of an outline, and chooses from the capture:
+
+![The Handbook's question mark in the header bar, four ways, on the sandbox stack heat-sb451 at commit 930ebaa, 2026-11-28: a plain gold mark, as built; in a round gold outline; on a gold disc; in a square gold outline](../images/header-question-mark-looks.png)
+
+**The two facts "Facts checked" left to this issue.** `me.heroes` lists every hero the player ever had, the retired and the dead with the living, which "Recruit a hero", "Recruit a specialist" and "Retire a hero" read: checked in `packages/hub/src/db/repository.ts`, where `heroes` queries the player's hero items with no test of their status, and `retire` sets the item's status and deletes only the hero's sighting. The header's room at 375 pixels is measured above.
 
 ## Considered and not chosen
 
