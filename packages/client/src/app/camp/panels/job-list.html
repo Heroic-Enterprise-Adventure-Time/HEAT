@@ -3,7 +3,7 @@
     @for (job of jobs(); track job.id) {
       @let lock = locked(job);
       <li [class.locked]="lock !== null">
-        <a class="link" [routerLink]="['jobs', job.id]">{{ job.name }}</a>
+        <a class="link" [heatLessonTarget]="target.job(job.id)" [lessonTargetReady]="lock === null" [routerLink]="['jobs', job.id]">{{ job.name }}</a>
         @if (lock) {
           <span>{{ lock }}</span>
         } @else {

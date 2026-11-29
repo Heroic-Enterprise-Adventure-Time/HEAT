@@ -8,6 +8,11 @@ import { type FacilityKind, STARTING_LOCATION } from '@heat/engine';
 import { Game, type HeroView, type SeenHeroView } from '../game';
 import { ICON_PX } from '../icon-names';
 import { Icons } from '../icons';
+import { LessonLine } from '../lessons/lesson-line';
+import { LessonPointer } from '../lessons/lesson-pointer';
+import { LessonTarget } from '../lessons/lesson-target';
+import { Lessons } from '../lessons/lessons';
+import { TARGET } from '../lessons/target-key';
 import { CampState } from './camp-state';
 import { LAYOUT_SIZES } from './layout-sizes';
 import { iconScale, isSideBySide, menuLabels, stackedStageHeight } from './page-layout';
@@ -40,13 +45,16 @@ export const CAMP_SCENE_FACTORY = new InjectionToken<CampSceneFactory>('heat.cam
  * Every facility the camp has or may build is listed and drawn; one not yet
  * built stands as an unfinished building. While an adventure is open, the
  * menu ends with an entry that leads to it, `/adventure` (Issue-115).
+ * While a lesson prompts, its line stands at the top of the content area,
+ * above whichever panel is open, and every facility's entry in the menu is a
+ * target the lesson can point at (Issue-452; decision 0066).
  */
 @Component({
   selector: 'heat-camp',
-  imports: [NgOptimizedImage, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [LessonLine, LessonTarget, NgOptimizedImage, RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './camp.html',
   styleUrl: './camp.css',
-  providers: [CampState],
+  providers: [CampState, LessonPointer],
   host: {
     '(window:resize)': 'measure()',
   },
@@ -55,6 +63,7 @@ export class Camp {
   protected readonly game = inject(Game);
   protected readonly state = inject(CampState);
   protected readonly icons = inject(Icons);
+  protected readonly lessons = inject(Lessons);
   private readonly router = inject(Router);
   private readonly createScene = inject(CAMP_SCENE_FACTORY);
   private readonly readSizes = inject(LAYOUT_SIZES);
@@ -62,6 +71,10 @@ export class Camp {
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
 
   protected readonly location = computed(() => this.params()?.get('location') ?? STARTING_LOCATION);
+  /** The keys the menu's entries answer to when a lesson points at one. */
+  protected readonly target = TARGET;
+  /** What the prompting lesson says, or null while none prompts. */
+  protected readonly lessonLine = computed(() => this.lessons.prompt()?.line ?? null);
 
   /** The window and the regions' sizes, measured together, since a font-size change moves both. */
   private readonly viewport = signal(this.measured());
@@ -124,6 +137,12 @@ export class Camp {
       this.mounts++;
       this.scene?.destroy();
     });
+  }
+
+  /** Puts away the lesson whose line is showing. */
+  protected putAway(): void {
+    const prompt = this.lessons.prompt();
+    if (prompt) this.lessons.putAway(prompt.id);
   }
 
   protected measure(): void {

@@ -1,16 +1,19 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { Game, type PlayerView } from '../game';
-import { NEW_PLAYER, newHero } from '../testing/new-player';
+import { type CampView, Game, type PlayerView } from '../game';
+import { NEW_CAMP, NEW_PLAYER, newHero } from '../testing/new-player';
 import { type LessonId, LESSONS, type LessonState } from './catalog';
 import { LESSONS_PREFIX, loadLessonRecord, saveLessonRecord } from './lesson-record';
 import { Lessons } from './lessons';
+import { TARGET } from './target-key';
 
 /** The service over a game that holds the player given, which a test changes as the hub's answers would. */
 function lessonsOf(loaded: PlayerView | null) {
   const player = signal(loaded);
-  TestBed.configureTestingModule({ providers: [{ provide: Game, useValue: { player } }] });
+  // The camp on screen is the player's first, as it is at the address a player starts at.
+  const camp = computed(() => player()?.camps[0] ?? null);
+  TestBed.configureTestingModule({ providers: [{ provide: Game, useValue: { player, camp } }] });
   return { lessons: TestBed.inject(Lessons), player };
 }
 
@@ -182,5 +185,100 @@ describe('Lessons (Issue-451)', () => {
     expect(stateOf(lessons, 'build')).toBe('not-yet');
     lessons.saw({ kind: 'build' });
     expect(loadLessonRecord('p1').lessons).toEqual({ build: { seen: true, putAway: false, reset: false } });
+  });
+});
+
+describe('the lesson that prompts (Issue-452)', () => {
+  /** A player with one living villager at Millbrook, and this stock. */
+  const withVillager = (holdings: CampView['holdings'] = []): PlayerView => ({
+    ...NEW_PLAYER,
+    camps: [{ ...NEW_CAMP, activeHeroes: 1, livingHeroes: 1, holdings }],
+    heroes: [newHero()],
+  });
+  /** A stock that pays for a lumberjack, and for the mine. */
+  const FOR_BOTH: CampView['holdings'] = [
+    { material: 'timber', balance: 60 },
+    { material: 'cloth', balance: 3 },
+  ];
+
+  it('prompts a player who has just joined to recruit: the lesson, its line and its trail', () => {
+    const { lessons } = lessonsOf(NEW_PLAYER);
+    expect(lessons.prompt()).toEqual({
+      id: 'recruit-a-hero',
+      line: 'Recruit your first hero. A villager joins for nothing.',
+      trail: [TARGET.menu('heroes-hall'), TARGET.recruit('villager')],
+    });
+  });
+
+  it('prompts nothing until the player is read', () => {
+    expect(lessonsOf(null).lessons.prompt()).toBeNull();
+  });
+
+  it('goes when its action succeeds, and the next relevant lesson takes its place once the camp shows it', () => {
+    const { lessons, player } = lessonsOf(NEW_PLAYER);
+    lessons.saw({ kind: 'recruit', unitType: 'villager' });
+    // The hub has not answered with the hero yet, so nobody is there to send.
+    expect(lessons.prompt()).toBeNull();
+    player.set(withVillager());
+    expect(lessons.prompt()?.id).toBe('send-a-party');
+    lessons.saw({ kind: 'start', facility: undefined });
+    expect(lessons.prompt()).toBeNull();
+    player.set(withVillager([{ material: 'timber', balance: 40 }]));
+    expect(lessons.prompt()?.line).toBe('You can recruit a lumberjack now.');
+  });
+
+  it("prompts one lesson at a time, the first in the catalog's order among those that are relevant", () => {
+    const { lessons } = lessonsOf(withVillager(FOR_BOTH));
+    expect(lessons.prompt()?.id).toBe('recruit-a-specialist');
+    lessons.saw({ kind: 'recruit', unitType: 'lumberjack' });
+    expect(lessons.prompt()?.line).toBe('You can build the mine now.');
+  });
+
+  it('does not prompt a lesson an established camp already answers, though it is relevant', () => {
+    const established: PlayerView = {
+      ...NEW_PLAYER,
+      camps: [{ ...NEW_CAMP, activeHeroes: 2, livingHeroes: 2, holdings: FOR_BOTH, facilities: NEW_CAMP.facilities.map((f) => (f.kind === 'lumber-camp' ? { ...f, level: 1 } : f)) }],
+      heroes: [newHero({ xp: 30 }), newHero({ id: 'h2', unitType: 'fighter' })],
+    };
+    const { lessons } = lessonsOf(established);
+    // The job board, a specialist and a build are all open to this camp and all done; the player's data cannot show a facility's job.
+    expect(lessons.prompt()?.id).toBe('a-facilitys-jobs');
+    lessons.saw({ kind: 'start', facility: 'lumber-camp' });
+    expect(lessons.prompt()).toBeNull();
+  });
+
+  it('puts a lesson away: the list and the record say so, the next relevant lesson prompts, and a reset brings it back', () => {
+    const { lessons } = lessonsOf(withVillager(FOR_BOTH));
+    lessons.putAway('recruit-a-specialist');
+    expect(stateOf(lessons, 'recruit-a-specialist')).toBe('put-away');
+    expect(loadLessonRecord('p1').lessons['recruit-a-specialist']).toEqual({ seen: false, putAway: true, reset: false });
+    expect(lessons.prompt()?.id).toBe('build');
+    lessons.reset('recruit-a-specialist');
+    expect(lessons.prompt()?.id).toBe('recruit-a-specialist');
+  });
+
+  it('keeps a lesson done that was put away after it was seen', () => {
+    const { lessons } = lessonsOf(NEW_PLAYER);
+    lessons.saw({ kind: 'build' });
+    lessons.putAway('build');
+    expect(stateOf(lessons, 'build')).toBe('done');
+  });
+
+  it('prompts nothing while the tips are off, and again once they are on', () => {
+    const { lessons } = lessonsOf(NEW_PLAYER);
+    lessons.setTips(false);
+    expect(lessons.prompt()).toBeNull();
+    lessons.setTips(true);
+    expect(lessons.prompt()?.id).toBe('recruit-a-hero');
+  });
+
+  it('stops prompting when another tab put the lesson away, or turned the tips off', () => {
+    const { lessons } = lessonsOf(withVillager(FOR_BOTH));
+    saveLessonRecord('p1', { version: 1, tips: true, lessons: { 'recruit-a-specialist': { seen: false, putAway: true, reset: false } } });
+    anotherTabWrote(`${LESSONS_PREFIX}p1`);
+    expect(lessons.prompt()?.id).toBe('build');
+    saveLessonRecord('p1', { version: 1, tips: false, lessons: {} });
+    anotherTabWrote(`${LESSONS_PREFIX}p1`);
+    expect(lessons.prompt()).toBeNull();
   });
 });

@@ -24,7 +24,9 @@
           frees a slot; the record stays.
         </p>
         <div class="actions">
-          <button type="button" class="button primary" [disabled]="pending()" (click)="retire(hero.id)">Retire {{ hero.name }}</button>
+          <button type="button" class="button primary" [disabled]="pending()" [heatLessonTarget]="target.retire(hero.id)" (click)="retire(hero.id)">
+            Retire {{ hero.name }}
+          </button>
           <button type="button" class="button secondary" [disabled]="pending()" (click)="confirming.set(null)">Keep</button>
         </div>
         @if (refused(); as refused) {
@@ -32,7 +34,7 @@
         }
       </div>
     } @else {
-      <button type="button" class="button secondary retire" (click)="confirming.set(hero.id)">Retire</button>
+      <button type="button" class="button secondary retire" [heatLessonTarget]="target.retire(hero.id)" (click)="confirming.set(hero.id)">Retire</button>
     }
   }
 } @else {

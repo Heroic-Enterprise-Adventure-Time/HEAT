@@ -1,7 +1,7 @@
 import { computed, DestroyRef, inject, linkedSignal, Service } from '@angular/core';
 
 import { Game } from '../game';
-import { type LessonEvent, type LessonId, LESSONS, type LessonState, lessonState } from './catalog';
+import { type LessonEvent, type LessonId, type LessonPrompt, LESSONS, type LessonState, lessonState } from './catalog';
 import { EMPTY_RECORD, type LessonMarks, type LessonRecord, LESSONS_PREFIX, loadLessonRecord, NO_MARKS, saveLessonRecord } from './lesson-record';
 
 /** A lesson as the Handbook lists it. */
@@ -11,14 +11,21 @@ export interface ListedLesson {
   readonly state: LessonState;
 }
 
+/** The lesson that prompts: which one, the line the page says and the trail it points along. */
+export interface Prompting extends LessonPrompt {
+  readonly id: LessonId;
+}
+
 /**
  * The signed-in player's lessons (Issue-451; decision 0066): the record the
  * browser keeps under their id, read when the player is first read, again
  * when another player signs in and again when the browser says another tab
  * wrote it, and every lesson of the catalog with its
- * state, worked out from the record and the player as `Game` holds them. A
- * component tells it what the page saw succeed (`saw`), and the Handbook
- * resets a lesson and turns the tips off and on. Each change is written to
+ * state, worked out from the record and the player as `Game` holds them,
+ * and the one lesson that prompts now (`prompt`; Issue-452). A component
+ * tells it what the page saw succeed (`saw`), the Handbook resets a lesson
+ * and turns the tips off and on, and the prompt's line puts its lesson away
+ * and turns the tips off. Each change is written to
  * the browser as it is made, onto what the browser holds then and not onto
  * what this page read earlier, so that a second tab's marks are kept. With
  * nobody read yet, it lists nothing and keeps nothing.
@@ -44,7 +51,7 @@ export class Lessons {
   /** Whether the player is read, and so whether there is a record to show and to change. */
   readonly ready = computed(() => this.playerId() !== null);
 
-  /** The switch: whether the lessons prompt. Nothing prompts until Issue-452. */
+  /** The switch: whether the lessons prompt. */
   readonly tips = computed(() => this.record().tips);
 
   /** Every lesson in the catalog's order, with its state; empty until the player is read. */
@@ -53,6 +60,27 @@ export class Lessons {
     if (!player) return [];
     const { lessons } = this.record();
     return LESSONS.map((lesson) => ({ id: lesson.id, title: lesson.title, state: lessonState(lesson, lessons[lesson.id], player) }));
+  });
+
+  /**
+   * The one lesson that prompts now, or null (Issue-452): the first in the
+   * catalog's order that is relevant, not done and not put away, and none
+   * while the tips are off or before the player is read. The order is a
+   * priority among the relevant, not a sequence. It reads the record and the
+   * player as the list does, so a lesson another tab put away stops
+   * prompting here too.
+   */
+  readonly prompt = computed((): Prompting | null => {
+    const player = this.game.player();
+    const { tips, lessons } = this.record();
+    if (!player || !tips) return null;
+    const view = { player, camp: this.game.camp() };
+    for (const lesson of LESSONS) {
+      if (lessonState(lesson, lessons[lesson.id], player) !== 'not-yet') continue;
+      const prompt = lesson.prompt(view);
+      if (prompt) return { id: lesson.id, ...prompt };
+    }
+    return null;
   });
 
   /** Notes what the page saw succeed: every lesson the event accomplishes is done, whether or not it was prompting. */
@@ -73,6 +101,11 @@ export class Lessons {
   reset(id: LessonId): void {
     const marks: LessonMarks = { seen: false, putAway: false, reset: true };
     this.write((record) => ({ ...record, lessons: { ...record.lessons, [id]: marks } }));
+  }
+
+  /** Puts one lesson's prompt away by hand, which is not having done it: the Handbook lists it as put away, and a reset there brings the prompt back. */
+  putAway(id: LessonId): void {
+    this.write((record) => ({ ...record, lessons: { ...record.lessons, [id]: { ...(record.lessons[id] ?? NO_MARKS), putAway: true } } }));
   }
 
   /** Turns the tips off or on, and leaves what was accomplished as it is. */

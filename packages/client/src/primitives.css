@@ -107,6 +107,39 @@
   image-rendering: pixelated;
 }
 
+/*
+ * A lesson's mark (decision 0066; Issue-452): the ring on the one control a
+ * lesson points at, a menu entry, a button, a link or a hero's tile, put
+ * there by the heatLessonTarget directive. Dashed, so that it is never taken
+ * for the focus ring, which is solid and which every control's own rule
+ * draws over it. It says nothing to a screen reader: the lesson's line is
+ * the half that is read. Where it stands on a bar, the control's stylesheet
+ * turns it inward and gives it the bar's colour (camp.css, .entry).
+ */
+.lesson-mark {
+  --mark-rest: var(--frame-outline);
+  --mark-reach: calc(var(--frame-outline) + var(--border-thick));
+
+  outline: var(--border-thick) dashed var(--mark-on-panel);
+  outline-offset: var(--mark-rest);
+
+  /* Brought into view (`LessonTarget`) clear of the phone's bottom nav, which lies over the page's foot, and with what stands beside it, a cost or a note. */
+  scroll-margin: calc(var(--menu-row-height) + var(--space-md));
+}
+
+/* The mark beckons, for a player who has not asked for less motion (angular.md, rule 23); a focused control's ring stands still. */
+@media (prefers-reduced-motion: no-preference) {
+  .lesson-mark:not(:focus-visible) {
+    animation: beckon 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes beckon {
+  50% {
+    outline-offset: var(--mark-reach);
+  }
+}
+
 /* Text for a screen reader alone: kept in the page, drawn in one pixel and clipped away. */
 .visually-hidden {
   position: absolute;

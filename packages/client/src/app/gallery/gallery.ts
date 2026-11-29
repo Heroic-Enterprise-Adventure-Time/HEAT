@@ -1,10 +1,14 @@
 import { NgOptimizedImage } from '@angular/common';
 import { Component, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { noop } from 'es-toolkit';
 
 import { MATERIALS } from '@heat/engine';
 
 import { MAP_HEIGHT, MAP_WIDTH } from '../camp/scene/layout';
+import { LessonLine } from '../lessons/lesson-line';
+import { LessonPointer } from '../lessons/lesson-pointer';
+import { TARGET, type TargetKey } from '../lessons/target-key';
 import { BackLink } from '../primitives/back-link';
 import { Dialog } from '../primitives/dialog';
 import { type GainedHero, type GainedResource, Gains } from '../primitives/gains';
@@ -25,6 +29,20 @@ const BRAM: TileHero = { name: 'Bram', unitType: 'knight', level: 1, spriteSet: 
 /** A third, for the gains block's hero who died. */
 const TANSY: TileHero = { name: 'Tansy', unitType: 'villager', level: 2, spriteSet: 'villager-01' };
 
+/** The sample lesson: its line, and the key of the one tile it points at. */
+const LESSON_LINE = 'You can build the mine now.';
+const MARKED_TILE = TARGET.hero('gallery');
+/**
+ * The gallery's own pointer, where the camp provides the one that follows
+ * the player's lessons: it always points at the sample tile, so the gallery
+ * shows the mark on a tile with no player, no record and no hub.
+ */
+const SAMPLE_POINTER: Pick<LessonPointer, 'enter' | 'leave' | 'marked'> = {
+  marked: signal<TargetKey | null>(MARKED_TILE).asReadonly(),
+  enter: noop,
+  leave: noop,
+};
+
 /** A button's kind, with the classes each of its states takes. */
 interface ButtonKind {
   readonly name: string;
@@ -42,9 +60,10 @@ interface ButtonKind {
  */
 @Component({
   selector: 'heat-gallery',
-  imports: [BackLink, Dialog, Gains, HeroTile, Icon, MoreMenu, NgOptimizedImage, ResourceChip, RouterLink, Slots],
+  imports: [BackLink, Dialog, Gains, HeroTile, Icon, LessonLine, MoreMenu, NgOptimizedImage, ResourceChip, RouterLink, Slots],
   templateUrl: './gallery.html',
   styleUrl: './gallery.css',
+  providers: [{ provide: LessonPointer, useValue: SAMPLE_POINTER }],
 })
 export class Gallery {
   /** The action icons (Issue-385), each on a button with its word. */
@@ -103,6 +122,9 @@ export class Gallery {
     { id: 'bram', hero: BRAM, xp: 25, level: BRAM.level, died: false },
     { id: 'tansy', hero: TANSY, xp: 0, level: TANSY.level, died: true },
   ];
+  /** The sample lesson's line, and the tile its mark is on; the other marks are the class alone. */
+  protected readonly lessonLine = LESSON_LINE;
+  protected readonly markedTile = MARKED_TILE;
   /** Whether the sample dialog is open. */
   protected readonly dialogOpen = signal(false);
   /** The first sample hero starts picked; a tile toggles as it would in a party pick. */

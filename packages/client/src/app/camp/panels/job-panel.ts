@@ -7,7 +7,9 @@ import { FACILITIES, type Material, MAX_PARTY } from '@heat/engine';
 
 import { Game, type StartRefusal } from '../../game';
 import { Refusal, refusalWords } from '../../hub';
+import { LessonTarget } from '../../lessons/lesson-target';
 import { Lessons } from '../../lessons/lessons';
+import { TARGET } from '../../lessons/target-key';
 import { BackLink } from '../../primitives/back-link';
 import { HeroTile } from '../../primitives/hero-tile';
 import { Icon } from '../../primitives/icon';
@@ -80,7 +82,7 @@ const NO_RIDERS = 'Nobody else is here to ride.';
  */
 @Component({
   selector: 'heat-job-panel',
-  imports: [BackLink, HeroTile, Icon, LowerCasePipe, MoreMenu, ResourceChip, RouterLink],
+  imports: [BackLink, HeroTile, Icon, LessonTarget, LowerCasePipe, MoreMenu, ResourceChip, RouterLink],
   templateUrl: './job-panel.html',
   styleUrl: './panel.css',
 })
@@ -211,6 +213,27 @@ export class JobPanel {
     const origin = this.game.camp();
     const destination = this.destination();
     return origin && destination ? caravanReason(origin, destination, this.cargo(), this.staying().size) : null;
+  });
+  /** Whether the picks make a party that can set out: somebody picked, and for a caravan, nothing its rules refuse. */
+  protected readonly canDepart = computed(() => this.picked().size > 0 && this.caravanReason() === null);
+  /**
+   * What a lesson points at here (Issue-452; decision 0066): the party's
+   * heroes while nobody is picked, and then Depart, which is a target only
+   * once it can be pressed. The mark is round the list and on no one tile,
+   * because the page does not say which hero suits a job (decision 0058):
+   * a ring on the first tile sent a lumberjack to the mine's veins. Both
+   * are named by the poster and by this job, so a lesson that names one job
+   * marks nothing on the page of another (the review of PR-457).
+   */
+  protected readonly partyTarget = computed(() => {
+    const poster = this.routed.poster();
+    const job = this.job();
+    return poster && job && this.picked().size === 0 ? TARGET.party(poster, job.id) : null;
+  });
+  protected readonly departTarget = computed(() => {
+    const poster = this.routed.poster();
+    const job = this.job();
+    return poster && job ? TARGET.depart(poster, job.id) : null;
   });
   /** Whether the party is setting out, while the hub answers. */
   protected readonly pending = signal(false);

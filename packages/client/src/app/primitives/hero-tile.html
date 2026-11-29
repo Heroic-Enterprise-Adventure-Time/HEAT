@@ -1,6 +1,6 @@
 @if (hero(); as hero) {
   @if (link(); as link) {
-    <a class="tile" [attr.aria-labelledby]="nameId" [attr.aria-describedby]="detailId" [routerLink]="link"><ng-container *ngTemplateOutlet="about; context: { $implicit: hero }" /></a>
+    <a class="tile" [attr.aria-labelledby]="nameId" [attr.aria-describedby]="detailId" [heatLessonTarget]="target()" [routerLink]="link"><ng-container *ngTemplateOutlet="about; context: { $implicit: hero }" /></a>
   } @else if (still()) {
     <span class="tile"><ng-container *ngTemplateOutlet="about; context: { $implicit: hero }" /></span>
   } @else {
@@ -12,6 +12,8 @@
       [attr.aria-describedby]="detailId"
       [attr.aria-pressed]="picked()"
       [disabled]="disabled()"
+      [heatLessonTarget]="target()"
+      [lessonTargetReady]="!disabled()"
       (click)="toggled.emit()"
     >
       <ng-container *ngTemplateOutlet="about; context: { $implicit: hero }" />

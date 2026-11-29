@@ -9,6 +9,7 @@
         routerLinkActive="active"
         ariaCurrentWhenActive="page"
         [class.unbuilt]="facility.level === 0"
+        [heatLessonTarget]="target.menu(facility.kind)"
         [routerLink]="['/camp', location(), facility.kind]"
         [attr.title]="labels() ? null : facility.name"
       >
@@ -29,6 +30,7 @@
   </nav>
 
   <aside class="panel region" aria-labelledby="panel-title">
+    <heat-lesson-line [line]="lessonLine()" (putAway)="putAway()" (tipsOff)="lessons.setTips(false)" />
     <router-outlet />
   </aside>
 

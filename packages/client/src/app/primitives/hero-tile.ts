@@ -4,6 +4,8 @@ import { RouterLink } from '@angular/router';
 
 import type { HeroView } from '../game';
 import { Icons } from '../icons';
+import { LessonTarget } from '../lessons/lesson-target';
+import type { TargetKey } from '../lessons/target-key';
 import { PORTRAIT } from '../sprite-sets';
 
 /** What a tile shows of a hero: its portrait, from its sprite set, its name, its unit type and its level. */
@@ -24,10 +26,12 @@ let tiles = 0;
  * (`PORTRAIT`); a set with none shows no picture, and the tile still names
  * the hero. A tile that is a control is named by its hero's name alone and
  * described by its unit type and level, so that a hero is found by name.
+ * Given a `target`, the tile is one a lesson can point at, and wears the
+ * lesson's mark while it is pointed at (Issue-452; decision 0066).
  */
 @Component({
   selector: 'heat-hero-tile',
-  imports: [NgOptimizedImage, NgTemplateOutlet, RouterLink],
+  imports: [LessonTarget, NgOptimizedImage, NgTemplateOutlet, RouterLink],
   templateUrl: './hero-tile.html',
   styleUrl: './hero-tile.css',
 })
@@ -46,5 +50,7 @@ export class HeroTile {
   readonly link = input<string | readonly unknown[] | null>(null);
   /** No control: the hero shown, not picked and not linked. */
   readonly still = input(false);
+  /** What the tile answers to when a lesson points at it, from `TARGET`; null, as most tiles are, for no target. A still tile and an empty slot are no control and are never pointed at. */
+  readonly target = input<TargetKey | null>(null);
   readonly toggled = output();
 }

@@ -1,16 +1,21 @@
-import { FACILITIES, type FacilityKind, LOCATIONS, recruitCost } from '@heat/engine';
+import { buildRefusal, FACILITIES, type FacilityKind, type Job, jobsPostedBy, location, LOCATIONS, type Recruit, recruitCost, recruitRefusal } from '@heat/engine';
 
-import type { PlayerView } from '../game';
+import { lockedWords } from '../camp/panels/job-words';
+import { LAYOUTS } from '../camp/scene/layout';
+import type { CampView, PlayerView } from '../game';
 import type { LessonMarks } from './lesson-record';
+import { TARGET, type TargetKey } from './target-key';
 
 /**
  * The lessons (Issue-451; decision 0066): one closed list, in the order the
- * Handbook shows them and, from Issue-452, the order of priority among those
- * that are relevant. A lesson is accomplished by doing the thing, so each
- * says which of the page's events does it, and how the player's own data
- * shows it was done before, in another browser or before the lessons
- * existed. These are the six of the camp; the battle's three join them in
- * Issue-453, so that nothing is listed that cannot yet be done.
+ * Handbook shows them, which is also the order of priority among those that
+ * are relevant (Issue-452). A lesson is accomplished by doing the thing, so
+ * each says which of the page's events does it, and how the player's own
+ * data shows it was done before, in another browser or before the lessons
+ * existed. Each also says when it prompts, and then what the page says and
+ * where it points (`prompt`). These are the six of the camp; the battle's
+ * three join them in Issue-453, so that nothing is listed that cannot yet be
+ * done.
  */
 
 /** What the page saw succeed, as the hub answered it and never at the click. */
@@ -27,6 +32,30 @@ export type LessonEvent =
 /** The player as the lessons' tests read them: what `Game` holds of the player's heroes, camps, unlocks and open adventure. */
 type LessonPlayer = Pick<PlayerView, 'heroes' | 'camps' | 'unlocks' | 'openAdventure'>;
 
+/**
+ * What a lesson's "relevant when" reads (Issue-452): the player, and the camp
+ * on screen, or null where the page shows none of the player's. A camp's
+ * lesson reads the camp the player is looking at, since that is where its
+ * targets are.
+ */
+export interface LessonView {
+  readonly player: LessonPlayer;
+  readonly camp: CampView | null;
+}
+
+/** A view whose camp is read, which every lesson of the camp needs. */
+type CampLessonView = LessonView & { readonly camp: CampView };
+
+/**
+ * What a lesson shows while it prompts: its one line, and its trail of
+ * targets, the nearest first. The page marks the furthest of them that is on
+ * it and can be pressed (`LessonPointer`).
+ */
+export interface LessonPrompt {
+  readonly line: string;
+  readonly trail: readonly TargetKey[];
+}
+
 interface Lesson {
   readonly id: string;
   /** Its name in the Handbook's list. */
@@ -35,6 +64,13 @@ interface Lesson {
   readonly doneBy: (event: LessonEvent) => boolean;
   /** Whether the player's data shows it was done already, with no event; null where their data cannot say. */
   readonly alreadyTrue: ((player: LessonPlayer) => boolean) | null;
+  /**
+   * The lesson's "relevant when", its line and its trail in one, because one
+   * fact answers all three: the facility the stock can pay for is why the
+   * lesson is relevant, the name in its line and the entry it points at.
+   * Null while the lesson is not relevant.
+   */
+  readonly prompt: (view: LessonView) => LessonPrompt | null;
 }
 
 /**
@@ -58,6 +94,51 @@ function wasBuilt(facility: { readonly kind: FacilityKind; readonly level: numbe
   return (FACILITIES[facility.kind].levels[facility.level - 1]?.cost.length ?? 0) > 0;
 }
 
+/** A facility's name inside a sentence, as the page's other sentences spell it: "the mine". */
+function named(kind: FacilityKind): string {
+  return FACILITIES[kind].name.toLowerCase();
+}
+
+/** The first unit type the camp's hall offers that the lesson wants and the camp can recruit now, by the engine's rule (`recruitRefusal`), in the hall's order. */
+function recruitable(camp: CampView, wanted: (recruit: Recruit) => boolean): Recruit | undefined {
+  return location(camp.location)?.recruits.find((recruit) => wanted(recruit) && recruitRefusal(camp, recruit) === null);
+}
+
+/** Whether a recruit is free at this camp now, as the villager is where nobody is alive. */
+function isFree(camp: CampView, recruit: Recruit): boolean {
+  return recruitCost(recruit, camp.livingHeroes).length === 0;
+}
+
+/** The camp's own facilities in the menu's order, which is the layout's; in the hub's order where this page has no layout for the location. */
+function facilitiesInMenuOrder(camp: CampView): CampView['facilities'] {
+  const order = LAYOUTS[camp.location]?.facilities.map((spot) => spot.kind) ?? [];
+  const listed = order.flatMap((kind) => camp.facilities.filter((facility) => facility.kind === kind));
+  return [...listed, ...camp.facilities.filter((facility) => !order.includes(facility.kind))];
+}
+
+/** The first job a poster at the camp lists that can be started now: not one its facility's level does not post yet, nor a caravan to a location the player has no camp at. */
+function firstJob({ player, camp }: CampLessonView, poster: FacilityKind): Job | undefined {
+  const campsAt = player.camps.map((c) => c.location);
+  return jobsPostedBy(camp.location, poster).find((job) => lockedWords(job, campsAt, camp.facilities) === null);
+}
+
+/** Whether a party could set out from the camp now: somebody is alive there and no adventure is open. */
+function canSetOut({ player, camp }: CampLessonView): boolean {
+  return player.openAdventure === null && player.heroes.some((hero) => hero.location === camp.location && hero.status === 'ALIVE');
+}
+
+/**
+ * The trail to a job's Depart: its poster's entry, the job in the poster's
+ * list, and on that job's page the party's heroes to pick from and Depart.
+ * On the page of another job the poster lists, the mark is back on the
+ * poster's entry, which leads to the list: the lesson names the first job
+ * that can be started, and the board also lists the wolves, which a villager
+ * sent alone does not come back from (the review of PR-457).
+ */
+function trailToDepart(poster: FacilityKind, job: Job): readonly TargetKey[] {
+  return [TARGET.menu(poster), TARGET.job(job.id), TARGET.party(poster, job.id), TARGET.depart(poster, job.id)];
+}
+
 export const LESSONS = [
   {
     id: 'recruit-a-hero',
@@ -65,6 +146,15 @@ export const LESSONS = [
     doneBy: (event) => event.kind === 'recruit',
     // A hero stays in the player's data when it dies and when it retires, so any hero is one ever had.
     alreadyTrue: (player) => player.heroes.length > 0,
+    // Only where the hall gives a hero for nothing and has a slot for it: Highcrag recruits no villager (decision 0059).
+    prompt: ({ camp }) => {
+      const free = camp && recruitable(camp, (recruit) => isFree(camp, recruit));
+      if (!free) return null;
+      return {
+        line: `Recruit your first hero. A ${free.unitType} joins for nothing.`,
+        trail: [TARGET.menu('heroes-hall'), TARGET.recruit(free.unitType)],
+      };
+    },
   },
   {
     id: 'send-a-party',
@@ -76,18 +166,42 @@ export const LESSONS = [
       player.unlocks.length > 0 ||
       player.heroes.some((hero) => hero.xp > 0 || hero.level > 1) ||
       player.camps.some((camp) => camp.holdings.some((holding) => holding.balance > 0)),
+    prompt: ({ player, camp }) => {
+      if (!camp || !canSetOut({ player, camp })) return null;
+      const job = firstJob({ player, camp }, 'job-board');
+      return job ? { line: 'Send a hero on a job.', trail: trailToDepart('job-board', job) } : null;
+    },
   },
   {
     id: 'recruit-a-specialist',
     title: 'Recruit a specialist',
     doneBy: (event) => event.kind === 'recruit' && isSpecialist(event.unitType),
     alreadyTrue: (player) => player.heroes.some((hero) => isSpecialist(hero.unitType)),
+    prompt: ({ camp }) => {
+      const specialist = camp && recruitable(camp, (recruit) => isSpecialist(recruit.unitType));
+      if (!specialist) return null;
+      return {
+        line: `You can recruit a ${specialist.unitType} now.`,
+        trail: [TARGET.menu('heroes-hall'), TARGET.recruit(specialist.unitType)],
+      };
+    },
   },
   {
     id: 'build',
     title: 'Build',
     doneBy: (event) => event.kind === 'build',
     alreadyTrue: (player) => player.camps.some((camp) => camp.facilities.some(wasBuilt)),
+    // The first facility, in the menu's order, whose next level the camp can build now, by the engine's rule (`buildRefusal`).
+    prompt: ({ camp }) => {
+      if (!camp) return null;
+      const building = { levels: Object.fromEntries(camp.facilities.map((f) => [f.kind, f.level])), holdings: camp.holdings };
+      const facility = facilitiesInMenuOrder(camp).find((f) => buildRefusal(building, f.kind) === null);
+      if (!facility) return null;
+      return {
+        line: `You can ${facility.level === 0 ? 'build' : 'upgrade'} the ${named(facility.kind)} now.`,
+        trail: [TARGET.menu(facility.kind), TARGET.build(facility.kind)],
+      };
+    },
   },
   {
     id: 'a-facilitys-jobs',
@@ -95,12 +209,32 @@ export const LESSONS = [
     doneBy: (event) => event.kind === 'start' && event.facility !== undefined,
     // The player's data holds nothing that says which facility posted a job (decision 0066, "Facts checked").
     alreadyTrue: null,
+    // The first facility standing at the camp, in the menu's order, that posts a job a party could start now.
+    prompt: ({ player, camp }) => {
+      if (!camp || !canSetOut({ player, camp })) return null;
+      for (const facility of facilitiesInMenuOrder(camp)) {
+        const job = facility.level > 0 ? firstJob({ player, camp }, facility.kind) : undefined;
+        if (job) return { line: `The ${named(facility.kind)} posts jobs of its own.`, trail: trailToDepart(facility.kind, job) };
+      }
+      return null;
+    },
   },
   {
     id: 'retire-a-hero',
     title: 'Retire a hero',
     doneBy: (event) => event.kind === 'retire',
     alreadyTrue: (player) => player.heroes.some((hero) => hero.status === 'RETIRED'),
+    // Where the next hero would be free and the hall has no slot for it, and one of the dead is there to retire.
+    prompt: ({ player, camp }) => {
+      if (!camp || camp.livingHeroes > 0 || camp.activeHeroes < camp.heroCapacity) return null;
+      if (!location(camp.location)?.recruits.some((recruit) => isFree(camp, recruit))) return null;
+      const dead = player.heroes.find((hero) => hero.location === camp.location && hero.status === 'DEAD');
+      if (!dead) return null;
+      return {
+        line: 'Nobody is left. Retire a hero to make room.',
+        trail: [TARGET.menu('heroes-hall'), TARGET.hero(dead.id), TARGET.retire(dead.id)],
+      };
+    },
   },
 ] as const satisfies readonly Lesson[];
 

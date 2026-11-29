@@ -1,0 +1,35 @@
+/*
+ * The lesson's line (Issue-452): a strip at the top of the panel, on the
+ * panel's softer surface, under the gold line an open entry and an unlock
+ * are marked with. With no lesson prompting the live region stays in the
+ * page, empty, and takes no room.
+ */
+.line {
+  margin: 0;
+}
+
+.prompting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-lg);
+  margin-bottom: var(--space-lg);
+  padding: var(--space-md) var(--space-lg);
+  border-left: var(--border-thick) solid var(--mark-on-panel);
+  border-radius: var(--frame-corner);
+  background: var(--surface-panel-soft);
+  color: var(--on-panel);
+}
+
+/* The sentence takes the row and the buttons wrap under it where the panel is narrow. */
+.prompting .line {
+  flex: 1 1 12rem;
+  font-weight: bold;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  font-size: var(--text-sm);
+}
