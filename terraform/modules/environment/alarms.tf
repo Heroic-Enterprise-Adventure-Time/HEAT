@@ -26,7 +26,7 @@ locals {
 
   # Keyed by function name only where alarms are on, so a sandbox stack
   # plans no alarm resources at all.
-  alarmed_functions = local.alarms_enabled ? var.functions : {}
+  alarmed_functions = local.alarms_enabled ? local.functions : {}
 
   # The same for the two tables, whose metrics name them.
   alarmed_tables = local.alarms_enabled ? {

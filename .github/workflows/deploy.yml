@@ -407,7 +407,7 @@ jobs:
         run: |
           set -eu
           out() { terraform -chdir="terraform/environment/$ROOT" output -raw "$1"; }
-          sh scripts/stack-handover.sh seal "$RUNNER_TEMP/stack-handover/handover.env" "$(out site_url)" "$(out ci_client_id)" "e2e@$(out zone_name)"
+          sh scripts/stack-handover.sh seal "$RUNNER_TEMP/stack-handover/handover.env" "$(out site_url)" "$(out api_url)" "$(out ci_client_id)" "e2e@$(out zone_name)"
 
       - name: Keep the sealed handover for the smoke test
         if: matrix.code

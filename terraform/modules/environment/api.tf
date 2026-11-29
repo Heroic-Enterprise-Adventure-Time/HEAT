@@ -38,7 +38,7 @@ resource "aws_apigatewayv2_authorizer" "jwt" {
 }
 
 resource "aws_apigatewayv2_integration" "function" {
-  for_each = var.functions
+  for_each = local.functions
 
   api_id                 = aws_apigatewayv2_api.this.id
   integration_type       = "AWS_PROXY"
@@ -47,7 +47,7 @@ resource "aws_apigatewayv2_integration" "function" {
 }
 
 resource "aws_apigatewayv2_integration" "previous" {
-  for_each = var.functions
+  for_each = local.functions
 
   api_id                 = aws_apigatewayv2_api.this.id
   integration_type       = "AWS_PROXY"
@@ -58,7 +58,7 @@ resource "aws_apigatewayv2_integration" "previous" {
 # One route per manifest entry, flattened to a map keyed "METHOD /path".
 locals {
   routes = merge([
-    for name, fn in var.functions : {
+    for name, fn in local.functions : {
       for route in fn.http : "${route.method} ${route.path}" => { function = name, alias = route.alias }
     }
   ]...)
@@ -75,7 +75,7 @@ resource "aws_apigatewayv2_route" "this" {
 }
 
 resource "aws_lambda_permission" "api" {
-  for_each = var.functions
+  for_each = local.functions
 
   statement_id  = "AllowThisApi"
   action        = "lambda:InvokeFunction"
@@ -86,7 +86,7 @@ resource "aws_lambda_permission" "api" {
 }
 
 resource "aws_lambda_permission" "previous" {
-  for_each = var.functions
+  for_each = local.functions
 
   statement_id  = "AllowThisApi"
   action        = "lambda:InvokeFunction"

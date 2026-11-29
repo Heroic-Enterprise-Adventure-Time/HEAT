@@ -21,12 +21,13 @@
  *   PLAYER#<id>    | OPEN                              the one open adventure: its id, seed and start time
  *   PLAYER#<id>    | UNLOCK#<unlock>                   an unlock the player holds: when it was earned and the adventure
  *                                                       that earned it; written once, never deleted, no TTL (decision 0059)
- *   PLAYER#<id>    | LEDGER#<causeId>#<entry>          append-only; the cause is an adventure id, a hero id or a
- *                                                       build-<location>-<kind>-<level>, and the entry can exist
+ *   PLAYER#<id>    | LEDGER#<causeId>#<entry>          append-only; the cause is an adventure id, a hero id, a
+ *                                                       build-<location>-<kind>-<level> or, on a sandbox stack alone,
+ *                                                       grant-<requestId> (decision 0067), and the entry can exist
  *                                                       once, which is what makes settle pay and a build charge once;
  *                                                       an adventure's entries are credit#<material> at its location,
  *                                                       and a caravan's load#, deliver# and return#<material>
- *                                                       (decision 0059)
+ *                                                       (decision 0059); a grant's are grant#<material>
  *
  * The keys and their reasons are decision 0026; an unlock's are decision 0059. The spike's HOLDING#<material>
  * items in dev and prod are no longer read and are left in place.

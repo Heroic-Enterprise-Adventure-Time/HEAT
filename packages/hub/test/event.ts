@@ -21,10 +21,15 @@ export function event(
   playerId?: string,
   headers: Record<string, string> = {},
 ): APIGatewayProxyEventV2WithJWTAuthorizer {
+  return post("/graphql", JSON.stringify({ query, variables }), playerId, headers);
+}
+
+/** A `POST` to a route with the body as sent, from `playerId` when one is given and from nobody when not: the playtest function's grant among them (decision 0067). */
+export function post(path: string, body: string, playerId?: string, headers: Record<string, string> = {}): APIGatewayProxyEventV2WithJWTAuthorizer {
   return {
     version: "2.0",
-    routeKey: "POST /graphql",
-    rawPath: "/graphql",
+    routeKey: `POST ${path}`,
+    rawPath: path,
     rawQueryString: "",
     headers: { "content-type": "application/json", ...headers },
     requestContext: {
@@ -32,9 +37,9 @@ export function event(
       apiId: "local",
       domainName: "localhost",
       domainPrefix: "local",
-      http: { method: "POST", path: "/graphql", protocol: "HTTP/1.1", sourceIp: "127.0.0.1", userAgent: "vitest" },
+      http: { method: "POST", path, protocol: "HTTP/1.1", sourceIp: "127.0.0.1", userAgent: "vitest" },
       requestId: randomUUID(),
-      routeKey: "POST /graphql",
+      routeKey: `POST ${path}`,
       stage: "$default",
       time: new Date().toISOString(),
       timeEpoch: Date.now(),
@@ -42,7 +47,7 @@ export function event(
         ? { principalId: playerId, integrationLatency: 0, jwt: { claims: { sub: playerId }, scopes: [] } }
         : (undefined as unknown as APIGatewayProxyEventV2WithJWTAuthorizer["requestContext"]["authorizer"]),
     },
-    body: JSON.stringify({ query, variables }),
+    body,
     isBase64Encoded: false,
   };
 }
@@ -54,4 +59,9 @@ export function event(
  */
 export async function loadHandler(): Promise<Handler> {
   return (await import("../src/handler.js")).handler as unknown as Handler;
+}
+
+/** The playtest function's handler (decision 0067), imported as the hub's is, after the global set-up. */
+export async function loadPlaytestHandler(): Promise<Handler> {
+  return (await import("../src/playtest/handler.js")).handler as unknown as Handler;
 }

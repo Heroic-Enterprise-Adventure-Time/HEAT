@@ -285,8 +285,9 @@ jobs:
         run: |
           set -eu
           site_url="$(node scripts/sandbox.mjs output --issue "$ISSUE" -- -raw site_url)"
+          api_url="$(node scripts/sandbox.mjs output --issue "$ISSUE" -- -raw api_url)"
           client_id="$(node scripts/sandbox.mjs output --issue "$ISSUE" -- -raw ci_client_id)"
-          sh scripts/stack-handover.sh seal "$RUNNER_TEMP/stack-handover/handover.env" "$site_url" "$client_id" "e2e-$ISSUE@heat-sb.dcg-games.com"
+          sh scripts/stack-handover.sh seal "$RUNNER_TEMP/stack-handover/handover.env" "$site_url" "$api_url" "$client_id" "e2e-$ISSUE@heat-sb.dcg-games.com"
 
       - name: Keep the sealed handover for the stack test
         uses: actions/upload-artifact@v7.0.2

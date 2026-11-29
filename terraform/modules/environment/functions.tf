@@ -4,11 +4,19 @@
 # Each function has its own execution role, under the boundary, with the
 # least it needs, and its own log group with retention. The second alias,
 # previous, and how it learns what live was, are in previous.tf.
+#
+# A function the manifest marks sandboxOnly, the playtest function's grant
+# (decision 0067), is in local.functions only where the root sets
+# sandbox_only_functions, the sandbox root alone: dev and prod have no
+# function, role, route or log group of it, and every resource of this module
+# is keyed on local.functions, never on var.functions.
 
 locals {
+  functions = { for name, fn in var.functions : name => fn if !fn.sandboxOnly || var.sandbox_only_functions }
+
   # The service each function names itself in its logs, traces and metrics. One
   # expression, because an alarm reads it (alarms.tf; terraform.md, rule 19).
-  service_names = { for name, _ in var.functions : name => "heat-${name}" }
+  service_names = { for name, _ in local.functions : name => "heat-${name}" }
 
   # The AWS Lambda Layer for OpenTelemetry, which AWS recommends in place of
   # the X-Ray SDK ("Migrating from X-Ray instrumentation to OpenTelemetry
@@ -22,7 +30,7 @@ locals {
 }
 
 data "archive_file" "function" {
-  for_each = var.functions
+  for_each = local.functions
 
   type             = "zip"
   source_dir       = "${var.dist_dir}/${each.key}"
@@ -33,7 +41,7 @@ data "archive_file" "function" {
 # Created before the function, so the retention applies from the first
 # line; the name is the one Lambda writes to by default.
 resource "aws_cloudwatch_log_group" "function" {
-  for_each = var.functions
+  for_each = local.functions
 
   name              = "/aws/lambda/${var.name_prefix}-${each.key}"
   retention_in_days = var.log_retention_days
@@ -53,10 +61,10 @@ data "aws_iam_policy_document" "function_trust" {
 }
 
 resource "aws_iam_role" "function" {
-  for_each = var.functions
+  for_each = local.functions
 
   name                 = "${var.name_prefix}-${each.key}"
-  description          = "Execution role of the ${each.key} function of ${var.name_prefix}. Its log group, the two tables, the replay bucket's objects, and X-Ray."
+  description          = "Execution role of the ${each.key} function of ${var.name_prefix}. ${each.value.sandboxOnly ? "Its log group, the player table's items, and X-Ray." : "Its log group, the two tables, the replay bucket's objects, and X-Ray."}"
   assume_role_policy   = data.aws_iam_policy_document.function_trust.json
   permissions_boundary = var.permissions_boundary_arn
 }
@@ -64,9 +72,15 @@ resource "aws_iam_role" "function" {
 # Least privilege: the function's own log group, the item operations the
 # repository uses on the two tables, putting and getting the replay
 # bucket's objects, and the trace writes. No table or bucket management, no
-# listing, no other log group, no other service.
+# listing, no other log group, no other service. A sandbox-only function,
+# the playtest function's grant (decision 0067), reads a camp and writes its
+# holdings and ledger entries in one transaction: the player table's item
+# reads and writes, and nothing of the location table, its index or the
+# replay bucket. TransactWriteItems is authorized per item, by the action of
+# each write in it (DynamoDB developer guide, "Using IAM with DynamoDB
+# transactions", read 2026-11-29).
 data "aws_iam_policy_document" "function" {
-  for_each = var.functions
+  for_each = local.functions
 
   statement {
     sid    = "WriteOwnLogGroup"
@@ -80,25 +94,47 @@ data "aws_iam_policy_document" "function" {
     resources = ["${aws_cloudwatch_log_group.function[each.key].arn}:*"]
   }
 
-  statement {
-    sid    = "ReadAndWriteTheTables"
-    effect = "Allow"
+  dynamic "statement" {
+    for_each = each.value.sandboxOnly ? [] : ["the hub's"]
 
-    actions = [
-      "dynamodb:GetItem",
-      "dynamodb:BatchGetItem",
-      "dynamodb:Query",
-      "dynamodb:PutItem",
-      "dynamodb:UpdateItem",
-      "dynamodb:DeleteItem",
-      "dynamodb:ConditionCheckItem",
-      "dynamodb:BatchWriteItem",
-    ]
+    content {
+      sid    = "ReadAndWriteTheTables"
+      effect = "Allow"
 
-    resources = [
-      aws_dynamodb_table.player.arn,
-      aws_dynamodb_table.location.arn,
-    ]
+      actions = [
+        "dynamodb:GetItem",
+        "dynamodb:BatchGetItem",
+        "dynamodb:Query",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:BatchWriteItem",
+      ]
+
+      resources = [
+        aws_dynamodb_table.player.arn,
+        aws_dynamodb_table.location.arn,
+      ]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = each.value.sandboxOnly ? ["the grant's"] : []
+
+    content {
+      sid    = "ReadAndWriteThePlayerTable"
+      effect = "Allow"
+
+      actions = [
+        "dynamodb:Query",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:ConditionCheckItem",
+      ]
+
+      resources = [aws_dynamodb_table.player.arn]
+    }
   }
 
   # The location table's index, a job's replays (tables.tf, decision 0050),
@@ -107,29 +143,37 @@ data "aws_iam_policy_document" "function" {
   # and `index`, and an index's ARN is the table's with /index/<name>
   # (AWS's service reference for DynamoDB, v1/dynamodb/dynamodb.json, read
   # 2026-11-11).
-  statement {
-    sid    = "QueryTheReplaysIndex"
-    effect = "Allow"
+  dynamic "statement" {
+    for_each = each.value.sandboxOnly ? [] : ["the hub's"]
 
-    actions = ["dynamodb:Query"]
+    content {
+      sid    = "QueryTheReplaysIndex"
+      effect = "Allow"
 
-    resources = ["${aws_dynamodb_table.location.arn}/index/${local.replays_index}"]
+      actions = ["dynamodb:Query"]
+
+      resources = ["${aws_dynamodb_table.location.arn}/index/${local.replays_index}"]
+    }
   }
 
   # The timelines, one object per adventure (replays.tf, Issue-114). A
   # conditional put needs nothing beyond s3:PutObject (S3 user guide,
   # "How to prevent object overwrites with conditional writes", read
   # 2026-10-22). Without s3:ListBucket a missing key answers 403, not 404.
-  statement {
-    sid    = "PutAndGetTimelines"
-    effect = "Allow"
+  dynamic "statement" {
+    for_each = each.value.sandboxOnly ? [] : ["the hub's"]
 
-    actions = [
-      "s3:PutObject",
-      "s3:GetObject",
-    ]
+    content {
+      sid    = "PutAndGetTimelines"
+      effect = "Allow"
 
-    resources = ["${aws_s3_bucket.replays.arn}/*"]
+      actions = [
+        "s3:PutObject",
+        "s3:GetObject",
+      ]
+
+      resources = ["${aws_s3_bucket.replays.arn}/*"]
+    }
   }
 
   statement {
@@ -149,7 +193,7 @@ data "aws_iam_policy_document" "function" {
 }
 
 resource "aws_iam_role_policy" "function" {
-  for_each = var.functions
+  for_each = local.functions
 
   name   = "least-privilege"
   role   = aws_iam_role.function[each.key].id
@@ -157,7 +201,7 @@ resource "aws_iam_role_policy" "function" {
 }
 
 resource "aws_lambda_function" "function" {
-  for_each = var.functions
+  for_each = local.functions
 
   function_name = "${var.name_prefix}-${each.key}"
   description   = "${each.key} of ${var.name_prefix}: ${each.value.export} from dist/${each.key}/index.mjs"
@@ -239,7 +283,7 @@ resource "aws_lambda_function" "function" {
 # What the routes point at. Rollback is this alias moved back to an earlier
 # version, through the same pipeline (decision 0017).
 resource "aws_lambda_alias" "live" {
-  for_each = var.functions
+  for_each = local.functions
 
   name             = "live"
   description      = "The version the routes invoke."

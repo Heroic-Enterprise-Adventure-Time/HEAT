@@ -1,5 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
+
+import { parameter, signIn } from "./sign-in.mjs";
 
 /**
  * The stack test: signs in to the base pool as a test user through the ci
@@ -21,19 +22,22 @@ import { setTimeout as sleep } from "node:timers/promises";
  *
  * With --anonymous the test stops after the checks that need no token: the
  * page, config.json, the managed login page, the hand-off to Google and the
- * authorizer's 401. That is prod's smoke test (Issue-41): prod has no
+ * authorizer's 401, and the playtest route's answer without a token: 401 on
+ * a sandbox stack, 404 on dev and prod, which have no such route (decision
+ * 0067). That is prod's smoke test (Issue-41): prod has no
  * password-flow client and no test user, so nothing signs in and nothing is
  * written to its tables; the same commit ran the whole loop in dev, and the
  * authenticated check on prod is the owner's own Google sign-in.
  *
- * The site URL and the app client id are read from the stack's parameters,
+ * The site URL, the API's own URL and the app client id are read from the stack's parameters,
  * /heat/heat-sb<issue>/ for a sandbox stack and /heat/<stack>/ for a
  * permanent environment (Issue-40's smoke test is this script against
- * heat-dev), and every call goes through the stack's hostname,
+ * heat-dev), and every call but the playtest route's anonymous one goes
+ * through the stack's hostname,
  * as the browser's will: the page at /, config.json, and /graphql behind
  * CloudFront, which proves that the Authorization header crosses it. The
  * authenticated run imports the engine, downloaded code, so the workflow runs
- * it in a job that holds no role and hands it E2E_SITE_URL and
+ * it in a job that holds no role and hands it E2E_SITE_URL, E2E_API_URL and
  * E2E_CI_CLIENT_ID by environment (docs/process/best-practices.md, rule 13;
  * decision 0046). Without them it reads the parameters with whatever AWS
  * credentials are in the environment: the plan role on a laptop, the apply
@@ -42,7 +46,8 @@ import { setTimeout as sleep } from "node:timers/promises";
  * is in no process list and no log. In the workflow the user is minted for
  * the stack by scripts/e2e-user.sh; on a laptop it is player1 and the
  * owner's password. Sign-in is Cognito's unauthenticated InitiateAuth
- * call, made directly, so the password never reaches a shell.
+ * call, made directly, so the password never reaches a shell
+ * (scripts/sign-in.mjs).
  */
 
 const args = process.argv.slice(2);
@@ -60,35 +65,20 @@ if (!stack || (!anonymousOnly && (!username || !password))) {
   process.exit(2);
 }
 
-const region = process.env.AWS_REGION ?? "us-east-1";
-const prefix = `/heat/${stack}`;
-
-function parameter(name) {
-  return execFileSync("aws", ["ssm", "get-parameter", "--name", `${prefix}/${name}`, "--region", region, "--query", "Parameter.Value", "--output", "text"], {
-    encoding: "utf8",
-    env: { ...process.env, MSYS_NO_PATHCONV: "1" },
-  }).trim();
-}
-
-const siteUrl = process.env.E2E_SITE_URL ?? parameter("site_url");
+const siteUrl = process.env.E2E_SITE_URL ?? parameter(stack, "site_url");
+// The API's own URL, without the distribution in front: only for the check
+// that dev and prod have no playtest route, which the site would not send to
+// the API there at all (decision 0067). The stage's invoke URL ends in a slash.
+const apiUrl = (process.env.E2E_API_URL ?? parameter(stack, "api_url")).replace(/\/$/, "");
 // prod writes no app_client_id parameter, because it has no ci client.
-const clientId = anonymousOnly ? undefined : (process.env.E2E_CI_CLIENT_ID ?? parameter("app_client_id"));
+const clientId = anonymousOnly ? undefined : (process.env.E2E_CI_CLIENT_ID ?? parameter(stack, "app_client_id"));
 const graphqlUrl = `${siteUrl}/graphql`;
 // The deploy before the current one, at its own route (decision 0030).
 const previousUrl = `${siteUrl}/previous/graphql`;
-
-async function signIn() {
-  const response = await fetch(`https://cognito-idp.${region}.amazonaws.com/`, {
-    method: "POST",
-    headers: { "content-type": "application/x-amz-json-1.1", "x-amz-target": "AWSCognitoIdentityProviderService.InitiateAuth" },
-    body: JSON.stringify({ AuthFlow: "USER_PASSWORD_AUTH", ClientId: clientId, AuthParameters: { USERNAME: username, PASSWORD: password } }),
-  });
-  const body = await response.json();
-  if (!response.ok || !body.AuthenticationResult?.AccessToken) {
-    throw new Error(`sign-in failed: ${body.__type ?? response.status} ${body.message ?? ""}`.trim());
-  }
-  return body.AuthenticationResult.AccessToken;
-}
+// A sandbox stack's grant of resources (decision 0067), through the site as
+// every other call is.
+const sandbox = stack.startsWith("heat-sb");
+const grantUrl = `${siteUrl}/playtest/grant`;
 
 async function graphql(token, query, variables = {}, headers = {}, url = graphqlUrl) {
   const started = performance.now();
@@ -119,7 +109,7 @@ check(config.graphqlPath === "/graphql", `GET ${siteUrl}/config.json names the A
 check(typeof config.clientId === "string" && config.clientId.length > 0 && /^https:\/\/auth\./.test(config.loginHost ?? ""), `config.json names the browser client and the login host ${config.loginHost}`);
 // Email and password beside Google in a sandbox stack only (Issue-86): dev
 // and prod are Google only.
-const passwordExpected = stack.startsWith("heat-sb");
+const passwordExpected = sandbox;
 check(config.passwordSignIn === passwordExpected, `config.json says password sign-in is ${passwordExpected ? "offered" : "not offered"} (got ${config.passwordSignIn})`);
 // The deploy's version, the commit the workflow deployed (decision 0030);
 // the authenticated half checks that the hub carries the same one.
@@ -138,6 +128,12 @@ const toGoogle = authorize.status === 302 && /^https:\/\/accounts\.google\.com\/
 check(toGoogle, `the authorize endpoint sends the browser to Google (got ${authorize.status} ${authorize.headers.get("location")?.split("?")[0] ?? ""})`);
 const anonymous = await fetch(graphqlUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: "{ __typename }" }) });
 check(anonymous.status === 401, `POST ${graphqlUrl} without a token is refused with 401 (got ${anonymous.status})`);
+// The playtest route exists on a sandbox stack alone (decision 0067): there
+// the authorizer refuses it without a token; on dev and prod the API has no
+// such route and answers 404 before any authorizer, whatever is sent.
+const playtestRoute = await fetch(`${apiUrl}/playtest/grant`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+const playtestExpected = sandbox ? 401 : 404;
+check(playtestRoute.status === playtestExpected, `POST ${apiUrl}/playtest/grant without a token answers ${playtestExpected}, ${sandbox ? "a sandbox stack's route behind the authorizer" : "no such route"} (got ${playtestRoute.status})`);
 
 if (anonymousOnly) {
   console.log("anonymous checks passed; nothing signed in and nothing written (--anonymous)");
@@ -163,7 +159,7 @@ const fighterOre = amountOf(recruitCost(recruitAt("fighter"), 1), "ore");
 const [mineFirst, mineSecond] = FACILITIES.mine.levels;
 const mineStone = amountOf(mineSecond.cost, "stone");
 
-const token = await signIn();
+const token = await signIn(clientId, username, password);
 console.log(`signed in as ${username} through client ${clientId}`);
 
 // An apply can finish with the previous version still answering /graphql, 53
@@ -281,7 +277,7 @@ if (oreAtStart < fighterOre) {
 // Retirement (Issue-98), on a sandbox stack only: retire the living villager,
 // which frees the next one, and recruit it. Dev's test user keeps its one
 // villager, so its records do not gain a retired hero on every merge.
-if (stack.startsWith("heat-sb")) {
+if (sandbox) {
   const living = await graphql(token, campQuery);
   const villager = living.data?.me?.heroes?.find((h) => h.status === "ALIVE");
   check(villager, `the camp has a living hero to retire (${living.ms} ms)`);
@@ -294,6 +290,21 @@ if (stack.startsWith("heat-sb")) {
   check(counts?.livingHeroes === 0, `the camp counts no living hero after the retire: ${JSON.stringify(counts)}`);
   const next = await graphql(token, recruitMutation, { id: crypto.randomUUID() });
   check(!next.errors && success(next, "recruitHero", "hero")?.status === "ALIVE", `the free villager is offered again and recruited: ${success(next, "recruitHero", "hero")?.name} (${next.ms} ms)`);
+
+  // The playtest grant (decision 0067), a sandbox stack's alone: one hide,
+  // which nothing else here earns or spends, so the test user's camp gains
+  // one a run until the cap takes it. A repeat of the request credits nothing.
+  const grantRequest = JSON.stringify({ location: at, requestId: crypto.randomUUID(), resources: [{ material: "hide", amount: 1 }] });
+  const grant = async () => {
+    const response = await fetch(grantUrl, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: grantRequest });
+    return { status: response.status, body: await response.json().catch(() => ({})) };
+  };
+  const hideOf = (body) => body.holdings?.find((h) => h.material === "hide")?.balance ?? 0;
+  const granted = await grant();
+  const gained = granted.body.credited?.length === 1 ? granted.body.credited[0] : granted.body.lost?.[0];
+  check(granted.status === 200 && !granted.body.repeated && gained?.material === "hide" && gained.amount === 1, `POST ${grantUrl} granted one hide, credited or lost at the cap: ${JSON.stringify(granted.body)}`);
+  const regranted = await grant();
+  check(regranted.status === 200 && regranted.body.repeated === true && regranted.body.credited?.length === 0 && hideOf(regranted.body) === hideOf(granted.body), `a repeat of the grant credits nothing and leaves ${hideOf(granted.body)} hide`);
 }
 
 // A job (Issue-113, Issue-114): "Timber from the near woods" with the living
