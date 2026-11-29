@@ -1,6 +1,6 @@
 # 0066: Lessons that point, accomplished by doing, and the Handbook that lists them
 
-- **Status:** Decided; the catalog, the record, the Handbook and the header's question mark built by Issue-451; amended 2026-11-28 by Issue-451 (the fourth lesson is "Recruit a specialist", where the table of "The first lessons" says "Pay for a hero"; where the lessons are built; the door on a phone; and the two facts "Facts checked" left to it); not built: the pointer and the camp's lessons by Issue-452, the battle's lessons by Issue-453.
+- **Status:** Decided; the catalog, the record, the Handbook and the header's question mark built by Issue-451; amended 2026-11-28 by Issue-451 (the fourth lesson is "Recruit a specialist", where the table of "The first lessons" says "Pay for a hero"; where the lessons are built; the door on a phone; and the two facts "Facts checked" left to it); the pointer and the camp's lessons built by Issue-452; amended 2026-11-29 by Issue-452 (four rows of the table as built; the party step, which is round the party's heroes and on no one tile; when the mark waits, stays and is brought into view; the mark's look; and what the walk of the first progression found, the second villager among it); not built: the battle's lessons by Issue-453.
 - **Date:** 2026-11-28
 - **Settles:** Issue-450: how a new player is led into the game, and how a feature is introduced to a player who is already playing. The owner asked for a tutorial that can be turned on and off, that tracks which lessons have and have not been accomplished, whose progress can be reset one lesson at a time, and that takes a new lesson in the middle of the existing progression. The owner's calls of 2026-11-28, in a design session.
 - **Amends:** 0061, "the header bar keeps its four items": the Handbook's question mark is a fifth, from Issue-451 on.
@@ -87,6 +87,51 @@ The question mark was drawn four ways on the same page, on a phone and on a wide
 ![The Handbook's question mark in the header bar, four ways, on the sandbox stack heat-sb451 at commit 930ebaa, 2026-11-28: a plain gold mark, as built; in a round gold outline; on a gold disc; in a square gold outline](../images/header-question-mark-looks.png)
 
 **The two facts "Facts checked" left to this issue.** `me.heroes` lists every hero the player ever had, the retired and the dead with the living, which "Recruit a hero", "Recruit a specialist" and "Retire a hero" read: checked in `packages/hub/src/db/repository.ts`, where `heroes` queries the player's hero items with no test of their status, and `retire` sets the item's status and deletes only the hero's sighting. The header's room at 375 pixels is measured above.
+
+## Amendment: the pointer as built, the party's heroes, and what the walk found (Issue-452, 2026-11-29)
+
+**Where the pointer is built.** Under `packages/client/src/app/lessons/`: `target-key.ts` names what a trail can point at; each camp lesson's `prompt` in `catalog.ts` gives its line and its trail from the player's data and the camp, or nothing while the lesson is not relevant; `lesson-pointer.ts` puts the mark on the furthest target of the prompting lesson's trail that is on the page and open to the player; `lesson-target.ts` is the directive by which a control says it is a target; and `lesson-line.ts` is the line. The pointer is a service the camp's page provides and no root service, so the line and the mark are on the same pages, and a hero's tile in a battle is never marked. The mark is the class `lesson-mark` of `primitives.css`, and the gallery shows it on each kind of control.
+
+**Four rows of the table in "The first lessons" read differently as built.** A line takes a name as the page's other sentences spell it, "the mine" and "a lumberjack"; a level above a facility's first is an upgrade; and a trail to Depart goes by the party:
+
+| Title | Line | Relevant when | Points at | Done when | Already true |
+| --- | --- | --- | --- | --- | --- |
+| Send a party | "Send a hero on a job." | A living hero at the camp, no open adventure, and a job on the board that can be started | Job board, the board's first job that can be started, the party's heroes, Depart | An adventure starts | A hero has XP, a camp holds a resource, an adventure is open, or an unlock is held |
+| Recruit a specialist | "You can recruit a lumberjack now." | The camp can recruit a specialist now, by the engine's rule: room in the hall, and a stock that meets its cost; the first in the hall's order | Heroes hall, then that Recruit | A specialist's recruit succeeds | The player has ever had a specialist |
+| Build | "You can build the mine now.", or "You can upgrade the heroes hall now." | The camp can build a facility or a level now, by the engine's rule; the first in the menu's order | That facility in the menu, then Build or Upgrade | A build succeeds | Any facility above the level it starts at |
+| A facility's jobs | "The mine posts jobs of its own." | The camp has built a facility that posts a job that can be started, and has a living hero and no open adventure; the first in the menu's order | That facility, its first job that can be started, the party's heroes, Depart | A facility's job starts | None |
+
+"Recruit a hero" is relevant only while one of the hall's recruits is free and the hall has a slot for it, and its line names that unit type; "Retire a hero" needs one of the dead at the camp to point at. Neither changes what its row says.
+
+**The party step is round the party's heroes, and on no one of them.** The first build put the mark on the first hero's tile, since any hero makes a party. On the stack that tile was the lumberjack's for the mine's first job, two ore veins and a wolf, and the run ended "Victory! Nothing came home." The page does not say which hero suits a job (decision 0058), so a mark on one tile says what the page must not, and says it wrong. The mark is round the list until a hero is picked, and then on Depart. Not chosen: picking the tile by the hero's traits, which is the same thing said correctly.
+
+**The mark waits on the step the player can take, stays while the hub answers, and is brought into view.** A target that is on the page and cannot be pressed is not counted, so the mark is on the party while Depart is disabled. A request being out does not count as that: Recruit, Build and Depart keep the mark for the moment they are disabled by their own press, because otherwise it jumped back to the menu's entry and returned. When the mark arrives on a control the panel scrolls just far enough to show it, with no glide, clear of the phone's bottom nav: on the stack Depart, and on a short window the party, were marked below the panel's fold, and the line pointed at nothing the player could see. Checked at commit de6b927 at 1280 by 800, 1280 by 560, 375 by 812 and 375 by 600: every marked control of "Send a party" was in sight.
+
+**The mark's look.** Built: a dashed ring three pixels thick in the panel's dark gold, standing off the control by its frame's outline; on the bar it is the bright gold and turned inward, because a menu entry fills its row. Where motion is allowed it beckons, the ring's distance from the control breathing every 1.2 seconds; with less motion asked for it stands still; and a framed button that has the keyboard's focus shows its focus ring in the mark's place. It is dashed because a solid line round a control already means two things here: the keyboard's focus, whose ring is the same dark gold, and a hero who is picked. What that costs: a cost the stock cannot meet is drawn with a dashed border too, in rust and thinner, and so is an empty slot of a party, so a dashed line is not the mark's alone. The owner chooses from the capture, which was taken with the page's own stylesheet changed in place for B, C and D:
+
+![A lesson's mark in four looks, a dashed ring as built, a solid ring, a dotted ring, and a bright gold ring with an ink edge, on a framed button, a hero tile, the party's heroes, a menu entry and a menu entry on a phone, on the sandbox stack heat-sb452 at commit de6b927, 2026-11-29](../images/lesson-mark-looks.png)
+
+![A lesson's line and its mark at a camp whose mine is built, on the sandbox stack heat-sb452 at commit de6b927, 2026-11-29, in a window 1280 by 800: the line "The mine posts jobs of its own." at the top of the heroes hall's panel with the mark on the menu's Mine entry, and the page of the job "Ore from the hill" with the mark round the party's two heroes](../images/lesson-line-and-mark.png)
+
+Two things about the line are left to the owner's eye. At 1280 pixels wide its two buttons stand one under the other, which makes the strip 171 pixels tall; at 1366 and wider, and on a phone, they share a row and it is 94. And the line is at the top of the panel and scrolls with it, so where the mark is far down a job's page, as in the second picture, the line is out of sight while the mark is in it.
+
+**What the walk of the first progression found.** Walked on 2026-11-28 and 2026-11-29 on the issue's stack as two test players from empty camps, following the mark and nothing else:
+
+| The stock | What prompted | What the player did |
+| --- | --- | --- |
+| Nothing | "Recruit your first hero. A villager joins for nothing." | Recruit a villager |
+| Nothing | "Send a hero on a job." | Job board, "Pick up sticks", a hero, Depart: 30 to 32 timber |
+| 30 to 32 timber | Nothing | One more job with no prompt: 62 timber after "Pick up sticks" again, 98 and 3 cloth after "Timber from the near woods" |
+| 62, or 98 | "You can recruit a lumberjack now." | Recruit a lumberjack |
+| 22, or 58 | Nothing | One more job with no prompt |
+| 100 timber, 6 cloth | "You can build the mine now." | Mine, Build |
+| 40 timber, 3 cloth | "The mine posts jobs of its own." | Mine, "Ore from the hill", a hero, Depart |
+
+Each prompt went when its action succeeded, and the next relevant one took its place with no reload. The pointer was silent twice, after the first job and after the lumberjack, each time until one more job had been run, which no lesson asked for: where no lesson is relevant the page says nothing, and the way on is another job, as it is in "Considered and not chosen", "No system, the content teaching by itself". The second silence ends only with a job that pays cloth, since the mine costs 3 of it: on the board that is "Timber from the near woods" or "Wolves on the mill road", and a player who only repeats "Pick up sticks" is never told to build.
+
+**The second villager has no prompt, and the agent's lean is that it needs none.** It is where the pointer is silent for the first time: after the first job the stock is 30 to 36 timber by the tree's drop, 30 and 32 on the stack, a second villager costs 20 and the lumberjack 40, and nothing prompts. The silence lasted one job, which the player has just been shown how to start, and the lumberjack's prompt followed it. A prompt for the villager would spend 20 of that timber and put the lumberjack's two jobs away and not one; a lone villager finished both of the board's timber jobs; and nothing in the player's data tells a paid villager from a free one, which is why "Pay for a hero" became "Recruit a specialist". What the silence costs is a moment with no pointer, at a hall whose Recruit a villager is lit and whose lumberjack shows a cost not yet met. The owner decides.
+
+**"A facility's jobs" prompts an established camp once in a new browser.** A player whose mine was built and had been worked, arriving in a new browser with an empty record, was shown "The mine posts jobs of its own." and nothing else, and it went with the next mine job. That is what the Decision says of a lesson with no "already true"; it is recorded here because it is the one camp lesson an established player meets.
 
 ## Considered and not chosen
 

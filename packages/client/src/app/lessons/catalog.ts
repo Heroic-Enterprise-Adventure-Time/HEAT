@@ -127,7 +127,7 @@ function canSetOut({ player, camp }: CampLessonView): boolean {
   return player.openAdventure === null && player.heroes.some((hero) => hero.location === camp.location && hero.status === 'ALIVE');
 }
 
-/** The trail to a job's Depart: its poster's entry, the job in the poster's list, a hero to pick, and Depart. */
+/** The trail to a job's Depart: its poster's entry, the job in the poster's list, the party's heroes to pick from, and Depart. */
 function trailToDepart(poster: FacilityKind, job: Job): readonly TargetKey[] {
   return [TARGET.menu(poster), TARGET.job(job.id), TARGET.party(poster), TARGET.depart(poster)];
 }
