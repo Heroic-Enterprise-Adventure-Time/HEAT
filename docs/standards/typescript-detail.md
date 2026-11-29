@@ -71,7 +71,7 @@ How rules 24 to 31 relate: rule 19 says where a shared helper lives, rule 24 whe
 
 ## Rule 30: a key made of a union's members
 
-A key built by a template literal type takes each part's type from its union where one exists, not from `string`: `TargetKey` in the client's `lessons/target-key.ts` is `recruit:${UnitType}` and `menu:${FacilityKind}`, from the engine's unions, so a misspelled unit type or facility does not compile, where `recruit:${string}` compiled and then marked nothing. A part stays `string` where the value it is made from is one: a job's id is, on `Job`, and a hero's is the hub's (the review of PR-457).
+A key built by a template literal type takes each part's type from its union where one exists, not from `string`: `TargetKey` in the client's `lessons/target-key.ts` is `recruit:${UnitType}` and `menu:${FacilityKind}`, from the engine's unions, so a misspelled unit type or facility does not compile, where `recruit:${string}` compiled and then marked nothing. A part stays `string` where the value it is made from is one: a job's id is, on `Job`, and a hero's is the hub's (the review of PR-457). `Job.id` stays a string on purpose: the engine runs any job, and the engine's tests and the hub's write jobs with ids of their own, such as "wolf-in-the-woods", which `JobId` would make casts, while `JOBS` is already keyed by `JobId` (Issue-458).
 
 ## Rule 33: an image's reference
 
