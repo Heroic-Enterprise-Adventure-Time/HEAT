@@ -16,6 +16,9 @@ function lessonsOf(loaded: PlayerView | null) {
 
 const stateOf = (lessons: Lessons, id: LessonId): LessonState | undefined => lessons.list().find((l) => l.id === id)?.state;
 
+/** What the browser tells a page when another tab wrote the key, or cleared the storage, which has no key. */
+const anotherTabWrote = (key: string | null) => window.dispatchEvent(new StorageEvent('storage', { key }));
+
 describe('Lessons (Issue-451)', () => {
   it('lists every lesson as not yet for a player who has just joined, with the tips on', () => {
     const { lessons } = lessonsOf(NEW_PLAYER);
@@ -142,6 +145,35 @@ describe('Lessons (Issue-451)', () => {
     saveLessonRecord('p1', { version: 1, tips: true, lessons: { build: { seen: false, putAway: false, reset: true } } });
     lessons.saw({ kind: 'build' });
     expect(loadLessonRecord('p1').lessons).toEqual({ build: { seen: true, putAway: false, reset: true } });
+  });
+
+  it('shows what another tab wrote as the browser says so, with no write or reload of its own', () => {
+    const { lessons } = lessonsOf(NEW_PLAYER);
+    expect(stateOf(lessons, 'build')).toBe('not-yet');
+    saveLessonRecord('p1', { version: 1, tips: false, lessons: { build: { seen: true, putAway: false, reset: false } } });
+    expect(stateOf(lessons, 'build')).toBe('not-yet');
+    anotherTabWrote(`${LESSONS_PREFIX}p1`);
+    expect(stateOf(lessons, 'build')).toBe('done');
+    expect(lessons.tips()).toBe(false);
+  });
+
+  it('reads again when another tab cleared the storage, and not for a key that is not the player\'s record', () => {
+    const { lessons } = lessonsOf(NEW_PLAYER);
+    lessons.saw({ kind: 'build' });
+    localStorage.clear();
+    anotherTabWrote(`${LESSONS_PREFIX}p2`);
+    anotherTabWrote('something.else');
+    expect(stateOf(lessons, 'build')).toBe('done');
+    anotherTabWrote(null);
+    expect(stateOf(lessons, 'build')).toBe('not-yet');
+  });
+
+  it('hears nothing of another tab until the player is read', () => {
+    const { lessons, player } = lessonsOf(null);
+    anotherTabWrote(null);
+    expect(lessons.list()).toEqual([]);
+    player.set(NEW_PLAYER);
+    expect(lessons.list()).toHaveLength(LESSONS.length);
   });
 
   it('reads a record that is not one as empty, and writes over it', () => {

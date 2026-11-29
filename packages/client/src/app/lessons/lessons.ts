@@ -1,8 +1,8 @@
-import { computed, inject, linkedSignal, Service } from '@angular/core';
+import { computed, DestroyRef, inject, linkedSignal, Service } from '@angular/core';
 
 import { Game } from '../game';
 import { type LessonEvent, type LessonId, LESSONS, type LessonState, lessonState } from './catalog';
-import { EMPTY_RECORD, type LessonMarks, type LessonRecord, loadLessonRecord, NO_MARKS, saveLessonRecord } from './lesson-record';
+import { EMPTY_RECORD, type LessonMarks, type LessonRecord, LESSONS_PREFIX, loadLessonRecord, NO_MARKS, saveLessonRecord } from './lesson-record';
 
 /** A lesson as the Handbook lists it. */
 export interface ListedLesson {
@@ -13,8 +13,9 @@ export interface ListedLesson {
 
 /**
  * The signed-in player's lessons (Issue-451; decision 0066): the record the
- * browser keeps under their id, read when the player is first read and again
- * when another player signs in, and every lesson of the catalog with its
+ * browser keeps under their id, read when the player is first read, again
+ * when another player signs in and again when the browser says another tab
+ * wrote it, and every lesson of the catalog with its
  * state, worked out from the record and the player as `Game` holds them. A
  * component tells it what the page saw succeed (`saw`), and the Handbook
  * resets a lesson and turns the tips off and on. Each change is written to
@@ -32,6 +33,13 @@ export class Lessons {
     const id = this.playerId();
     return id === null ? EMPTY_RECORD : loadLessonRecord(id);
   });
+
+  constructor() {
+    // The browser tells every other page of the origin when one writes its storage, and never the page that wrote.
+    const listening = new AbortController();
+    window.addEventListener('storage', (event) => { this.heard(event); }, { signal: listening.signal });
+    inject(DestroyRef).onDestroy(() => { listening.abort(); });
+  }
 
   /** Whether the player is read, and so whether there is a record to show and to change. */
   readonly ready = computed(() => this.playerId() !== null);
@@ -70,6 +78,14 @@ export class Lessons {
   /** Turns the tips off or on, and leaves what was accomplished as it is. */
   setTips(tips: boolean): void {
     this.write((record) => ({ ...record, tips }));
+  }
+
+  /** Reads the player's record again when another tab wrote it, or cleared the storage, which the browser reports with no key. */
+  private heard(event: StorageEvent): void {
+    const id = this.playerId();
+    if (id === null) return;
+    if (event.key !== null && event.key !== `${LESSONS_PREFIX}${id}`) return;
+    this.record.set(loadLessonRecord(id));
   }
 
   /**
