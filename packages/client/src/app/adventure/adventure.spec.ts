@@ -156,9 +156,9 @@ const onTheRoad = () => screen.getByText(ON_THE_ROAD);
 const chop = () => abilities('Wren').getByRole('button', { name: 'Chop' });
 /**
  * The live region that says what the party carries: in the page from the start, and empty while it carries nothing.
- * Until the result's dialog brings its own, it is the page's last: a lesson's line is the other, above the job's title.
+ * It is named, since a lesson's line is a live region of the same page.
  */
-const carryingLine = () => must(screen.getAllByRole('status').at(-1), 'the carrying line');
+const carryingLine = () => screen.getByRole('status', { name: 'Carrying' });
 /** What the party carries, as the page says it, or null while it carries nothing. */
 const carrying = () => carryingLine().textContent || null;
 
@@ -642,15 +642,17 @@ describe('Adventure', () => {
 
 describe("the battle's lessons on the adventure's page (Issue-453)", () => {
   const WATCH = { id: 'watch-a-battle', line: 'The battle plays itself. Pause it or speed it up.', trail: [TARGET.playback()] } as const;
+  /** The line's whole text, matched whole (angular.md, rule 15). */
+  const WATCH_LINE = /^The battle plays itself\. Pause it or speed it up\.$/;
   const playback = () => screen.getByRole('group', { name: 'Playback' });
-  const lessonLine = () => must(screen.getAllByRole('status')[0], "the lesson's line");
+  const lessonLine = () => screen.getByRole('status', { name: 'Tip' });
 
   it("says the prompting lesson's line above the job's title, and marks its target, the playback group", async () => {
     const { lessons } = await renderAdventure(fakeGame());
     expect(lessonLine()).toBeEmptyDOMElement();
     expect(playback()).not.toHaveClass(LESSON_MARK);
     lessons.prompt.set(WATCH);
-    await waitFor(() => { expect(lessonLine()).toHaveTextContent(WATCH.line); });
+    await waitFor(() => { expect(lessonLine()).toHaveTextContent(WATCH_LINE); });
     const title = screen.getByRole('heading', { name: 'Timber from the near woods', level: 2 });
     expect(lessonLine().compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(playback()).toHaveClass(LESSON_MARK);

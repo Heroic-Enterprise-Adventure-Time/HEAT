@@ -1,5 +1,5 @@
 <div class="lesson" [class.prompting]="line() !== null">
-  <p class="line" role="status">
+  <p class="line" role="status" [attr.aria-label]="lineLabel">
     @if (line(); as words) {
       {{ words }}
     }

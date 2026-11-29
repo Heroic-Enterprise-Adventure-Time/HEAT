@@ -1,7 +1,7 @@
 import { type FacilityKind, LOCATIONS, must } from '@heat/engine';
 
-import type { FieldUnit } from '../adventure/field';
 import type { CampView, PlayerView } from '../game';
+import { fightUnderWay, partyHero } from '../testing/lesson-battle';
 import { NEW_CAMP, NEW_PLAYER, newHero } from '../testing/new-player';
 import { BADLY_HURT_SHARE, isSpecialist, type LessonBattle, type LessonEvent, type LessonId, LESSONS, lessonState } from './catalog';
 import { NO_MARKS } from './lesson-record';
@@ -209,17 +209,6 @@ describe("a lesson's prompt (Issue-452)", () => {
 });
 
 describe("the battle's lessons (Issue-453)", () => {
-  /** A hero of the party as the field holds it, at full health unless told. */
-  const hero = (unitId: string, health = 30): FieldUnit => ({ unitId, side: 'party', kind: 'hero', type: 'villager', name: unitId, line: null, health, maxHealth: 30 });
-  /** A fight under way, the party pressing on, with these heroes, and these changes. */
-  const fight = (party: readonly FieldUnit[] = [hero('h1')], changes: Partial<LessonBattle> = {}): LessonBattle => ({
-    stageKind: 'fight',
-    timeLimitMs: 60_000,
-    outcome: null,
-    order: 'press-on',
-    party,
-    ...changes,
-  });
   /** What a lesson says and points at on the adventure's page, or null while it is not relevant. */
   const prompt = (id: LessonId, battle: LessonBattle) => lesson(id).prompt({ player: NEW_PLAYER, camp: null, battle });
   /** The ids of the lessons relevant to a battle, in the catalog's order. */
@@ -227,32 +216,34 @@ describe("the battle's lessons (Issue-453)", () => {
 
   it("is relevant only on the battle's page: none of the battle's lessons at a camp, and none of the camp's in a battle", () => {
     const atCamp = LESSONS.filter((l) => l.prompt({ player: NEW_PLAYER, camp: NEW_CAMP, battle: null }) !== null).map((l) => l.id);
+    expect(atCamp).not.toContain('retreat');
     expect(atCamp).not.toContain('watch-a-battle');
-    expect(relevant(fight([hero('h1', 1), hero('h2')]))).toEqual(['retreat', 'watch-a-battle', 'force-an-action']);
+    expect(atCamp).not.toContain('force-an-action');
+    expect(relevant(fightUnderWay([partyHero('h1', 1), partyHero('h2')]))).toEqual(['retreat', 'watch-a-battle', 'force-an-action']);
   });
 
   it('points at the playback group for the whole run, on the road too, until it is over', () => {
-    expect(prompt('watch-a-battle', fight([hero('h1')], { stageKind: 'travel', timeLimitMs: null }))).toEqual({
+    expect(prompt('watch-a-battle', fightUnderWay([partyHero('h1')], { stageKind: 'travel', timeLimitMs: null }))).toEqual({
       line: 'The battle plays itself. Pause it or speed it up.',
       trail: [TARGET.playback()],
     });
-    expect(prompt('watch-a-battle', fight([hero('h1')], { outcome: 'complete' }))).toBeNull();
+    expect(prompt('watch-a-battle', fightUnderWay([partyHero('h1')], { outcome: 'complete' }))).toBeNull();
   });
 
   it("points at the first standing hero's abilities in a fight, and nowhere outside one", () => {
-    expect(prompt('force-an-action', fight([hero('h1', 0), hero('h2')]))).toEqual({ line: "Pick a hero's next action.", trail: [TARGET.abilities('h2')] });
-    expect(prompt('force-an-action', fight([hero('h1')], { stageKind: 'gather' }))).toBeNull();
-    expect(prompt('force-an-action', fight([hero('h1')], { timeLimitMs: null }))).toBeNull();
-    expect(prompt('force-an-action', fight([hero('h1')], { outcome: 'retreat' }))).toBeNull();
+    expect(prompt('force-an-action', fightUnderWay([partyHero('h1', 0), partyHero('h2')]))).toEqual({ line: "Pick a hero's next action.", trail: [TARGET.abilities('h2')] });
+    expect(prompt('force-an-action', fightUnderWay([partyHero('h1')], { stageKind: 'gather' }))).toBeNull();
+    expect(prompt('force-an-action', fightUnderWay([partyHero('h1')], { timeLimitMs: null }))).toBeNull();
+    expect(prompt('force-an-action', fightUnderWay([partyHero('h1')], { outcome: 'retreat' }))).toBeNull();
   });
 
   it('points at Retreat in a fight where a hero is down or badly hurt, and not while the party is well or already retreating', () => {
     const badly = Math.floor(30 * BADLY_HURT_SHARE);
-    expect(prompt('retreat', fight([hero('h1', badly)]))).toEqual({ line: 'The party is in trouble. A retreat keeps what dropped.', trail: [TARGET.retreat()] });
-    expect(prompt('retreat', fight([hero('h1', 0), hero('h2')]))).not.toBeNull();
-    expect(prompt('retreat', fight([hero('h1', badly + 1)]))).toBeNull();
-    expect(prompt('retreat', fight([hero('h1', badly)], { order: 'retreat' }))).toBeNull();
-    expect(prompt('retreat', fight([hero('h1', badly)], { stageKind: 'gather' }))).toBeNull();
+    expect(prompt('retreat', fightUnderWay([partyHero('h1', badly)]))).toEqual({ line: 'The party is in trouble. A retreat keeps what dropped.', trail: [TARGET.retreat()] });
+    expect(prompt('retreat', fightUnderWay([partyHero('h1', 0), partyHero('h2')]))).not.toBeNull();
+    expect(prompt('retreat', fightUnderWay([partyHero('h1', badly + 1)]))).toBeNull();
+    expect(prompt('retreat', fightUnderWay([partyHero('h1', badly)], { order: 'retreat' }))).toBeNull();
+    expect(prompt('retreat', fightUnderWay([partyHero('h1', badly)], { stageKind: 'gather' }))).toBeNull();
   });
 });
 

@@ -2,8 +2,9 @@ import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { type CampView, Game, type PlayerView } from '../game';
+import { fightUnderWay, partyHero } from '../testing/lesson-battle';
 import { NEW_CAMP, NEW_PLAYER, newHero } from '../testing/new-player';
-import { type LessonId, LESSONS, type LessonState } from './catalog';
+import { type LessonBattle, type LessonId, LESSONS, type LessonState } from './catalog';
 import { LESSONS_PREFIX, loadLessonRecord, saveLessonRecord } from './lesson-record';
 import { Lessons } from './lessons';
 import { TARGET } from './target-key';
@@ -287,23 +288,22 @@ describe('the lesson that prompts (Issue-452)', () => {
 });
 
 describe("the battle's lessons as they prompt (Issue-453)", () => {
-  /** A hero of the party in a fight, at this much of its 30 health. */
-  const standing = (unitId: string, health: number) => ({ unitId, side: 'party', kind: 'hero', type: 'villager', name: unitId, line: null, health, maxHealth: 30 }) as const;
-  /** A fight under way with these heroes, the party pressing on. */
-  const fight = (...party: ReturnType<typeof standing>[]) => ({ stageKind: 'fight', timeLimitMs: 60_000, outcome: null, order: 'press-on', party }) as const;
-  const atBattle = (lessons: Lessons, battle: ReturnType<typeof fight>) => lessons.promptAt({ camp: null, battle });
+  /** The ids of the battle's three lessons. */
+  const BATTLE_LESSONS: ReadonlySet<LessonId> = new Set(['retreat', 'watch-a-battle', 'force-an-action']);
+  /** The prompting lesson on the adventure's page, in this battle. */
+  const atBattle = (lessons: Lessons, battle: LessonBattle) => lessons.promptAt({ camp: null, battle });
 
   it('prompts a player with a record of the camp lessons alone, which knows nothing of the battle, and keeps that record as it was', () => {
     saveLessonRecord('p1', { version: 1, tips: true, lessons: { 'send-a-party': { seen: true, putAway: false, reset: false } } });
     const { lessons } = lessonsOf(NEW_PLAYER);
-    expect(atBattle(lessons, fight(standing('h1', 30)))?.id).toBe('watch-a-battle');
+    expect(atBattle(lessons, fightUnderWay())?.id).toBe('watch-a-battle');
     expect(loadLessonRecord('p1').lessons).toEqual({ 'send-a-party': { seen: true, putAway: false, reset: false } });
   });
 
   it('prompts a retreat before the others while the party is in trouble, and each in turn as it is done', () => {
     const { lessons } = lessonsOf(NEW_PLAYER);
-    const well = fight(standing('h1', 30));
-    const hurt = fight(standing('h1', 5));
+    const well = fightUnderWay();
+    const hurt = fightUnderWay([partyHero('h1', 5)]);
     expect(atBattle(lessons, hurt)?.id).toBe('retreat');
     expect(atBattle(lessons, well)?.id).toBe('watch-a-battle');
     lessons.saw({ kind: 'playback' });
@@ -315,9 +315,12 @@ describe("the battle's lessons as they prompt (Issue-453)", () => {
     expect(atBattle(lessons, hurt)).toBeNull();
   });
 
-  it("prompts none of the battle's lessons at the camp, and none of the camp's in a battle", () => {
+  it("prompts none of the battle's lessons at the camp, a hurt party or not", () => {
+    // Every camp lesson is put away, so a battle lesson that prompted at the camp would show and not hide behind one.
+    const campLessons = LESSONS.filter((l) => !BATTLE_LESSONS.has(l.id)).map((l) => l.id);
+    saveLessonRecord('p1', { version: 1, tips: true, lessons: Object.fromEntries(campLessons.map((id) => [id, { seen: false, putAway: true, reset: false }])) });
     const { lessons } = lessonsOf(NEW_PLAYER);
-    expect(atCamp(lessons)?.id).toBe('recruit-a-hero');
-    expect(atBattle(lessons, fight(standing('h1', 30)))?.id).toBe('watch-a-battle');
+    expect(atCamp(lessons)).toBeNull();
+    expect(atBattle(lessons, fightUnderWay([partyHero('h1', 5)]))?.id).toBe('retreat');
   });
 });

@@ -64,7 +64,7 @@
         </button>
       </div>
 
-      <p class="carrying" role="status">{{ carrying() }}</p>
+      <p class="carrying" role="status" aria-label="Carrying">{{ carrying() }}</p>
     }
 
     @if (play.submit().state === 'submitting') {
