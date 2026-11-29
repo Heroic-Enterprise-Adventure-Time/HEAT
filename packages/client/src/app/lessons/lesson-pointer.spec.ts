@@ -1,7 +1,8 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { fakeLessons } from '../testing/fake-lessons';
-import { LessonPointer } from './lesson-pointer';
+import { LESSON_PLACE, LessonPointer } from './lesson-pointer';
 import { TARGET } from './target-key';
 
 const MENU = TARGET.menu('mine');
@@ -10,7 +11,7 @@ const BUILD = TARGET.build('mine');
 /** The pointer over lessons whose prompt a test sets, here already pointing at the mine's entry and then its Build. */
 function pointerOf() {
   const lessons = fakeLessons();
-  TestBed.configureTestingModule({ providers: [lessons.provider, LessonPointer] });
+  TestBed.configureTestingModule({ providers: [lessons.provider, { provide: LESSON_PLACE, useValue: signal({ camp: null, battle: null }) }, LessonPointer] });
   lessons.prompt.set({ id: 'build', line: 'You can build the mine now.', trail: [MENU, BUILD] });
   return { pointer: TestBed.inject(LessonPointer), lessons };
 }

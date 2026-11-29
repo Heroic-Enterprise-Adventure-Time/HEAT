@@ -1,5 +1,6 @@
 <heat-battle-view>
   @if (shown(); as adventure) {
+    <heat-lesson-line [line]="lessonLine()" (putAway)="putAway()" (tipsOff)="lessons.setTips(false)" />
     <h2 id="panel-title">{{ adventure.job.name }}</h2>
     @if (countdown(); as seconds) {
       <p class="countdown" role="timer">Turning back in {{ seconds }}</p>
@@ -27,6 +28,8 @@
               <div
                 class="abilities"
                 role="group"
+                [heatLessonTarget]="target.abilities(hero.unitId)"
+                [lessonTargetReady]="inBattle()"
                 [attr.aria-label]="`${hero.name} next action`"
                 [attr.aria-describedby]="abilitiesWaitId()"
               >
@@ -56,7 +59,7 @@
         <button type="button" class="button secondary" [attr.aria-pressed]="field.order === 'press-on'" [disabled]="field.outcome !== null" (click)="order('press-on')">
           Press on
         </button>
-        <button type="button" class="button secondary" [attr.aria-pressed]="field.order === 'retreat'" [disabled]="field.outcome !== null" (click)="order('retreat')">
+        <button type="button" class="button secondary" [attr.aria-pressed]="field.order === 'retreat'" [disabled]="field.outcome !== null" [heatLessonTarget]="target.retreat()" [lessonTargetReady]="field.outcome === null" (click)="order('retreat')">
           Retreat
         </button>
       </div>

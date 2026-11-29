@@ -17,6 +17,9 @@ function lessonsOf(loaded: PlayerView | null) {
   return { lessons: TestBed.inject(Lessons), player };
 }
 
+/** The lesson that prompts at the camp on screen, as the camp's page asks (Issue-453). */
+const atCamp = (lessons: Lessons) => lessons.promptAt({ camp: TestBed.inject(Game).camp(), battle: null });
+
 const stateOf = (lessons: Lessons, id: LessonId): LessonState | undefined => lessons.list().find((l) => l.id === id)?.state;
 
 /** What the browser tells a page when another tab wrote the key, or cleared the storage, which has no key. */
@@ -203,7 +206,7 @@ describe('the lesson that prompts (Issue-452)', () => {
 
   it('prompts a player who has just joined to recruit: the lesson, its line and its trail', () => {
     const { lessons } = lessonsOf(NEW_PLAYER);
-    expect(lessons.prompt()).toEqual({
+    expect(atCamp(lessons)).toEqual({
       id: 'recruit-a-hero',
       line: 'Recruit your first hero. A villager joins for nothing.',
       trail: [TARGET.menu('heroes-hall'), TARGET.recruit('villager')],
@@ -211,27 +214,27 @@ describe('the lesson that prompts (Issue-452)', () => {
   });
 
   it('prompts nothing until the player is read', () => {
-    expect(lessonsOf(null).lessons.prompt()).toBeNull();
+    expect(atCamp(lessonsOf(null).lessons)).toBeNull();
   });
 
   it('goes when its action succeeds, and the next relevant lesson takes its place once the camp shows it', () => {
     const { lessons, player } = lessonsOf(NEW_PLAYER);
     lessons.saw({ kind: 'recruit', unitType: 'villager' });
     // The hub has not answered with the hero yet, so nobody is there to send.
-    expect(lessons.prompt()).toBeNull();
+    expect(atCamp(lessons)).toBeNull();
     player.set(withVillager());
-    expect(lessons.prompt()?.id).toBe('send-a-party');
+    expect(atCamp(lessons)?.id).toBe('send-a-party');
     lessons.saw({ kind: 'start', facility: undefined });
-    expect(lessons.prompt()).toBeNull();
+    expect(atCamp(lessons)).toBeNull();
     player.set(withVillager([{ material: 'timber', balance: 40 }]));
-    expect(lessons.prompt()?.line).toBe('You can recruit a lumberjack now.');
+    expect(atCamp(lessons)?.line).toBe('You can recruit a lumberjack now.');
   });
 
   it("prompts one lesson at a time, the first in the catalog's order among those that are relevant", () => {
     const { lessons } = lessonsOf(withVillager(FOR_BOTH));
-    expect(lessons.prompt()?.id).toBe('recruit-a-specialist');
+    expect(atCamp(lessons)?.id).toBe('recruit-a-specialist');
     lessons.saw({ kind: 'recruit', unitType: 'lumberjack' });
-    expect(lessons.prompt()?.line).toBe('You can build the mine now.');
+    expect(atCamp(lessons)?.line).toBe('You can build the mine now.');
   });
 
   it('does not prompt a lesson an established camp already answers, though it is relevant', () => {
@@ -242,9 +245,9 @@ describe('the lesson that prompts (Issue-452)', () => {
     };
     const { lessons } = lessonsOf(established);
     // The job board, a specialist and a build are all open to this camp and all done; the player's data cannot show a facility's job.
-    expect(lessons.prompt()?.id).toBe('a-facilitys-jobs');
+    expect(atCamp(lessons)?.id).toBe('a-facilitys-jobs');
     lessons.saw({ kind: 'start', facility: 'lumber-camp' });
-    expect(lessons.prompt()).toBeNull();
+    expect(atCamp(lessons)).toBeNull();
   });
 
   it('puts a lesson away: the list and the record say so, the next relevant lesson prompts, and a reset brings it back', () => {
@@ -252,9 +255,9 @@ describe('the lesson that prompts (Issue-452)', () => {
     lessons.putAway('recruit-a-specialist');
     expect(stateOf(lessons, 'recruit-a-specialist')).toBe('put-away');
     expect(loadLessonRecord('p1').lessons['recruit-a-specialist']).toEqual({ seen: false, putAway: true, reset: false });
-    expect(lessons.prompt()?.id).toBe('build');
+    expect(atCamp(lessons)?.id).toBe('build');
     lessons.reset('recruit-a-specialist');
-    expect(lessons.prompt()?.id).toBe('recruit-a-specialist');
+    expect(atCamp(lessons)?.id).toBe('recruit-a-specialist');
   });
 
   it('keeps a lesson done that was put away after it was seen', () => {
@@ -267,18 +270,54 @@ describe('the lesson that prompts (Issue-452)', () => {
   it('prompts nothing while the tips are off, and again once they are on', () => {
     const { lessons } = lessonsOf(NEW_PLAYER);
     lessons.setTips(false);
-    expect(lessons.prompt()).toBeNull();
+    expect(atCamp(lessons)).toBeNull();
     lessons.setTips(true);
-    expect(lessons.prompt()?.id).toBe('recruit-a-hero');
+    expect(atCamp(lessons)?.id).toBe('recruit-a-hero');
   });
 
   it('stops prompting when another tab put the lesson away, or turned the tips off', () => {
     const { lessons } = lessonsOf(withVillager(FOR_BOTH));
     saveLessonRecord('p1', { version: 1, tips: true, lessons: { 'recruit-a-specialist': { seen: false, putAway: true, reset: false } } });
     anotherTabWrote(`${LESSONS_PREFIX}p1`);
-    expect(lessons.prompt()?.id).toBe('build');
+    expect(atCamp(lessons)?.id).toBe('build');
     saveLessonRecord('p1', { version: 1, tips: false, lessons: {} });
     anotherTabWrote(`${LESSONS_PREFIX}p1`);
-    expect(lessons.prompt()).toBeNull();
+    expect(atCamp(lessons)).toBeNull();
+  });
+});
+
+describe("the battle's lessons as they prompt (Issue-453)", () => {
+  /** A hero of the party in a fight, at this much of its 30 health. */
+  const standing = (unitId: string, health: number) => ({ unitId, side: 'party', kind: 'hero', type: 'villager', name: unitId, line: null, health, maxHealth: 30 }) as const;
+  /** A fight under way with these heroes, the party pressing on. */
+  const fight = (...party: ReturnType<typeof standing>[]) => ({ stageKind: 'fight', timeLimitMs: 60_000, outcome: null, order: 'press-on', party }) as const;
+  const atBattle = (lessons: Lessons, battle: ReturnType<typeof fight>) => lessons.promptAt({ camp: null, battle });
+
+  it('prompts a player with a record of the camp lessons alone, which knows nothing of the battle, and keeps that record as it was', () => {
+    saveLessonRecord('p1', { version: 1, tips: true, lessons: { 'send-a-party': { seen: true, putAway: false, reset: false } } });
+    const { lessons } = lessonsOf(NEW_PLAYER);
+    expect(atBattle(lessons, fight(standing('h1', 30)))?.id).toBe('watch-a-battle');
+    expect(loadLessonRecord('p1').lessons).toEqual({ 'send-a-party': { seen: true, putAway: false, reset: false } });
+  });
+
+  it('prompts a retreat before the others while the party is in trouble, and each in turn as it is done', () => {
+    const { lessons } = lessonsOf(NEW_PLAYER);
+    const well = fight(standing('h1', 30));
+    const hurt = fight(standing('h1', 5));
+    expect(atBattle(lessons, hurt)?.id).toBe('retreat');
+    expect(atBattle(lessons, well)?.id).toBe('watch-a-battle');
+    lessons.saw({ kind: 'playback' });
+    expect(atBattle(lessons, well)?.id).toBe('force-an-action');
+    lessons.saw({ kind: 'force' });
+    expect(atBattle(lessons, well)).toBeNull();
+    expect(atBattle(lessons, hurt)?.id).toBe('retreat');
+    lessons.saw({ kind: 'retreat' });
+    expect(atBattle(lessons, hurt)).toBeNull();
+  });
+
+  it("prompts none of the battle's lessons at the camp, and none of the camp's in a battle", () => {
+    const { lessons } = lessonsOf(NEW_PLAYER);
+    expect(atCamp(lessons)?.id).toBe('recruit-a-hero');
+    expect(atBattle(lessons, fight(standing('h1', 30)))?.id).toBe('watch-a-battle');
   });
 });

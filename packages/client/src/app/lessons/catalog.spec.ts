@@ -1,8 +1,9 @@
 import { type FacilityKind, LOCATIONS, must } from '@heat/engine';
 
+import type { FieldUnit } from '../adventure/field';
 import type { CampView, PlayerView } from '../game';
 import { NEW_CAMP, NEW_PLAYER, newHero } from '../testing/new-player';
-import { isSpecialist, type LessonEvent, type LessonId, LESSONS, lessonState } from './catalog';
+import { BADLY_HURT_SHARE, isSpecialist, type LessonBattle, type LessonEvent, type LessonId, LESSONS, lessonState } from './catalog';
 import { NO_MARKS } from './lesson-record';
 import { TARGET } from './target-key';
 
@@ -15,8 +16,18 @@ const doneBy = (event: LessonEvent) => LESSONS.filter((l) => l.doneBy(event)).ma
 const alreadyTrue = (player: PlayerView) => LESSONS.filter((l) => l.alreadyTrue?.(player)).map((l) => l.id);
 
 describe('the lesson catalog (Issue-451; decision 0066)', () => {
-  it("lists the camp's six lessons, in the order the Handbook shows them", () => {
-    expect(LESSONS.map((l) => l.title)).toEqual(['Recruit a hero', 'Send a party', 'Recruit a specialist', 'Build', "A facility's jobs", 'Retire a hero']);
+  it("lists the camp's six lessons and the battle's three, in the order the Handbook shows them, Retreat before the battle's other two (Issue-453)", () => {
+    expect(LESSONS.map((l) => l.title)).toEqual([
+      'Recruit a hero',
+      'Send a party',
+      'Retreat',
+      'Watch a battle',
+      'Recruit a specialist',
+      'Build',
+      "A facility's jobs",
+      'Force an action',
+      'Retire a hero',
+    ]);
   });
 
   it('gives each lesson an id of its own', () => {
@@ -36,6 +47,9 @@ describe('the lesson catalog (Issue-451; decision 0066)', () => {
     expect(doneBy({ kind: 'start', facility: 'mine' })).toEqual(['send-a-party', 'a-facilitys-jobs']);
     expect(doneBy({ kind: 'build' })).toEqual(['build']);
     expect(doneBy({ kind: 'retire' })).toEqual(['retire-a-hero']);
+    expect(doneBy({ kind: 'playback' })).toEqual(['watch-a-battle']);
+    expect(doneBy({ kind: 'force' })).toEqual(['force-an-action']);
+    expect(doneBy({ kind: 'retreat' })).toEqual(['retreat']);
   });
 
   it('credits a player who has just joined with nothing', () => {
@@ -74,8 +88,11 @@ describe('the lesson catalog (Issue-451; decision 0066)', () => {
     expect(built([{ kind: 'warehouse', level: 1 }])).toBe(false);
   });
 
-  it('credits no player with a job of a facility, which their data cannot show', () => {
+  it('credits no player with a job of a facility, or with a battle paused, an action forced or a retreat, which their data cannot show', () => {
     expect(lesson('a-facilitys-jobs').alreadyTrue).toBeNull();
+    expect(lesson('watch-a-battle').alreadyTrue).toBeNull();
+    expect(lesson('force-an-action').alreadyTrue).toBeNull();
+    expect(lesson('retreat').alreadyTrue).toBeNull();
   });
 });
 
@@ -83,13 +100,13 @@ describe("a lesson's prompt (Issue-452)", () => {
   /** A player whose one camp is Millbrook as given, with these changes, and these heroes. */
   const playerAt = (camp: Partial<CampView>, heroes: PlayerView['heroes'] = []): PlayerView => ({ ...NEW_PLAYER, camps: [{ ...NEW_CAMP, ...camp }], heroes });
   /** What a lesson says and points at for a player looking at their first camp, or null while it is not relevant. */
-  const prompt = (id: LessonId, player: PlayerView) => lesson(id).prompt({ player, camp: must(player.camps[0], 'the camp') });
+  const prompt = (id: LessonId, player: PlayerView) => lesson(id).prompt({ player, camp: must(player.camps[0], 'the camp'), battle: null });
   /** One living villager at the camp, as the camp counts it. */
   const ONE_ALIVE = { activeHeroes: 1, livingHeroes: 1 };
   const facilities = (levels: Partial<Record<FacilityKind, number>>) => NEW_CAMP.facilities.map((f) => ({ ...f, level: levels[f.kind] ?? f.level }));
 
-  it('is not relevant for any lesson where the page shows no camp', () => {
-    expect(LESSONS.map((l) => l.prompt({ player: NEW_PLAYER, camp: null }))).toEqual(LESSONS.map(() => null));
+  it('is not relevant for any lesson where the page shows no camp and no battle', () => {
+    expect(LESSONS.map((l) => l.prompt({ player: NEW_PLAYER, camp: null, battle: null }))).toEqual(LESSONS.map(() => null));
   });
 
   it('points an empty camp at the hall and then at the hero it gives for nothing, named in its line', () => {
@@ -188,6 +205,54 @@ describe("a lesson's prompt (Issue-452)", () => {
     expect(prompt('retire-a-hero', playerAt({ activeHeroes: 3, livingHeroes: 0 }, dead.slice(1)))).toBeNull();
     const atHighcrag = dead.map((hero) => ({ ...hero, location: 'highcrag' }));
     expect(prompt('retire-a-hero', playerAt({ location: 'highcrag', activeHeroes: 4, livingHeroes: 0 }, atHighcrag))).toBeNull();
+  });
+});
+
+describe("the battle's lessons (Issue-453)", () => {
+  /** A hero of the party as the field holds it, at full health unless told. */
+  const hero = (unitId: string, health = 30): FieldUnit => ({ unitId, side: 'party', kind: 'hero', type: 'villager', name: unitId, line: null, health, maxHealth: 30 });
+  /** A fight under way, the party pressing on, with these heroes, and these changes. */
+  const fight = (party: readonly FieldUnit[] = [hero('h1')], changes: Partial<LessonBattle> = {}): LessonBattle => ({
+    stageKind: 'fight',
+    timeLimitMs: 60_000,
+    outcome: null,
+    order: 'press-on',
+    party,
+    ...changes,
+  });
+  /** What a lesson says and points at on the adventure's page, or null while it is not relevant. */
+  const prompt = (id: LessonId, battle: LessonBattle) => lesson(id).prompt({ player: NEW_PLAYER, camp: null, battle });
+  /** The ids of the lessons relevant to a battle, in the catalog's order. */
+  const relevant = (battle: LessonBattle) => LESSONS.filter((l) => l.prompt({ player: NEW_PLAYER, camp: null, battle }) !== null).map((l) => l.id);
+
+  it("is relevant only on the battle's page: none of the battle's lessons at a camp, and none of the camp's in a battle", () => {
+    const atCamp = LESSONS.filter((l) => l.prompt({ player: NEW_PLAYER, camp: NEW_CAMP, battle: null }) !== null).map((l) => l.id);
+    expect(atCamp).not.toContain('watch-a-battle');
+    expect(relevant(fight([hero('h1', 1), hero('h2')]))).toEqual(['retreat', 'watch-a-battle', 'force-an-action']);
+  });
+
+  it('points at the playback group for the whole run, on the road too, until it is over', () => {
+    expect(prompt('watch-a-battle', fight([hero('h1')], { stageKind: 'travel', timeLimitMs: null }))).toEqual({
+      line: 'The battle plays itself. Pause it or speed it up.',
+      trail: [TARGET.playback()],
+    });
+    expect(prompt('watch-a-battle', fight([hero('h1')], { outcome: 'complete' }))).toBeNull();
+  });
+
+  it("points at the first standing hero's abilities in a fight, and nowhere outside one", () => {
+    expect(prompt('force-an-action', fight([hero('h1', 0), hero('h2')]))).toEqual({ line: "Pick a hero's next action.", trail: [TARGET.abilities('h2')] });
+    expect(prompt('force-an-action', fight([hero('h1')], { stageKind: 'gather' }))).toBeNull();
+    expect(prompt('force-an-action', fight([hero('h1')], { timeLimitMs: null }))).toBeNull();
+    expect(prompt('force-an-action', fight([hero('h1')], { outcome: 'retreat' }))).toBeNull();
+  });
+
+  it('points at Retreat in a fight where a hero is down or badly hurt, and not while the party is well or already retreating', () => {
+    const badly = Math.floor(30 * BADLY_HURT_SHARE);
+    expect(prompt('retreat', fight([hero('h1', badly)]))).toEqual({ line: 'The party is in trouble. A retreat keeps what dropped.', trail: [TARGET.retreat()] });
+    expect(prompt('retreat', fight([hero('h1', 0), hero('h2')]))).not.toBeNull();
+    expect(prompt('retreat', fight([hero('h1', badly + 1)]))).toBeNull();
+    expect(prompt('retreat', fight([hero('h1', badly)], { order: 'retreat' }))).toBeNull();
+    expect(prompt('retreat', fight([hero('h1', badly)], { stageKind: 'gather' }))).toBeNull();
   });
 });
 

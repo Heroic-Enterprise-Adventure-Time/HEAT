@@ -1,5 +1,6 @@
 import { buildRefusal, FACILITIES, type FacilityKind, type Job, jobsPostedBy, location, LOCATIONS, type Recruit, recruitCost, recruitRefusal } from '@heat/engine';
 
+import type { Field } from '../adventure/field';
 import { lockedWords } from '../camp/panels/job-words';
 import { LAYOUTS } from '../camp/scene/layout';
 import type { CampView, PlayerView } from '../game';
@@ -13,12 +14,17 @@ import { TARGET, type TargetKey } from './target-key';
  * each says which of the page's events does it, and how the player's own
  * data shows it was done before, in another browser or before the lessons
  * existed. Each also says when it prompts, and then what the page says and
- * where it points (`prompt`). These are the six of the camp; the battle's
- * three join them in Issue-453, so that nothing is listed that cannot yet be
- * done.
+ * where it points (`prompt`). Six are the camp's, and three the battle's,
+ * which joined a catalog that players already had a record against
+ * (Issue-453): a lesson's marks are kept by its id, so nobody's record
+ * changed.
  */
 
-/** What the page saw succeed, as the hub answered it and never at the click. */
+/**
+ * What the page saw succeed. A camp's action is reported as the hub answered
+ * it and never at the click; a battle's control as the run took it, since
+ * the run is the page's own and nothing of it reaches the hub until the end.
+ */
 export type LessonEvent =
   /** A hero was recruited, of this unit type. */
   | { readonly kind: 'recruit'; readonly unitType: string }
@@ -27,24 +33,48 @@ export type LessonEvent =
   /** A facility or its next level was built. */
   | { readonly kind: 'build' }
   /** A hero was retired. */
-  | { readonly kind: 'retire' };
+  | { readonly kind: 'retire' }
+  /** A battle was paused, resumed or set to a speed, the run's or a replay's. */
+  | { readonly kind: 'playback' }
+  /** A hero's next action was forced. */
+  | { readonly kind: 'force' }
+  /** The party was ordered to retreat. */
+  | { readonly kind: 'retreat' };
 
 /** The player as the lessons' tests read them: what `Game` holds of the player's heroes, camps, unlocks and open adventure. */
 type LessonPlayer = Pick<PlayerView, 'heroes' | 'camps' | 'unlocks' | 'openAdventure'>;
 
+/** The battle as the lessons read it: the field of the run being played, as its controls show it (`field.ts`). */
+export type LessonBattle = Pick<Field, 'stageKind' | 'timeLimitMs' | 'outcome' | 'order' | 'party'>;
+
 /**
- * What a lesson's "relevant when" reads (Issue-452): the player, and the camp
- * on screen, or null where the page shows none of the player's. A camp's
- * lesson reads the camp the player is looking at, since that is where its
- * targets are.
+ * Where a lesson can prompt, which the page that shows the line provides
+ * (Issue-453): the camp on screen at a camp, or the battle being played on
+ * the adventure's page, and null for the one it is not. A camp's lesson
+ * reads the camp and a battle's the battle, since that is where their
+ * targets are, so on each page only its own lessons can be relevant.
  */
-export interface LessonView {
-  readonly player: LessonPlayer;
+export interface LessonPlace {
   readonly camp: CampView | null;
+  readonly battle: LessonBattle | null;
 }
 
+/** What a lesson's "relevant when" reads (Issue-452): the player, and the place the page provides. */
+export interface LessonView extends LessonPlace {
+  readonly player: LessonPlayer;
+}
+
+/**
+ * How little of a hero's health is left when it is badly hurt, as a share
+ * of its most (Issue-453): at a third or less the party is in trouble, and a
+ * retreat is the right order. At a half the prompt would come in fights a
+ * party wins, and a retreat costs the job's pay (`docs/design/battle.md`,
+ * "Retreat").
+ */
+export const BADLY_HURT_SHARE = 1 / 3;
+
 /** A view whose camp is read, which every lesson of the camp needs. */
-type CampLessonView = LessonView & { readonly camp: CampView };
+type CampLessonView = Pick<LessonView, 'player'> & { readonly camp: CampView };
 
 /**
  * What a lesson shows while it prompts: its one line, and its trail of
@@ -139,6 +169,16 @@ function trailToDepart(poster: FacilityKind, job: Job): readonly TargetKey[] {
   return [TARGET.menu(poster), TARGET.job(job.id), TARGET.party(poster, job.id), TARGET.depart(poster, job.id)];
 }
 
+/** Whether a fight is under way: its clock running and the run not over. A gather has a clock too, and is not a fight. */
+function inFight(battle: LessonBattle): boolean {
+  return battle.outcome === null && battle.stageKind === 'fight' && battle.timeLimitMs !== null;
+}
+
+/** Whether a hero of the party is down or badly hurt (`BADLY_HURT_SHARE`). */
+function inTrouble(battle: LessonBattle): boolean {
+  return battle.party.some((hero) => hero.health <= hero.maxHealth * BADLY_HURT_SHARE);
+}
+
 export const LESSONS = [
   {
     id: 'recruit-a-hero',
@@ -171,6 +211,29 @@ export const LESSONS = [
       const job = firstJob({ player, camp }, 'job-board');
       return job ? { line: 'Send a hero on a job.', trail: trailToDepart('job-board', job) } : null;
     },
+  },
+  {
+    // Before the battle's other two, which the owner chose on Issue-453: it is relevant only when the party is in
+    // trouble, and then it is the one to say, so it costs nothing anywhere else.
+    id: 'retreat',
+    title: 'Retreat',
+    doneBy: (event) => event.kind === 'retreat',
+    // Nothing in the player's data says a retreat was ordered.
+    alreadyTrue: null,
+    // Only while a retreat is the right order, since it costs the job's pay and cannot be practised (decision 0066).
+    prompt: ({ battle }) =>
+      battle && inFight(battle) && battle.order === 'press-on' && inTrouble(battle)
+        ? { line: 'The party is in trouble. A retreat keeps what dropped.', trail: [TARGET.retreat()] }
+        : null,
+  },
+  {
+    id: 'watch-a-battle',
+    title: 'Watch a battle',
+    doneBy: (event) => event.kind === 'playback',
+    // Nothing in the player's data says a battle was paused or sped up.
+    alreadyTrue: null,
+    prompt: ({ battle }) =>
+      battle?.outcome === null ? { line: 'The battle plays itself. Pause it or speed it up.', trail: [TARGET.playback()] } : null,
   },
   {
     id: 'recruit-a-specialist',
@@ -217,6 +280,19 @@ export const LESSONS = [
         if (job) return { line: `The ${named(facility.kind)} posts jobs of its own.`, trail: trailToDepart(facility.kind, job) };
       }
       return null;
+    },
+  },
+  {
+    id: 'force-an-action',
+    title: 'Force an action',
+    doneBy: (event) => event.kind === 'force',
+    // Nothing in the player's data says an action was forced.
+    alreadyTrue: null,
+    // The first hero standing, in the party's order: any hero's ability does it, and one group is marked and brought into view, where every
+    // hero's would each scroll to itself. A hero is not picked for a job here, so marking one says nothing decision 0058 keeps from the page.
+    prompt: ({ battle }) => {
+      const hero = battle && inFight(battle) ? battle.party.find((h) => h.health > 0) : undefined;
+      return hero ? { line: "Pick a hero's next action.", trail: [TARGET.abilities(hero.unitId)] } : null;
     },
   },
   {

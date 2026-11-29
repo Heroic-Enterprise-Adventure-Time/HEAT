@@ -1,7 +1,7 @@
 import { computed, DestroyRef, inject, linkedSignal, Service } from '@angular/core';
 
 import { Game } from '../game';
-import { type LessonEvent, type LessonId, type LessonPrompt, LESSONS, type LessonState, lessonState } from './catalog';
+import { type LessonEvent, type LessonId, type LessonPlace, type LessonPrompt, LESSONS, type LessonState, lessonState } from './catalog';
 import { EMPTY_RECORD, type LessonMarks, type LessonRecord, LESSONS_PREFIX, loadLessonRecord, NO_MARKS, saveLessonRecord } from './lesson-record';
 
 /** A lesson as the Handbook lists it. */
@@ -22,7 +22,8 @@ export interface Prompting extends LessonPrompt {
  * when another player signs in and again when the browser says another tab
  * wrote it, and every lesson of the catalog with its
  * state, worked out from the record and the player as `Game` holds them,
- * and the one lesson that prompts now (`prompt`; Issue-452). A component
+ * and the one lesson that prompts now at the page's place (`promptAt`;
+ * Issue-452, Issue-453). A component
  * tells it what the page saw succeed (`saw`), the Handbook resets a lesson
  * and turns the tips off and on, and the prompt's line puts its lesson away
  * and turns the tips off. Each change is written to
@@ -63,25 +64,28 @@ export class Lessons {
   });
 
   /**
-   * The one lesson that prompts now, or null (Issue-452): the first in the
-   * catalog's order that is relevant, not done and not put away, and none
-   * while the tips are off or before the player is read. The order is a
-   * priority among the relevant, not a sequence. It reads the record and the
-   * player as the list does, so a lesson another tab put away stops
-   * prompting here too.
+   * The one lesson that prompts now at a place, or null (Issue-452): the
+   * first in the catalog's order that is relevant there, not done and not
+   * put away, and none while the tips are off or before the player is read.
+   * The order is a priority among the relevant, not a sequence. The place is
+   * the page's, the camp on screen or the battle being played, which the
+   * page's pointer reads (`LessonPointer`; Issue-453). It reads the record
+   * and the player as the list does, so a lesson another tab put away stops
+   * prompting here too; read inside a `computed`, it is followed like a
+   * signal.
    */
-  readonly prompt = computed((): Prompting | null => {
+  promptAt(place: LessonPlace): Prompting | null {
     const player = this.game.player();
     const { tips, lessons } = this.record();
     if (!player || !tips) return null;
-    const view = { player, camp: this.game.camp() };
+    const view = { player, ...place };
     for (const lesson of LESSONS) {
       if (lessonState(lesson, lessons[lesson.id], player) !== 'not-yet') continue;
       const prompt = lesson.prompt(view);
       if (prompt) return { id: lesson.id, ...prompt };
     }
     return null;
-  });
+  }
 
   /** Notes what the page saw succeed: every lesson the event accomplishes is done, whether or not it was prompting. */
   saw(event: LessonEvent): void {

@@ -6,8 +6,11 @@ import { type AdventureSnapshot, must, replay, UNIT_PROFILES } from '@heat/engin
 import { FRAME_LOOP } from '../frame-loop';
 import { Game, type ReplayedView } from '../game';
 import { ApiError } from '../hub';
+import { LESSON_MARK } from '../lessons/lesson-target';
+import { TARGET } from '../lessons/target-key';
 import { Blank } from '../testing/blank';
 import { fakeBattleScene, fakeFrameLoop, landsBlow, runToBlow } from '../testing/fake-battle';
+import { fakeLessons } from '../testing/fake-lessons';
 import { testLayoutSizes } from '../testing/layout-sizes';
 import { button, listItems } from '../testing/page';
 import { renderAt } from '../testing/render-at';
@@ -71,6 +74,7 @@ function fakeGame(answer: (id: string) => Promise<ReplayedView | null>) {
 
 async function renderReplay(game: ReturnType<typeof fakeGame>, scene = fakeBattleScene()) {
   const frames = fakeFrameLoop();
+  const lessons = fakeLessons();
   const view = await renderAt(
     '/replays/a9',
     [
@@ -80,6 +84,7 @@ async function renderReplay(game: ReturnType<typeof fakeGame>, scene = fakeBattl
     ],
     [
       { provide: Game, useValue: game },
+      lessons.provider,
       { provide: FRAME_LOOP, useValue: frames.loop },
       { provide: BATTLE_SCENE_FACTORY, useValue: scene.factory },
       testLayoutSizes,
@@ -89,7 +94,7 @@ async function renderReplay(game: ReturnType<typeof fakeGame>, scene = fakeBattl
     frames.advance(ms);
     await view.settle();
   };
-  return { ...view, run, frames };
+  return { ...view, run, frames, lessons };
 }
 
 const panel = () => within(screen.getByRole('complementary', { name: /./ }));
@@ -128,7 +133,7 @@ describe('Replay page (Issue-290)', () => {
 
   it("has the pause and speeds of the adventure's own page, and plays again from the start", async () => {
     const scene = fakeBattleScene();
-    const { run, user } = await renderReplay(fakeGame(() => Promise.resolve(settled())), scene);
+    const { run, user, lessons } = await renderReplay(fakeGame(() => Promise.resolve(settled())), scene);
     await waitFor(() => { expect(scene.resets).toHaveLength(1); });
     const playback = within(screen.getByRole('group', { name: 'Playback' }));
     expect(textsOf(playback.getAllByRole('button'))).toEqual(['Pause', '1×', '2×', '4×']);
@@ -141,10 +146,22 @@ describe('Replay page (Issue-290)', () => {
     expect(scene.fed).toHaveLength(paused);
     // The button's name is its state: it is no toggle, and says nothing of being pressed.
     expect(playback.getByRole('button', { name: 'Resume' })).not.toHaveAttribute('aria-pressed');
+    // The same control as the run's, so it does what the battle's lesson asks (Issue-453).
+    expect(lessons.seen).toEqual([{ kind: 'playback' }, { kind: 'playback' }]);
 
     await user.click(button('Watch from the start'));
     await waitFor(() => { expect(scene.resets).toHaveLength(2); });
     expect(scene.resets[1]?.field).toMatchObject({ stage: 0, outcome: null });
+  });
+
+  it('prompts no lesson and marks nothing, having no party to order, though a lesson of the battle prompts (Issue-453)', async () => {
+    const scene = fakeBattleScene();
+    const { lessons } = await renderReplay(fakeGame(() => Promise.resolve(settled())), scene);
+    await waitFor(() => { expect(scene.resets).toHaveLength(1); });
+    lessons.prompt.set({ id: 'watch-a-battle', line: 'The battle plays itself. Pause it or speed it up.', trail: [TARGET.playback()] });
+    await waitFor(() => { expect(screen.getByRole('group', { name: 'Playback' })).toBeInTheDocument(); });
+    expect(screen.queryByText('The battle plays itself. Pause it or speed it up.')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Playback' })).not.toHaveClass(LESSON_MARK);
   });
 
   it('holds the clock after a blow as a run does, for as long as the scene asks (Issue-335)', async () => {

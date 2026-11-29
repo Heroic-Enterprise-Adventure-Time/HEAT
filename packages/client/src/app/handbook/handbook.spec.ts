@@ -61,9 +61,12 @@ describe('the Handbook (Issue-451)', () => {
     expect(wordsOf(lessons())).toEqual([
       'Recruit a hero Done Reset Recruit a hero',
       'Send a party Not yet Reset Send a party',
+      'Retreat Not yet Reset Retreat',
+      'Watch a battle Not yet Reset Watch a battle',
       'Recruit a specialist Not yet Reset Recruit a specialist',
       'Build Not yet Reset Build',
       "A facility's jobs Not yet Reset A facility's jobs",
+      'Force an action Not yet Reset Force an action',
       'Retire a hero Not yet Reset Retire a hero',
     ]);
     // A lesson not yet done has nothing to reset.
