@@ -1,6 +1,6 @@
 # 0066: Lessons that point, accomplished by doing, and the Handbook that lists them
 
-- **Status:** Decided; the catalog, the record, the Handbook and the header's question mark built by Issue-451; amended 2026-11-28 by Issue-451 (the fourth lesson is "Recruit a specialist", where the table of "The first lessons" says "Pay for a hero"; where the lessons are built; the door on a phone; and the two facts "Facts checked" left to it); the pointer and the camp's lessons built by Issue-452; amended 2026-11-29 by Issue-452 (four rows of the table as built; the party step, which is round the party's heroes and on no one tile, on the page of the lesson's job and of no other; when the mark waits, stays and is brought into view; the mark's look; and what the walk of the first progression found, the second villager among it); not built: the battle's lessons by Issue-453.
+- **Status:** Decided; the catalog, the record, the Handbook and the header's question mark built by Issue-451; amended 2026-11-28 by Issue-451 (the fourth lesson is "Recruit a specialist", where the table of "The first lessons" says "Pay for a hero"; where the lessons are built; the door on a phone; and the two facts "Facts checked" left to it); the pointer and the camp's lessons built by Issue-452; amended 2026-11-29 by Issue-452 (four rows of the table as built; the party step, which is round the party's heroes and on no one tile, on the page of the lesson's job and of no other; when the mark waits, stays and is brought into view; the mark's look; and what the walk of the first progression found, the second villager among it); the battle's lessons built by Issue-453; amended 2026-11-29 by Issue-453 (Retreat comes before the battle's other two; what "badly hurt" is; each page says where its lessons prompt; the target of Force an action).
 - **Date:** 2026-11-28
 - **Settles:** Issue-450: how a new player is led into the game, and how a feature is introduced to a player who is already playing. The owner asked for a tutorial that can be turned on and off, that tracks which lessons have and have not been accomplished, whose progress can be reset one lesson at a time, and that takes a new lesson in the middle of the existing progression. The owner's calls of 2026-11-28, in a design session.
 - **Amends:** 0061, "the header bar keeps its four items": the Handbook's question mark is a fifth, from Issue-451 on.
@@ -134,6 +134,42 @@ Each prompt went when its action succeeded, and the next relevant one took its p
 **The second villager has no prompt, and the agent's lean is that it needs none.** It is where the pointer is silent for the first time: after the first job the stock is 30 to 36 timber by the tree's drop, 30 and 32 on the stack, a second villager costs 20 and the lumberjack 40, and nothing prompts. The silence lasted one job, which the player has just been shown how to start, and the lumberjack's prompt followed it. A prompt for the villager would spend 20 of that timber and put the lumberjack's two jobs away and not one; a lone villager finished both of the board's timber jobs; and nothing in the player's data tells a paid villager from a free one, which is why "Pay for a hero" became "Recruit a specialist". What the silence costs is a moment with no pointer, at a hall whose Recruit a villager is lit and whose lumberjack shows a cost not yet met. The owner decides.
 
 **"A facility's jobs" prompts an established camp once in a new browser.** A player whose mine was built and had been worked, arriving in a new browser with an empty record, was shown "The mine posts jobs of its own." and nothing else, and it went with the next mine job. That is what the Decision says of a lesson with no "already true"; it is recorded here because it is the one camp lesson an established player meets.
+
+## Amendment: the battle's lessons as built (Issue-453, 2026-11-29)
+
+**Retreat comes before the battle's other two.** The catalog's order is now Recruit a hero, Send a party, Retreat, Watch a battle, Recruit a specialist, Build, A facility's jobs, Force an action, Retire a hero. In the table's order, Watch a battle and Force an action came before Retreat. One prompt shows at a time, so a party that got into trouble before the player had pressed a speed was told "Pause it or speed it up." while its heroes went down. Retreat is relevant only when the party is in trouble, so it gives way to no other lesson then and costs nothing at any other time. The owner chose that on 2026-11-29, and the Handbook lists Retreat before Watch a battle. What it costs: the Handbook's list no longer follows the order in which a new player meets the lessons.
+
+**The three rows of the table as built:**
+
+| Title | Line | Relevant when | Points at | Done when | Already true |
+| --- | --- | --- | --- | --- | --- |
+| Retreat | "The party is in trouble. A retreat keeps what dropped." | A fight under way, the party pressing on, and a hero down or at a third of its health or less | Retreat | Retreat is ordered | None |
+| Watch a battle | "The battle plays itself. Pause it or speed it up." | On the adventure's page, the run not over | The playback group | Pause, Resume or a speed is pressed, on the adventure's page or on a replay's | None |
+| Force an action | "Pick a hero's next action." | A fight under way, a hero standing | The first standing hero's ability buttons | An action is forced | None |
+
+**"Badly hurt" is a third of a hero's health or less,** `BADLY_HURT_SHARE` in `packages/client/src/app/lessons/catalog.ts`. At a half the prompt would come in fights a party wins, and a retreat costs the job's pay. A fight is a `fight` stage whose clock is running. A gather has a clock too, and is not a fight: a retreat from the trees costs the pay as one from the wolves does, and the issue gave both lessons to a fight. Retreat is not relevant while the party is already retreating, because then there is nothing to press.
+
+**Force an action marks one hero's group.** The mark is on the ability buttons of the first hero standing, in the party's order. It is not round every hero's group, because each would be brought into view in turn and the last would win, out of sight of the first. One hero's buttons are no choice of hero for a job, so marking them says nothing that decision 0058 keeps from the page, and any hero's forced action does the lesson.
+
+**Each page says where its lessons prompt.** The camp's lessons read the camp on screen, and `Game` keeps the last camp shown while the adventure's page is open, so with a line on that page as well, the camp's lessons would have prompted there too. A page that shows the line now provides the place its lessons prompt at, `LESSON_PLACE` in `lesson-pointer.ts`: the camp provides its camp, and the adventure's page provides the battle `Play` is playing. The page's pointer works out the prompt there (`Lessons.promptAt`). A camp's lesson is relevant only where there is a camp, and a battle's only where there is a battle. This replaces the amendment of Issue-452, "Where the pointer is built", where the pointer was the camp's alone: the adventure's page provides one too, and a hero's ability buttons are marked there. A replay's page provides none, so its playback group is never marked and it prompts nothing.
+
+**The events come from `Play`,** as the run takes them: a pause, a resume or a speed; a forced action, when the run queues it; and an order to retreat. A forced action is reported when queued, not when the hero's turn uses it, though the run drops one that is not usable then: the lesson teaches the control, and pressing it is the doing (the review of PR-459). A camp's action is reported when the hub answers. A battle's control is reported at once, because the run is the page's own and nothing of it reaches the hub until the end. A replay's pause and speeds are reported too, since they are the same control and a lesson is done by doing.
+
+**No record changed.** The record keeps a lesson's marks under its id as text, so a player who already had a record against the six camp lessons meets the three new ones as not yet, and their marks for the other six stay as they were. `lessons.spec.ts` checks this.
+
+**What the walk of the battle found.** Walked on 2026-11-29 on the issue's stack as a test player from an empty camp, following the mark:
+
+| The battle | What prompted, and what it marked | What the player did |
+| --- | --- | --- |
+| "Pick up sticks", the first, as it set out | "The battle plays itself. Pause it or speed it up.", the playback group | 2×: the line went, and nothing prompted for the rest of the gather |
+| "Wolves on the mill road", the fight begun, the villager at 30 of 30 | "Pick a hero's next action.", the villager's ability buttons | Strike: the line went |
+| The same fight, the villager at 9 of 30 | "The party is in trouble. A retreat keeps what dropped.", Retreat | Retreat: the line went |
+| "Pick up sticks" with the tips off | Nothing | Tips on in the Handbook: the line came back on the same battle's page |
+| A replay of "Pick up sticks", Watch a battle reset | Nothing, and no mark | Nothing |
+
+The Handbook listed all three as done after the fight. Reset made Watch a battle not yet. Its button is disabled for a lesson already not yet. The battle's lessons have no "already true", so a new browser starts them again, as "A facility's jobs" above.
+
+**The retreat came too late for a lone villager.** The villager was at 9 of 30 when the line came, and Retreat was ordered at once. The attempts failed until the wolves took the rest, and nothing came home. That is the retreat's working assumption in `docs/design/battle.md`: an attempt every 2 s, 30% at first. Two numbers bear on it: the third of `BADLY_HURT_SHARE`, and the odds of the attempts. Both are working numbers that play will tune, and neither changed here.
 
 ## Considered and not chosen
 

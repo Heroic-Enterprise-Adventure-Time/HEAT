@@ -1,4 +1,4 @@
-<div class="playback" role="group" aria-label="Playback">
+<div class="playback" role="group" aria-label="Playback" [heatLessonTarget]="target.playback()">
   <button type="button" class="button secondary" (click)="play.togglePause()">
     {{ pauseLabel() }}
   </button>

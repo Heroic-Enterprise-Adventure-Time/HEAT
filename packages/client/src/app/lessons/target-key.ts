@@ -15,7 +15,9 @@ export type TargetKey =
   | `${'menu' | 'build'}:${FacilityKind}`
   | `recruit:${UnitType}`
   | `${'party' | 'depart'}:${FacilityKind}:${string}`
-  | `${'job' | 'hero' | 'retire'}:${string}`;
+  | `${'job' | 'hero' | 'retire' | 'abilities'}:${string}`
+  | 'playback'
+  | 'retreat';
 
 /**
  * Each kind of target, spelled once: a lesson's trail and the element it
@@ -43,4 +45,10 @@ export const TARGET = {
   hero: (heroId: string): TargetKey => `hero:${heroId}`,
   /** A hero's Retire on its card, and the button that confirms it. */
   retire: (heroId: string): TargetKey => `retire:${heroId}`,
+  /** A battle's pause and speeds, the playback group, on the adventure's page (Issue-453). */
+  playback: (): TargetKey => 'playback',
+  /** A hero's ability buttons in a battle, the group that forces its next action. */
+  abilities: (heroId: string): TargetKey => `abilities:${heroId}`,
+  /** The party's order to retreat. */
+  retreat: (): TargetKey => 'retreat',
 } as const;

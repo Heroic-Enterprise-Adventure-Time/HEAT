@@ -7,10 +7,13 @@ import { type AdventureLogEntry, type AdventureSnapshot, must, replay, UNIT_PROF
 import { FRAME_LOOP } from '../frame-loop';
 import { type AdventureResultView, type AdventureView, Game, type SettledView } from '../game';
 import { ApiError } from '../hub';
+import { LESSON_MARK } from '../lessons/lesson-target';
+import { TARGET } from '../lessons/target-key';
 import { COUNT_TOTAL_MS } from '../primitives/count-up';
 import { Blank } from '../testing/blank';
 import { fakeBattleScene, fakeFrameLoop, landsBlow, runToBlow } from '../testing/fake-battle';
 import { fakeIcons } from '../testing/fake-icons';
+import { fakeLessons } from '../testing/fake-lessons';
 import { testLayoutSizes } from '../testing/layout-sizes';
 import { button, dialogItems, itemHolding, listItems } from '../testing/page';
 import { renderAt } from '../testing/render-at';
@@ -114,6 +117,7 @@ function fakeGame(answer: () => AdventureResultView | null | Error = () => resul
 
 async function renderAdventure(game: ReturnType<typeof fakeGame>, scene = fakeBattleScene()) {
   const frames = fakeFrameLoop();
+  const lessons = fakeLessons();
   const { router, settle, user } = await renderAt(
     '/adventure',
     [
@@ -122,6 +126,7 @@ async function renderAdventure(game: ReturnType<typeof fakeGame>, scene = fakeBa
     ],
     [
       { provide: Game, useValue: game },
+      lessons.provider,
       { provide: FRAME_LOOP, useValue: frames.loop },
       { provide: BATTLE_SCENE_FACTORY, useValue: scene.factory },
       fakeIcons,
@@ -135,7 +140,7 @@ async function renderAdventure(game: ReturnType<typeof fakeGame>, scene = fakeBa
     frames.advance(ms);
     await settle();
   };
-  return { run, router, user };
+  return { run, router, user, lessons };
 }
 
 /** The result's dialog of that title, once the run has been sent and answered. */
@@ -149,8 +154,11 @@ const ON_THE_ROAD = 'On the road: abilities are for a fight or a gather.';
 const onTheRoad = () => screen.getByText(ON_THE_ROAD);
 /** The villager's chop, which can be used once the party is among the trees. */
 const chop = () => abilities('Wren').getByRole('button', { name: 'Chop' });
-/** The live region that says what the party carries: in the page from the start, and empty while it carries nothing. Until the result's dialog brings its own, it is the page's one. */
-const carryingLine = () => screen.getByRole('status');
+/**
+ * The live region that says what the party carries: in the page from the start, and empty while it carries nothing.
+ * It is named, since a lesson's line is a live region of the same page.
+ */
+const carryingLine = () => screen.getByRole('status', { name: 'Carrying' });
 /** What the party carries, as the page says it, or null while it carries nothing. */
 const carrying = () => carryingLine().textContent || null;
 
@@ -629,5 +637,63 @@ describe('Adventure', () => {
     await resultDialog('Victory!');
     expect(game.submitted).toHaveLength(2);
     expect(game.submitted[1]).toEqual(game.submitted[0]);
+  });
+});
+
+describe("the battle's lessons on the adventure's page (Issue-453)", () => {
+  const WATCH = { id: 'watch-a-battle', line: 'The battle plays itself. Pause it or speed it up.', trail: [TARGET.playback()] } as const;
+  /** The line's whole text, matched whole (angular.md, rule 15). */
+  const WATCH_LINE = /^The battle plays itself\. Pause it or speed it up\.$/;
+  const playback = () => screen.getByRole('group', { name: 'Playback' });
+  const lessonLine = () => screen.getByRole('status', { name: 'Tip' });
+
+  it("says the prompting lesson's line above the job's title, and marks its target, the playback group", async () => {
+    const { lessons } = await renderAdventure(fakeGame());
+    expect(lessonLine()).toBeEmptyDOMElement();
+    expect(playback()).not.toHaveClass(LESSON_MARK);
+    lessons.prompt.set(WATCH);
+    await waitFor(() => { expect(lessonLine()).toHaveTextContent(WATCH_LINE); });
+    const title = screen.getByRole('heading', { name: 'Timber from the near woods', level: 2 });
+    expect(lessonLine().compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(playback()).toHaveClass(LESSON_MARK);
+    lessons.prompt.set(null);
+    await waitFor(() => { expect(lessonLine()).toBeEmptyDOMElement(); });
+    expect(playback()).not.toHaveClass(LESSON_MARK);
+  });
+
+  it("marks a hero's abilities only while they can be used, and Retreat", async () => {
+    const { run, lessons } = await renderAdventure(fakeGame());
+    lessons.prompt.set({ id: 'force-an-action', line: "Pick a hero's next action.", trail: [TARGET.abilities('h2')] });
+    await run(0);
+    // On the road the buttons wait, so the mark is on nothing.
+    expect(screen.getByRole('group', { name: 'Wren next action' })).not.toHaveClass(LESSON_MARK);
+    await run(4100);
+    expect(screen.getByRole('group', { name: 'Wren next action' })).toHaveClass(LESSON_MARK);
+    expect(screen.getByRole('group', { name: 'Wat next action' })).not.toHaveClass(LESSON_MARK);
+    lessons.prompt.set({ id: 'retreat', line: 'The party is in trouble. A retreat keeps what dropped.', trail: [TARGET.retreat()] });
+    await waitFor(() => { expect(button('Retreat')).toHaveClass(LESSON_MARK); });
+    expect(screen.getByRole('group', { name: 'Wren next action' })).not.toHaveClass(LESSON_MARK);
+  });
+
+  it('tells the lessons of a pause, a speed, a forced action and a retreat, and nothing of pressing on', async () => {
+    const { run, user, lessons } = await renderAdventure(fakeGame());
+    await user.click(button('Pause'));
+    await user.click(button('Resume'));
+    await user.click(button('2×'));
+    expect(lessons.seen).toEqual([{ kind: 'playback' }, { kind: 'playback' }, { kind: 'playback' }]);
+    await run(4100);
+    await user.click(abilities('Wren').getByRole('button', { name: 'Chop' }));
+    await user.click(button('Press on'));
+    await user.click(button('Retreat'));
+    expect(lessons.seen.slice(3)).toEqual([{ kind: 'force' }, { kind: 'retreat' }]);
+  });
+
+  it("puts the prompting lesson away, and turns the tips off, from its line's buttons", async () => {
+    const { user, lessons } = await renderAdventure(fakeGame());
+    lessons.prompt.set(WATCH);
+    await user.click(await screen.findByRole('button', { name: 'Put away' }));
+    await user.click(button('Turn off tips'));
+    expect(lessons.putAway).toEqual(['watch-a-battle']);
+    expect(lessons.tips).toEqual([false]);
   });
 });

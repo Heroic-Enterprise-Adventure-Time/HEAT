@@ -17,7 +17,7 @@ async function renderLine(first: string | null) {
 describe('LessonLine (Issue-452)', () => {
   it('keeps its live region in the page, empty, and offers nothing while no lesson prompts', async () => {
     await renderLine(null);
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(screen.getByRole('status', { name: 'Tip' })).toBeEmptyDOMElement();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 

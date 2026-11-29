@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, type Provider, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { ABILITIES, type AbilityId, location, type PartyOrder, UNIT_PROFILES, type UnitType } from '@heat/engine';
@@ -6,6 +6,11 @@ import { ABILITIES, type AbilityId, location, type PartyOrder, UNIT_PROFILES, ty
 import { cargoWords, stayedWords } from '../camp/panels/caravan-words';
 import { groundAt } from '../camp/scene/layout';
 import { Game } from '../game';
+import { LessonLine } from '../lessons/lesson-line';
+import { LESSON_PLACE, LessonPointer } from '../lessons/lesson-pointer';
+import { LessonTarget } from '../lessons/lesson-target';
+import { Lessons } from '../lessons/lessons';
+import { TARGET } from '../lessons/target-key';
 import { Dialog } from '../primitives/dialog';
 import { rewardWords } from '../primitives/gain-words';
 import { type GainedHero, Gains } from '../primitives/gains';
@@ -20,6 +25,15 @@ import { earnedWords, resultTitle } from './result-words';
 
 /** What a result says while the player could not be read again after the run was sent. */
 const UNREAD = 'Your camp could not be read again, so anything this run opened is not shown yet.';
+
+/** The battle's lessons prompt at the battle being played, and the camp's at none (Issue-453). */
+const BATTLE_PLACE: Provider = {
+  provide: LESSON_PLACE,
+  useFactory: () => {
+    const play = inject(Play);
+    return computed(() => ({ camp: null, battle: play.field() }));
+  },
+};
 
 /**
  * The open adventure, `/adventure` (Issue-15): the battle in the stage, and
@@ -38,19 +52,28 @@ const UNREAD = 'Your camp could not be read again, so anything this run opened i
  * no adventure open and no result to show, the address goes to the camp.
  * The run waits for the scene to load, and for the art of everyone this
  * adventure sets against the party, so that the party is seen running on
- * from the start.
+ * from the start. While a lesson of the battle prompts, its line stands at
+ * the top of the content area, above the party and the controls, and the
+ * playback group, each hero's abilities and Retreat are targets it can
+ * point at (Issue-453; decision 0066).
  */
 @Component({
   selector: 'heat-adventure',
-  imports: [BattleView, Dialog, Gains, HeroTile, Playback, ResourceChip],
+  imports: [BattleView, Dialog, Gains, HeroTile, LessonLine, LessonTarget, Playback, ResourceChip],
   templateUrl: './adventure.html',
   styleUrl: './battle-panel.css',
-  providers: [Play],
+  providers: [Play, BATTLE_PLACE, LessonPointer],
 })
 export class Adventure {
   protected readonly game = inject(Game);
   protected readonly play = inject(Play);
+  protected readonly lessons = inject(Lessons);
+  private readonly pointer = inject(LessonPointer);
   private readonly router = inject(Router);
+  /** The keys the abilities and Retreat answer to when a lesson points at them. */
+  protected readonly target = TARGET;
+  /** What the prompting lesson says, or null while none prompts. */
+  protected readonly lessonLine = computed(() => this.pointer.prompt()?.line ?? null);
   /**
    * The adventure the page shows: the open one, and once it has settled the
    * same one, so that the battle as it ended stays behind the result's
@@ -167,6 +190,12 @@ export class Adventure {
         void this.router.navigate(['/camp', this.game.location()], { replaceUrl: true });
       }
     });
+  }
+
+  /** Puts away the lesson whose line is showing. */
+  protected putAway(): void {
+    const prompt = this.pointer.prompt();
+    if (prompt) this.lessons.putAway(prompt.id);
   }
 
   /** Reads the player again from the result, where the read after the submit failed. */
