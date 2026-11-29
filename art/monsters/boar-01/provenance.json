@@ -80,13 +80,13 @@
         },
         {
           "directions": ["east"],
-          "generations": 1,
+          "generations": null,
           "via": "website",
           "date": "2026-11-28",
-          "note": "Re-rolled by the owner on PixelLab's website. The balance fell by 4 generations, read from get_balance before (1738) and after (1734), for the three re-rolls of stance, act and hit together; each is priced at 1, so one of them was likely rolled twice, and which is not known."
+          "note": "Re-rolled by the owner on PixelLab's website, which shows no receipt. The three re-rolls of stance, act and hit cost 4 generations together, read from get_balance before (1738) and after (1734); how they split is not known, so each call records null, as knight-06 and priest-02 do."
         }
       ],
-      "generations": 2
+      "generations": 1
     },
     "act": {
       "actionDescription": "lowers its head and charges forward, hooking upward with its tusks, then pulls back to its stance",
@@ -107,13 +107,13 @@
         },
         {
           "directions": ["east"],
-          "generations": 1,
+          "generations": null,
           "via": "website",
           "date": "2026-11-28",
-          "note": "Re-rolled by the owner on PixelLab's website. The balance fell by 4 generations, read from get_balance before (1738) and after (1734), for the three re-rolls of stance, act and hit together; each is priced at 1, so one of them was likely rolled twice, and which is not known."
+          "note": "Re-rolled by the owner on PixelLab's website, which shows no receipt. The three re-rolls of stance, act and hit cost 4 generations together, read from get_balance before (1738) and after (1734); how they split is not known, so each call records null, as knight-06 and priest-02 do."
         }
       ],
-      "generations": 2
+      "generations": 1
     },
     "hit": {
       "actionDescription": "flinches backward from a blow to the head, then recovers to standing",
@@ -133,13 +133,13 @@
         },
         {
           "directions": ["east"],
-          "generations": 1,
+          "generations": null,
           "via": "website",
           "date": "2026-11-28",
-          "note": "Re-rolled by the owner on PixelLab's website. The balance fell by 4 generations, read from get_balance before (1738) and after (1734), for the three re-rolls of stance, act and hit together; each is priced at 1, so one of them was likely rolled twice, and which is not known."
+          "note": "Re-rolled by the owner on PixelLab's website, which shows no receipt. The three re-rolls of stance, act and hit cost 4 generations together, read from get_balance before (1738) and after (1734); how they split is not known, so each call records null, as knight-06 and priest-02 do."
         }
       ],
-      "generations": 2
+      "generations": 1
     },
     "down": {
       "actionDescription": "staggers, its legs give way and it collapses onto its side, lying still",
@@ -161,7 +161,7 @@
       "generations": 1
     }
   },
-  "animationGenerations": 8,
+  "animationGenerations": 5,
   "waivedChecks": [
     {
       "failure": "stance east: height drifts 4 px",
@@ -189,5 +189,5 @@
       "description": "stocky grey-brown wild boar, short legs, long snout with small white tusks, coarse bristly coat, warm earthy tones, NES-era retro pixel art, few colors"
     }
   ],
-  "verified": "Every PNG here is byte-identical to the same file in PixelLab's own export of the character (export version 3.1, 2026-11-28)."
+  "verified": "Every PNG here is byte-identical to the same file in PixelLab's own export of the character (export version 3.1, 2026-11-29)."
 }

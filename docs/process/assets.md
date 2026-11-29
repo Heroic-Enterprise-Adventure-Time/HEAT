@@ -57,7 +57,7 @@ How HEAT's art and audio are made, recorded and committed. The services, the lic
 
 ### Working with the service
 
-20. **Budget.** The plan gives 2,000 generations a cycle; `get_balance` reports what is left. A hero set or a humanoid monster costs about 22, a four-legged monster about 9, a prop about 3, or about 13 when its `down` ends in a state of its own (rule 30), a re-rolled direction 3, a facility sprite 1, a tileset 1, a pack of 64 icon or weapon candidates 10, a weapon's swing 1, a font 15 a roll, the page's frames 10 (rule 40), and an effect nothing.
+20. **Budget.** The plan gives 2,000 generations a cycle; `get_balance` reports what is left. A hero set costs about 22, a humanoid monster about 15, a four-legged monster about 6, a prop about 3, or about 13 when its `down` ends in a state of its own (rule 30), a re-rolled direction 3, a facility sprite 1, a tileset 1, a pack of 64 icon or weapon candidates 10, a weapon's swing 1, a font 15 a roll, the page's frames 10 (rule 40), and an effect nothing.
 21. **Limits.** At most 8 jobs run at once, so a set is queued in batches. `wait_for_jobs` is called with a timeout under 300 seconds and called again: a wait of 540 seconds timed out on PixelLab's side although the job had finished. A job that fails with "heavy load" is retried once and is not charged. A skeleton animation is not made twice for the same template and direction, and the MCP has no re-roll. So the work is split: the agent queues a set's animations and checks the result; the owner reviews them and re-rolls any direction with the button on PixelLab's website, and the provenance records that call as made on the website.
 
 ### Audio

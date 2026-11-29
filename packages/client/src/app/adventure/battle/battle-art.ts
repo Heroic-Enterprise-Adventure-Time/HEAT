@@ -4,7 +4,7 @@ import { must } from '@heat/engine';
 
 import { fetchIconNames, iconAddress, type IconNames } from '../../icon-names';
 import { SET_CLIPS } from '../../sprite-sets';
-import { loadSpriteSet, type SetPath, type SpriteSet } from '../../sprite-sheet';
+import { isSetOf, loadSpriteSet, type SetPath, type SpriteSet } from '../../sprite-sheet';
 import { fetchJson } from '../../static-json';
 import { effectLayout, type EffectLayout, EffectManifestSchema, type ProjectileLayout, projectileLayout, type Rect } from './action-sprites';
 
@@ -44,12 +44,9 @@ export interface UnitArt {
 /** Where a unit's set is under `/art`: a hero's, a monster's or a prop's. */
 export type UnitArtPath = SetPath<'figure' | 'monster' | 'prop'>;
 
-const isProp = (path: UnitArtPath): path is SetPath<'prop'> => path.startsWith('props/');
-const isMonster = (path: SetPath<'figure' | 'monster'>): path is SetPath<'monster'> => path.startsWith('monsters/');
-
 /** A hero's set or a monster's: the battle draws both by the east-facing clips they share. */
 async function figureArt(path: SetPath<'figure' | 'monster'>): Promise<UnitArt> {
-  const sheet: SpriteSet<'figure'> | SpriteSet<'monster'> = isMonster(path) ? await loadSpriteSet(path, 'monster') : await loadSpriteSet(path, 'figure');
+  const sheet: SpriteSet<'figure'> | SpriteSet<'monster'> = isSetOf(path, 'monster') ? await loadSpriteSet(path, 'monster') : await loadSpriteSet(path, 'figure');
   const east = (animation: 'stance' | 'walk' | 'act' | 'hit' | 'down'): Frames => ({ textures: sheet.clip(`${animation}-east`), foot: sheet.foot(`${animation}-east`) });
   return { stance: east('stance'), walk: east('walk'), act: east('act'), actHold: sheet.set.actHold, hit: east('hit'), down: east('down'), fadeAbove: null };
 }
@@ -147,5 +144,5 @@ export async function loadGlyphArt(set: string): Promise<ReadonlyMap<string, Tex
 
 /** A set's art: `heroes/<set>`, `monsters/<set>` or `props/<set>` under `/art`. */
 export function loadUnitArt(path: UnitArtPath): Promise<UnitArt> {
-  return isProp(path) ? propArt(path) : figureArt(path);
+  return isSetOf(path, 'prop') ? propArt(path) : figureArt(path);
 }

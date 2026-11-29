@@ -63,6 +63,16 @@ const record = values.record ? JSON.parse(readFileSync(values.record, "utf8")) :
 // A monster is drawn only in battle, facing east, so its set is its east still and its animations facing east
 // (rule 28): its walk has no south or north. Every rotation still gives the colours the checks compare against.
 const monster = record?.kind === "monster";
+// The record is what says a set is a monster's, so a set under art/monsters/ needs one, or it would be written as a hero's.
+if (!monster && /(^|[\\/])art[\\/]monsters[\\/]/.test(values.out)) {
+  console.error(`${values.out} is a monster's set: pass --record with "kind": "monster" (rule 28)`);
+  process.exit(2);
+}
+// A monster's set has no west still to mirror.
+if (monster && values["mirror-west"]) {
+  console.error("--mirror-west writes still-west.png, which a monster's set does not have (rule 28)");
+  process.exit(2);
+}
 if (monster) SET.walk.directions = ["east"];
 const STILLS = monster ? ["east"] : ROTATIONS;
 for (const [name, spec] of Object.entries(SET)) spec.frames = record?.animations?.[name]?.frames ?? spec.frames;

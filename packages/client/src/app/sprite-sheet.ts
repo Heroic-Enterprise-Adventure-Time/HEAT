@@ -3,7 +3,7 @@ import * as z from 'zod/mini';
 
 import { must } from '@heat/engine';
 
-import type { PACKED_AREAS, PackedArea, SetClip, SetKind } from './sprite-sets';
+import { PACKED_AREAS, type PackedArea, type SetClip, type SetKind } from './sprite-sets';
 import { checkJson } from './static-json';
 
 /**
@@ -47,6 +47,19 @@ const SCHEMA_OF: { readonly [Kind in SetKind]: z.ZodMiniType<SetFacts[Kind]> } =
 
 /** Where a set of this kind is under `/art`: `heroes/<set>` for a figure, `monsters/<set>` for a monster. */
 export type SetPath<Kind extends SetKind> = `${{ [Area in PackedArea]: (typeof PACKED_AREAS)[Area] extends Kind ? Area : never }[PackedArea]}/${string}`;
+
+const isPackedArea = (area: string): area is PackedArea => Object.hasOwn(PACKED_AREAS, area);
+
+/**
+ * Whether a set's path is of a kind, read from the area its first segment
+ * names in `PACKED_AREAS` and never from a prefix spelled here, so that a
+ * renamed or remapped area changes the answer with it (typescript-detail.md,
+ * "Rule 23").
+ */
+export function isSetOf<Kind extends SetKind>(path: SetPath<SetKind>, kind: Kind): path is SetPath<Kind> {
+  const area = path.slice(0, path.indexOf('/'));
+  return isPackedArea(area) && PACKED_AREAS[area] === kind;
+}
 
 export interface SpriteSet<Kind extends SetKind> {
   /** The textures of a clip in order, by its name: `walk-east`, or `standing` for a clip of one frame. */

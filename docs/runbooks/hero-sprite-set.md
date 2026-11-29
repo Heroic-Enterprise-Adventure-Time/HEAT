@@ -45,10 +45,10 @@ The record is the agent's note of what the export does not hold, from which the 
 
 ## A monster
 
-The same steps, with five differences (`docs/process/assets.md`, rules 28 and 29):
+The same steps, with these differences (`docs/process/assets.md`, rules 28 and 29):
 
 - The inputs are the monster, for example `wolf`, in place of the class and the presentation, and the set is named `<monster>-<nn>` under `art/monsters/`.
-- The set is seen from the side alone: every animation, the walk too, is one call for `east`, and the script writes `still-east.png` and the east-facing animations, from a record that says `"kind": "monster"`.
+- The set is seen from the side alone: every animation, the walk too, is one call for `east`, and the script writes `still-east.png` and the east-facing animations, from a record that says `"kind": "monster"`; it refuses a set under `art/monsters/` without that record, and `--mirror-west`, since a monster has no west still.
 - Every candidate is shown in a battle line-up in place of the camp scene, facing west (the east rotation mirrored) opposite a kept hero and beside the kept monsters, each standing by its feet on one line, so its size is judged against theirs.
 - A four-legged monster's walk and stance are `mode: template`, and its act, hit and down `mode: v3`, so its record names each animation's `template` or `mode` and `actionDescription`, its `frames`, and the act's `holdFrame`, chosen by eye.
 - The record says `"kind": "monster"` and lists `monsters`, the candidates not kept as `rejected`, and for a quadruped the `characterParameters` that differ from rule 8.
