@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 
-import { Game, type RecruitOffer, type RecruitRefusal } from '../../game';
+import { Game, HALL_FULL_WORDS, type RecruitOffer, type RecruitRefusal } from '../../game';
 import { refusalWords } from '../../hub';
 import { LessonTarget } from '../../lessons/lesson-target';
 import { Lessons } from '../../lessons/lessons';
@@ -15,7 +15,7 @@ import { FacilityBuild } from './facility-build';
 /** The hub's refusals of a recruit, by type, in the player's words; any other is shown as the hub put it. */
 const REFUSALS: Readonly<Record<RecruitRefusal, string>> = {
   HallLevel: 'The hall is not at the level this needs.',
-  HallFull: 'The hall is full. Retire a hero to free a slot.',
+  HallFull: HALL_FULL_WORDS,
   InsufficientResources: 'The camp cannot pay for this now.',
   Conflict: 'The camp changed while recruiting, and nobody was recruited. Try again.',
 };
