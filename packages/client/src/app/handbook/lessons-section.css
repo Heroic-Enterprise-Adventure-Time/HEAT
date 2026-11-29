@@ -3,6 +3,10 @@ h2 {
   font-size: var(--text-lg);
 }
 
+.error {
+  color: var(--refusal);
+}
+
 /* The switch, with its state in words beside it. */
 .tips {
   display: flex;

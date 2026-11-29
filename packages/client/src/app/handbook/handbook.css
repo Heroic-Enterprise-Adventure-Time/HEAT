@@ -20,5 +20,5 @@ main {
 
 h1 {
   margin: 0 0 var(--space-lg);
-  font-size: 1.5rem;
+  font-size: var(--text-xl);
 }

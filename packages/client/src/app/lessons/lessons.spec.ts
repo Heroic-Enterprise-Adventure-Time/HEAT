@@ -123,6 +123,27 @@ describe('Lessons (Issue-451)', () => {
     expect(stateOf(lessons, 'build')).toBe('done');
   });
 
+  it('keeps what another tab wrote since this page read the record', () => {
+    const { lessons } = lessonsOf(NEW_PLAYER);
+    saveLessonRecord('p1', { version: 1, tips: false, lessons: { build: { seen: true, putAway: false, reset: false } } });
+    lessons.saw({ kind: 'retire' });
+    expect(loadLessonRecord('p1')).toEqual({
+      version: 1,
+      tips: false,
+      lessons: { build: { seen: true, putAway: false, reset: false }, 'retire-a-hero': { seen: true, putAway: false, reset: false } },
+    });
+    expect(stateOf(lessons, 'build')).toBe('done');
+    expect(lessons.tips()).toBe(false);
+  });
+
+  it('marks a lesson done again when another tab reset it, though this page had seen it', () => {
+    const { lessons } = lessonsOf(NEW_PLAYER);
+    lessons.saw({ kind: 'build' });
+    saveLessonRecord('p1', { version: 1, tips: true, lessons: { build: { seen: false, putAway: false, reset: true } } });
+    lessons.saw({ kind: 'build' });
+    expect(loadLessonRecord('p1').lessons).toEqual({ build: { seen: true, putAway: false, reset: true } });
+  });
+
   it('reads a record that is not one as empty, and writes over it', () => {
     localStorage.setItem(`${LESSONS_PREFIX}p1`, '{not json');
     const { lessons } = lessonsOf(NEW_PLAYER);

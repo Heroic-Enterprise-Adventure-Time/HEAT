@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 
+import { Game } from '../game';
 import type { LessonState } from '../lessons/catalog';
 import { Lessons } from '../lessons/lessons';
 
@@ -18,7 +19,8 @@ const STATE_WORDS: Readonly<Record<LessonState, string>> = {
  * "Not yet", where it waits to be done again; a lesson that is not yet done
  * has nothing to reset, which its state beside the button says. Until the
  * player is read there is no record to show, and the section says so: the
- * switch would otherwise show as on, whatever the browser kept.
+ * switch would otherwise show as on, whatever the browser kept. Where the
+ * player could not be read, it says why, in the hub's words, as the camp does.
  */
 @Component({
   selector: 'heat-lessons-section',
@@ -26,6 +28,7 @@ const STATE_WORDS: Readonly<Record<LessonState, string>> = {
   styleUrl: './lessons-section.css',
 })
 export class LessonsSection {
+  protected readonly game = inject(Game);
   protected readonly lessons = inject(Lessons);
   protected readonly stateWords = STATE_WORDS;
 }

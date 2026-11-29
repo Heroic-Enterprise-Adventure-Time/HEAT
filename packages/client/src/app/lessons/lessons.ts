@@ -18,8 +18,9 @@ export interface ListedLesson {
  * state, worked out from the record and the player as `Game` holds them. A
  * component tells it what the page saw succeed (`saw`), and the Handbook
  * resets a lesson and turns the tips off and on. Each change is written to
- * the browser as it is made. With nobody read yet, it lists nothing and
- * keeps nothing.
+ * the browser as it is made, onto what the browser holds then and not onto
+ * what this page read earlier, so that a second tab's marks are kept. With
+ * nobody read yet, it lists nothing and keeps nothing.
  */
 @Service()
 export class Lessons {
@@ -48,12 +49,16 @@ export class Lessons {
 
   /** Notes what the page saw succeed: every lesson the event accomplishes is done, whether or not it was prompting. */
   saw(event: LessonEvent): void {
-    const done = LESSONS.filter((lesson) => lesson.doneBy(event) && !this.record().lessons[lesson.id]?.seen);
-    if (done.length === 0) return;
-    this.write((record) => ({
-      ...record,
-      lessons: { ...record.lessons, ...Object.fromEntries(done.map((lesson) => [lesson.id, { ...(record.lessons[lesson.id] ?? NO_MARKS), seen: true }])) },
-    }));
+    const accomplished = LESSONS.filter((lesson) => lesson.doneBy(event));
+    if (accomplished.length === 0) return;
+    this.write((record) => {
+      const done = accomplished.filter((lesson) => !record.lessons[lesson.id]?.seen);
+      if (done.length === 0) return record;
+      return {
+        ...record,
+        lessons: { ...record.lessons, ...Object.fromEntries(done.map((lesson) => [lesson.id, { ...(record.lessons[lesson.id] ?? NO_MARKS), seen: true }])) },
+      };
+    });
   }
 
   /** Resets one lesson: it is neither done nor put away, and the player's data no longer credits it, so it waits for its event. */
@@ -67,11 +72,17 @@ export class Lessons {
     this.write((record) => ({ ...record, tips }));
   }
 
+  /**
+   * Makes one change to what the browser holds for the player now, read
+   * again here: another tab may have written since this page read it, and a
+   * change made to the earlier reading would write that tab's marks away.
+   */
   private write(change: (record: LessonRecord) => LessonRecord): void {
     const id = this.playerId();
     if (id === null) return;
-    const next = change(this.record());
+    const kept = loadLessonRecord(id);
+    const next = change(kept);
     this.record.set(next);
-    saveLessonRecord(id, next);
+    if (next !== kept) saveLessonRecord(id, next);
   }
 }

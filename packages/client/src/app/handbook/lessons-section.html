@@ -18,6 +18,8 @@
         </li>
       }
     </ul>
+  } @else if (game.error(); as error) {
+    <p class="error" role="alert">{{ error }}</p>
   } @else {
     <p>Loading…</p>
   }

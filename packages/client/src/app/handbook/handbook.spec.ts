@@ -15,10 +15,10 @@ import { renderAt } from '../testing/render-at';
 import { wordsOf } from '../testing/texts-of';
 
 /** The Handbook as the application reaches it, for a signed-in player whose data is the one given. */
-async function renderHandbook(player: PlayerView | null, url = '/handbook') {
+async function renderHandbook(player: PlayerView | null, url = '/handbook', error: string | null = null) {
   const view = await renderAt(url, routes, [
     { provide: Session, useValue: fakeSession(PLAYER) },
-    { provide: Game, useValue: { player: signal(player), location: signal('highcrag') } },
+    { provide: Game, useValue: { player: signal(player), location: signal('highcrag'), error: signal(error) } },
     fakeIcons,
   ]);
   await screen.findByRole('heading', { name: 'Lessons' });
@@ -47,6 +47,13 @@ describe('the Handbook (Issue-451)', () => {
     expect(screen.getByText('Loading…')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tips' })).not.toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Lessons' })).not.toBeInTheDocument();
+  });
+
+  it('says why the player could not be read, in place of loading', async () => {
+    await renderHandbook(null, '/handbook', 'The hub did not answer.');
+    expect(screen.getByRole('alert')).toHaveTextContent('The hub did not answer.');
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tips' })).not.toBeInTheDocument();
   });
 
   it('lists every lesson with its state in words and its Reset', async () => {
