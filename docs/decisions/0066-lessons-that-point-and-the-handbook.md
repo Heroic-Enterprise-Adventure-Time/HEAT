@@ -157,6 +157,20 @@ Each prompt went when its action succeeded, and the next relevant one took its p
 
 **No record changed.** The record keeps a lesson's marks under its id as text, so a player who already had a record against the six camp lessons meets the three new ones as not yet, and their marks for the other six stay as they were. `lessons.spec.ts` checks this.
 
+**What the walk of the battle found.** Walked on 2026-11-29 on the issue's stack as a test player from an empty camp, following the mark:
+
+| The battle | What prompted, and what it marked | What the player did |
+| --- | --- | --- |
+| "Pick up sticks", the first, as it set out | "The battle plays itself. Pause it or speed it up.", the playback group | 2×: the line went, and nothing prompted for the rest of the gather |
+| "Wolves on the mill road", the fight begun, the villager at 30 of 30 | "Pick a hero's next action.", the villager's ability buttons | Strike: the line went |
+| The same fight, the villager at 9 of 30 | "The party is in trouble. A retreat keeps what dropped.", Retreat | Retreat: the line went |
+| "Pick up sticks" with the tips off | Nothing | Tips on in the Handbook: the line came back on the same battle's page |
+| A replay of "Pick up sticks", Watch a battle reset | Nothing, and no mark | Nothing |
+
+The Handbook listed all three as done after the fight. Reset made Watch a battle not yet. Its button is disabled for a lesson already not yet. The battle's lessons have no "already true", so a new browser starts them again, as "A facility's jobs" above.
+
+**The retreat came too late for a lone villager.** The villager was at 9 of 30 when the line came, and Retreat was ordered at once. The attempts failed until the wolves took the rest, and nothing came home. That is the retreat's working assumption in `docs/design/battle.md`: an attempt every 2 s, 30% at first. Two numbers bear on it: the third of `BADLY_HURT_SHARE`, and the odds of the attempts. Both are working numbers that play will tune, and neither changed here.
+
 ## Considered and not chosen
 
 - **A scripted first-run sequence,** a fixed chain of steps with the rest of the page locked, whose progress is the step reached. A lesson cannot be put into the middle of a chain without deciding what every player past that point has seen, and "off" means skipping all of it.
