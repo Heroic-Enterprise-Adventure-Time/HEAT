@@ -209,7 +209,7 @@ The owner's calls of 2026-11-29, one for each question that the amendments of Is
 
 Walked on 2026-11-29 on the issue's stack, in Edge driven by Playwright, as a test player in a new browser: a lone villager sent against the wolves at the default speed, and Retreat never pressed. "The party is in trouble. A retreat keeps what dropped." came at 9 of 30 with Retreat marked, and stayed at 6 and at 3. In the first reading at 0 of 30, taken every 50 ms, the line was empty, the mark gone and Retreat disabled; "Defeat!" followed about a second later, and the Handbook listed Retreat as not yet. A hero down at the start of the next fight was not walked; `catalog.spec.ts` holds it, a hero down beside one standing.
 
-`catalog.spec.ts` now checks that Retreat is not relevant once the run has an outcome, as it already checked the battle's other two, and `lessons.spec.ts` that a party fallen in trouble leaves the lesson not yet and prompting nothing.
+`catalog.spec.ts` now checks that Retreat is not relevant once the run has an outcome, as it already checked the battle's other two, the whole party down included, and `adventure.spec.ts` that a lone villager the wolves take, with no order given, tells the lessons of no retreat and leaves Retreat disabled, on a run whose log the engine replays to a defeat.
 
 ## Considered and not chosen
 

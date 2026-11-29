@@ -251,6 +251,8 @@ describe("the battle's lessons (Issue-453)", () => {
     for (const outcome of ADVENTURE_OUTCOMES) {
       expect(prompt('retreat', fightUnderWay([partyHero('h1', 0), partyHero('h2', 4)], { outcome }))).toBeNull();
     }
+    // The wipe itself: every hero down and the run lost.
+    expect(prompt('retreat', fightUnderWay([partyHero('h1', 0), partyHero('h2', 0)], { outcome: 'defeat' }))).toBeNull();
   });
 });
 

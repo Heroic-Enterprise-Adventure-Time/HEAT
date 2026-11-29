@@ -315,16 +315,6 @@ describe("the battle's lessons as they prompt (Issue-453)", () => {
     expect(atBattle(lessons, hurt)).toBeNull();
   });
 
-  it('leaves Retreat not yet when the party falls in trouble before it is ordered, and prompts nothing once the run is over (Issue-460)', () => {
-    const { lessons } = lessonsOf(NEW_PLAYER);
-    expect(atBattle(lessons, fightUnderWay([partyHero('h1', 5)]))?.id).toBe('retreat');
-    // The field as the wipe leaves it: the hero down, the battle's clock stopped and the run lost.
-    const fallen = fightUnderWay([partyHero('h1', 0)], { timeLimitMs: null, outcome: 'defeat' });
-    expect(atBattle(lessons, fallen)).toBeNull();
-    expect(stateOf(lessons, 'retreat')).toBe('not-yet');
-    expect(loadLessonRecord('p1').lessons).toEqual({});
-  });
-
   it("prompts none of the battle's lessons at the camp, a hurt party or not", () => {
     // Every camp lesson is put away, so a battle lesson that prompted at the camp would show and not hide behind one.
     const campLessons = LESSONS.filter((l) => !BATTLE_LESSONS.has(l.id)).map((l) => l.id);
