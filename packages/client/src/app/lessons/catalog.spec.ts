@@ -1,4 +1,4 @@
-import { type FacilityKind, LOCATIONS, must } from '@heat/engine';
+import { ADVENTURE_OUTCOMES, type FacilityKind, LOCATIONS, must } from '@heat/engine';
 
 import type { CampView, PlayerView } from '../game';
 import { fightUnderWay, partyHero } from '../testing/lesson-battle';
@@ -244,6 +244,13 @@ describe("the battle's lessons (Issue-453)", () => {
     expect(prompt('retreat', fightUnderWay([partyHero('h1', badly + 1)]))).toBeNull();
     expect(prompt('retreat', fightUnderWay([partyHero('h1', badly)], { order: 'retreat' }))).toBeNull();
     expect(prompt('retreat', fightUnderWay([partyHero('h1', badly)], { stageKind: 'gather' }))).toBeNull();
+  });
+
+  it('points at Retreat in no run that is over, however it ended, the party fallen included, since nothing can be ordered then (Issue-460)', () => {
+    // The fight's clock left as it was, so that the outcome alone is what ends the prompt.
+    for (const outcome of ADVENTURE_OUTCOMES) {
+      expect(prompt('retreat', fightUnderWay([partyHero('h1', 0), partyHero('h2', 4)], { outcome }))).toBeNull();
+    }
   });
 });
 
