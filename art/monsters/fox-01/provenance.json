@@ -1,0 +1,165 @@
+{
+  "set": "fox-01",
+  "kind": "monster sprite set",
+  "monsters": [],
+  "madeFor": "A Millbrook wildlife monster, a quick, weak enemy drawn smaller than the wolf, made before the engine has it (Issue-449). The issue that adds the fox to the engine names it in monsters.",
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "characterId": "390fed8e-fe27-4a6a-b899-64f644c25a9c",
+    "name": "Fox 01",
+    "tags": ["heat", "monster", "fox"]
+  },
+  "character": {
+    "tool": "create_character",
+    "via": "MCP",
+    "createdAt": "2026-11-29T01:05:42.057344+00:00",
+    "parameters": {
+      "description": "lean red fox with a bushy white-tipped tail, pointed ears, dark legs, sly narrow face, warm earthy tones, NES-era retro pixel art, few colors",
+      "mode": "standard",
+      "n_directions": 4,
+      "size": 26,
+      "view": "low top-down",
+      "outline": "single color black outline",
+      "shading": "flat shading",
+      "detail": "low detail",
+      "proportions": null,
+      "body_type": "quadruped",
+      "template": "dog"
+    },
+    "canvas": [40, 40],
+    "generations": 1,
+    "note": "A quadruped on PixelLab's dog template, made at size 26 so the battle shows it smaller than the wolf: rule 28. proportions applies to humanoids only."
+  },
+  "files": {
+    "still": {
+      "frames": ["still-east.png"],
+      "canvas": [40, 40],
+      "from": "the character's rotations"
+    }
+  },
+  "animations": {
+    "walk": {
+      "template": "walk-6-frames",
+      "mode": "template",
+      "via": "MCP",
+      "groupId": "e6baf587-af5a-4824-8faa-ff8f9f369186",
+      "directions": ["east"],
+      "framesPerDirection": 6,
+      "canvas": [40, 40],
+      "files": "walk-east-<0..5>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28"
+        }
+      ],
+      "generations": 1
+    },
+    "stance": {
+      "template": "idle",
+      "mode": "template",
+      "via": "MCP",
+      "groupId": "19916481-d737-4ceb-871c-1c948cb24ac6",
+      "directions": ["east"],
+      "framesPerDirection": 8,
+      "canvas": [40, 40],
+      "files": "stance-east-<0..7>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28"
+        }
+      ],
+      "generations": 1
+    },
+    "act": {
+      "actionDescription": "crouches low, then lunges forward and snaps its jaws in a quick bite, then springs back into its stance",
+      "mode": "v3",
+      "via": "MCP",
+      "groupId": "c6a70a27-ccfe-400b-8218-eb6261e92893",
+      "directions": ["east"],
+      "framesPerDirection": 5,
+      "canvas": [48, 48],
+      "holdFrame": 2,
+      "files": "act-east-<0..4>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28",
+          "note": "frame_count 4; frame 0 is the east rotation. Hold frame 2, where the lunge is stretched furthest."
+        }
+      ],
+      "generations": 1
+    },
+    "hit": {
+      "actionDescription": "flinches backward from a blow to the head, then recovers to standing",
+      "mode": "v3",
+      "via": "MCP",
+      "groupId": "d115113e-55b5-48ce-8f69-3eb1f4b0a41b",
+      "directions": ["east"],
+      "framesPerDirection": 7,
+      "canvas": [48, 48],
+      "files": "hit-east-<0..6>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28",
+          "note": "frame_count 6; frame 0 is the east rotation"
+        }
+      ],
+      "generations": 1
+    },
+    "down": {
+      "actionDescription": "staggers, its legs give way and it collapses onto its side, lying still",
+      "mode": "v3",
+      "via": "MCP",
+      "groupId": "3897912b-b934-47e3-82da-652189aee1be",
+      "directions": ["east"],
+      "framesPerDirection": 7,
+      "canvas": [48, 48],
+      "files": "down-east-<0..6>.png",
+      "calls": [
+        {
+          "directions": ["east"],
+          "generations": 1,
+          "date": "2026-11-28",
+          "note": "frame_count 6; frame 0 is the east rotation"
+        }
+      ],
+      "generations": 1
+    }
+  },
+  "animationGenerations": 5,
+  "waivedChecks": [
+    {
+      "failure": "act east: height drifts 5 px",
+      "check": "act east: height drifts",
+      "date": "2026-11-28",
+      "note": "5 px: the fox crouches and lunges low, by design. Waived by the owner on sight. Rule 29."
+    },
+    {
+      "failure": "hit east: height drifts 7 px",
+      "check": "hit east: height drifts",
+      "date": "2026-11-28",
+      "note": "7 px: the fox flinches low from the blow, by design. Waived by the owner on sight. Rule 29."
+    }
+  ],
+  "rejected": [
+    {
+      "name": "Fox 02",
+      "characterId": "aaf528e9-7c2c-4ec6-b898-e635a6b98917",
+      "description": "small rust-orange fox with a cream chest and a big brush tail, ears pricked, baring small teeth, warm earthy tones, NES-era retro pixel art, few colors"
+    }
+  ],
+  "verified": "Every PNG here is byte-identical to the same file in PixelLab's own export of the character (export version 3.1, 2026-11-29)."
+}

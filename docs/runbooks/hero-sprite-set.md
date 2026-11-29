@@ -45,10 +45,11 @@ The record is the agent's note of what the export does not hold, from which the 
 
 ## A monster
 
-The same steps, with four differences (`docs/process/assets.md`, rules 28 and 29):
+The same steps, with these differences (`docs/process/assets.md`, rules 28 and 29):
 
 - The inputs are the monster, for example `wolf`, in place of the class and the presentation, and the set is named `<monster>-<nn>` under `art/monsters/`.
-- Every candidate is shown in a battle line-up as well, facing west (the east rotation mirrored) opposite a kept hero.
+- The set is seen from the side alone: every animation, the walk too, is one call for `east`, and the script writes `still-east.png` and the east-facing animations, from a record that says `"kind": "monster"`; it refuses a set under `art/monsters/` without that record, and `--mirror-west`, since a monster has no west still.
+- Every candidate is shown in a battle line-up in place of the camp scene, facing west (the east rotation mirrored) opposite a kept hero and beside the kept monsters, each standing by its feet on one line, so its size is judged against theirs.
 - A four-legged monster's walk and stance are `mode: template`, and its act, hit and down `mode: v3`, so its record names each animation's `template` or `mode` and `actionDescription`, its `frames`, and the act's `holdFrame`, chosen by eye.
 - The record says `"kind": "monster"` and lists `monsters`, the candidates not kept as `rejected`, and for a quadruped the `characterParameters` that differ from rule 8.
 - A monster made before the engine has it (rule 5) has an empty `monsters`, a `madeFor` and its PixelLab `tags` in full; an animation made and not used, such as the jab beside a throw (rule 28), is listed under `notKept`, and the act's `source`, `template`, `frames` and `holdFrame` name the one kept.
@@ -57,7 +58,7 @@ A prop, such as a tree, is an object, not a character: rules 30 and 31, and `nod
 
 ## Cost
 
-About 22 generations a set through the MCP: 1 for the character, 3 for each of six skeleton directions of 6 to 8 frames, and 2 for the three-frame act (rule 12).
+About 22 generations a hero's set through the MCP: 1 for the character, 3 for each of six skeleton directions of 6 to 8 frames, and 2 for the three-frame act (rule 12). A monster's is seen from the side alone: about 6 for a quadruped and 15 for a humanoid (rule 28).
 
 ## Why
 
