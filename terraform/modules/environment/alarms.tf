@@ -25,8 +25,13 @@ locals {
   alarms_enabled = var.alarm_email != null
 
   # Keyed by function name only where alarms are on, so a sandbox stack
-  # plans no alarm resources at all.
-  alarmed_functions = local.alarms_enabled ? local.functions : {}
+  # plans no alarm resources at all. Only a function with routes is alarmed:
+  # one with none, migrate, is invoked by the pipeline alone, whose step goes
+  # red on its error or throttle, and its duration over one invocation per
+  # deploy cannot meet the alarm's two periods of three (decision 0068; the
+  # owner, 2026-11-29). It also keeps dev and prod at eight alarms, inside
+  # CloudWatch's free tier.
+  alarmed_functions = local.alarms_enabled ? local.routed_functions : {}
 
   # The same for the two tables, whose metrics name them.
   alarmed_tables = local.alarms_enabled ? {
