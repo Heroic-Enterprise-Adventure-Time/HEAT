@@ -40,7 +40,7 @@
     "icon": {
       "file": "icon.png",
       "canvas": [32, 32],
-      "from": "the object's one rotation; also the weapon's icon in the inventory"
+      "from": "the object's one rotation"
     }
   },
   "animations": {
