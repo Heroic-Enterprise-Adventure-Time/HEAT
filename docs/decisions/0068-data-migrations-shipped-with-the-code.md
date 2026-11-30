@@ -59,7 +59,9 @@ The agent recommended keeping today's ids, `ore` and `timber`, as the lowest tie
 - **AWS Lambda Developer Guide, "Configure Lambda function timeout"** (read 2026-11-29). The longest timeout is 1,800 seconds, not the 900 often quoted. The `migrate` function takes 300 from the manifest, and the runner starts no migration with less than 30 seconds left.
 - **AWS Lambda API Reference, "Invoke"** (read 2026-11-29). A synchronous invoke answers HTTP 200 when the function throws, and says so in `FunctionError`, `Unhandled` for an error the function did not catch: "the status code in the API response doesn't reflect function errors". What the CLI's exit status is then is not documented, so `scripts/migrate.sh` reads `FunctionError` and never the exit status.
 - **AWS CLI Command Reference, global options** (read 2026-11-29). `--cli-read-timeout` defaults to 60 seconds, and AWS's guidance for a long synchronous invoke is a value above the function's timeout: the script takes 330.
-- **Not checked.** That the apply role's call to invoke is allowed, beyond reading the boundary: the sandbox run of Issue-470 is that check. What ElectroDB does on reading an enum value its entity does not list. What the previous deploy does on a stack whose holdings have moved, beyond reading its code: Issue-471 runs it on its own stack.
+- **The agent's audit role reads no item and no log** (Issue-470, 2026-11-29, on `heat-sandbox`): `dynamodb:Query` on the player table and `logs:FilterLogEvents` on the function's log group are both denied, so the journal cannot be read through `audit-heat-<environment>`, as Issue-470's "done when" assumed. What a run migrated is read in the job's summary, and in the function's `migrate run` log line, which the plan role reads.
+- **The apply role may invoke the function** (Issue-470, 2026-11-29): the sandbox run of Issue-470's first push invoked `heat-sb470-migrate` at `live` under it.
+- **Not checked.** What ElectroDB does on reading an enum value its entity does not list. What the previous deploy does on a stack whose holdings have moved, beyond reading its code: Issue-471 runs it on its own stack.
 
 ## Considered and not chosen
 
@@ -85,7 +87,7 @@ The agent recommended keeping today's ids, `ore` and `timber`, as the lowest tie
 
 ## Amendment: the mechanism as built (Issue-470, 2026-11-29)
 
-**The first migration changes nothing.** The list starts with `0001-the-journal-begins`, whose up does nothing, so that the step, the journal and its read through an audit profile are proved in every environment before the rename has a migration to run; with an empty list there would be no journal to read. The owner's call, 2026-11-29. The rename is `0002`, by Issue-471.
+**The first migration changes nothing.** The list starts with `0001-the-journal-begins`, whose up does nothing, so that the step and the journal are proved in every environment before the rename has a migration to run; with an empty list there would be no journal to write. The owner's call, 2026-11-29. The rename is `0002`, by Issue-471.
 
 **A pass that finished is not run again by the same version.** The storage reports a migration as executed when the journal says it is complete, as decided, and also when the last pass is this version's and has ended. Without the second case, a second invocation in the same run, after another migration answered that there is more to do, would run an open migration a second time for nothing.
 
