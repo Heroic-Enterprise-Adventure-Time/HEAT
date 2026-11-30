@@ -72,7 +72,7 @@ The design and architecture documents say what is true now. They are edited as t
 | [0044](0044-angular-testing-library.md) | Angular Testing Library for the client's component specs | Decided |
 | [0045](0045-playwright-browser-smoke-test.md) | A Playwright smoke test of the page on every stack, its trace encrypted to a committed certificate | Decided, amended |
 | [0046](0046-downloaded-code-runs-in-a-job-with-no-role.md) | Downloaded code runs in a job that holds no role, and a test user's password crosses to it sealed | Decided, amended |
-| [0047](0047-actions-locked-by-a-workflow-lockfile.md) | Every action runs at the commit a workflow lockfile records, and the composite actions are referenced as `$/` | Decided |
+| [0047](0047-actions-locked-by-a-workflow-lockfile.md) | Every action runs at the commit a workflow lockfile records, and the composite actions are referenced as `$/` | Decided, amended |
 | [0048](0048-node-and-terraform-pinned-by-checksum.md) | Node and Terraform run at one exact release, checked against a pinned checksum, in every job | Decided, amended |
 | [0049](0049-checkup-findings-in-batches.md) | The checkup files its findings in batches, one per fixing pull request, and few candidates earn a rule | Decided |
 | [0050](0050-recent-adventures-and-replays-by-job.md) | Recent adventures as a feed item, replays by job as one sparse index | Decided, amended |
