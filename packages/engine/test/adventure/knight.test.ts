@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { JOBS, jobsPostedBy, must, UNIT_PROFILES, WEAPON_SPRITES } from "../../src/index.js";
-import { CARAVAN, CARAVAN_BACK, HIGHCRAG, named, party, played, SEEDS, WOLVES } from "./helpers.js";
+import { CARAVAN, CARAVAN_BACK, HIGHCRAG, named, party, played, SEEDS, TWO_WOLVES_CONTENT, TWO_WOLVES_JOB } from "./helpers.js";
 
 // The knight (Issue-356, decision 0059): Highcrag's own, a heavier fighter,
 // slower and harder to put down, with the fighter's list.
@@ -23,11 +23,11 @@ describe("the knight", () => {
   });
 
   it(`holds two wolves alone on every one of ${SEEDS} seeds, where a lone fighter falls on some`, () => {
-    for (const { seed, result } of played(WOLVES, party("knight"))) {
+    for (const { seed, result } of played(TWO_WOLVES_JOB.id, party("knight"), TWO_WOLVES_CONTENT)) {
       expect(result.outcome, seed).toBe("complete");
       expect(result.dead, seed).toEqual([]);
     }
-    expect(played(WOLVES, party("fighter")).some((r) => r.result.outcome === "defeat")).toBe(true);
+    expect(played(TWO_WOLVES_JOB.id, party("fighter"), TWO_WOLVES_CONTENT).some((r) => r.result.outcome === "defeat")).toBe(true);
   });
 });
 

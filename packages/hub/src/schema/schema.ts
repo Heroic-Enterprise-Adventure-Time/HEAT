@@ -96,7 +96,7 @@ const AdventureOutcomeRef = enumOf(
   ADVENTURE_OUTCOMES,
 );
 const StageKindRef = enumOf("StageKind", "What a stage of a job is, the engine's `StageKind`.", STAGE_KINDS);
-const StageEndingRef = enumOf("StageEnding", "How a stage ended, the engine's `StageEnding`: DONE for travel and arrive; the rest are a battle's.", STAGE_ENDINGS);
+const StageEndingRef = enumOf("StageEnding", "How a stage ended, the engine's `StageEnding`: DONE for travel, a beat and arrive; the rest are a battle's.", STAGE_ENDINGS);
 const UnlockRef = enumOf(
   "Unlock",
   "The unlocks, the engine's `UnlockId`: what a player earns once and holds for good. The client reads each one's name, and the words said when it is earned, from the engine it loaded.",

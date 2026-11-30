@@ -16,8 +16,11 @@
  * it is attempted every so often, each attempt rolled with its own seeded
  * random number generator, `<seed>#retreat`, so the battle's own draws do not
  * depend on it; when a stage completes with it selected, the party retreats
- * for certain. Reaching a stage's time limit ends the adventure as a retreat.
- * A retreat keeps what dropped and the XP of the enemies that went down, and
+ * for certain. A beat between two fights or gathers is where that is the
+ * player's choice: an order given in it is taken up at its end, a positive
+ * time after the last blow, so a live run and `replay` take it up at the same
+ * step (decision 0069). Reaching a stage's time limit ends the adventure as
+ * a retreat. A retreat keeps what dropped and the XP of the enemies that went down, and
  * loses the job's pay and its bonus; a party that is all down keeps nothing
  * (decision 0058).
  *
@@ -43,7 +46,7 @@ import {
   type StageResult,
 } from "./events.js";
 import { expandStages } from "./expand.js";
-import type { AdventureContent, ExpandedStage, Job } from "./job.js";
+import { type AdventureContent, type ExpandedStage, isPassage, type Job } from "./job.js";
 import type { AdventureLogEntry, PartyOrder } from "./override.js";
 import { type AdventureSnapshot, MAX_PARTY } from "./snapshot.js";
 
@@ -173,7 +176,7 @@ export class AdventureEngine {
     if (!this.started) return 0;
     if (this.outcome !== null) return this.clock;
     const stage = this.currentStage();
-    if (stage.kind === "travel") return this.stageStart + stage.lengthMs;
+    if (isPassage(stage)) return this.stageStart + stage.lengthMs;
     if (!this.battle) return this.clock;
     const battleNext = this.stageStart + this.battle.getNextEventTime();
     return this.nextAttemptAt !== null && this.nextAttemptAt < battleNext ? this.nextAttemptAt : battleNext;
@@ -206,7 +209,8 @@ export class AdventureEngine {
     const at = this.getNextEventTime();
     const stage = this.currentStage();
 
-    if (stage.kind === "travel") {
+    if (isPassage(stage)) {
+      // An order given during it was taken up above, at its end, so a retreat ordered in a beat is certain.
       this.clock = at;
       this.completeStage("done");
     } else if (this.battle) {

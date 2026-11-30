@@ -246,6 +246,15 @@ describe("the battle's lessons (Issue-453)", () => {
     expect(prompt('retreat', fightUnderWay([partyHero('h1', badly)], { stageKind: 'gather' }))).toBeNull();
   });
 
+  it('points at Retreat in a beat between fights where the party is in trouble, where a retreat is certain, and not on the road (decision 0069)', () => {
+    const badly = Math.floor(30 * BADLY_HURT_SHARE);
+    const beat = { stageKind: 'beat', timeLimitMs: null } as const;
+    expect(prompt('retreat', fightUnderWay([partyHero('h1', badly)], beat))).toEqual({ line: 'The party is in trouble. A retreat keeps what dropped.', trail: [TARGET.retreat()] });
+    expect(prompt('retreat', fightUnderWay([partyHero('h1', badly + 1)], beat))).toBeNull();
+    expect(prompt('retreat', fightUnderWay([partyHero('h1', badly)], { ...beat, order: 'retreat' }))).toBeNull();
+    expect(prompt('retreat', fightUnderWay([partyHero('h1', badly)], { stageKind: 'travel', timeLimitMs: null }))).toBeNull();
+  });
+
   it('points at Retreat in no run that is over, however it ended, the party fallen included, since nothing can be ordered then (Issue-460)', () => {
     // The fight's clock left as it was, so that the outcome alone is what ends the prompt.
     for (const outcome of ADVENTURE_OUTCOMES) {
