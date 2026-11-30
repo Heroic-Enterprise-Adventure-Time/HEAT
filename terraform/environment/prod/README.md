@@ -1,23 +1,27 @@
 # The prod environment
 
-HEAT's production environment, `heat.dcg-games.com` in the `heat-prod` account, in one root and one apply, the shape of the `dev` root: the `base` module (the hosted zone, the certificate for the zone name and its wildcard, the account's one user pool with Google as its identity provider), the `environment` module on top of it (the two tables, the function, the HTTP API, the site at the zone apex, the browser client, the alarms) and the `login-domain` module last (`auth.heat.dcg-games.com`). Applied by the pipeline on every merge to `release`, through the release pull request, followed by the smoke test, the tag and the GitHub Release (decisions 0016 as confirmed, 0017, 0018 as amended, 0020, 0021 as amended; the overview's "Environments"). History: Issue-41.
+HEAT's production environment, `heat.dcg-games.com` in the `heat-prod` account, in one root and one apply, the shape of the `dev` root: the `base` module (the hosted zone, the certificate for the zone name and its wildcard, the account's one user pool with Google as its identity provider), the `environment` module on top of it (the two tables, the functions, the hub and the migrate function, the HTTP API, the site at the zone apex, the browser client, the alarms) and the `login-domain` module last (`auth.heat.dcg-games.com`). Applied by the pipeline on every merge to `release`, through the release pull request, followed by the smoke test, the tag and the GitHub Release (decisions 0016 as confirmed, 0017, 0018 as amended, 0020, 0021 as amended; the overview's "Environments"). History: Issue-41.
 
-**Status: at `v2026.11.29` (a898b15), the eighteenth release, applied by the pipeline on 2026-11-29 by the `Release` run on the merge of PR-464 (Issue-463), run 46307499052, under the `prod` GitHub environment.** The run:
+**Status: at `v2026.11.30` (8518371), the nineteenth release, applied by the pipeline on 2026-11-30 by the `Release` run on the merge of PR-485 (Issue-484), run 46397073617, under the `prod` GitHub environment.** The run:
 - passed the guard, "Release source", on the merge from `main`
-- applied 0 added, 3 changed, 0 destroyed from the bundles its no-role build job handed over: the function's two version variables, and both aliases moved
+- applied 6 added, 3 changed, 0 destroyed from the bundles its no-role build job handed over, from a plan of 6 to add, 4 to change:
+  - added: the migrate function `heat-prod-migrate`, with its log group, role, role policy and two aliases;
+  - changed: the hub with a new code hash, and both its aliases moved;
+  - the hub's role policy, planned as known after apply, came out unchanged
 - passed the allow-list check
 - published the client and `config.json`
-- passed the anonymous smoke test
-- wrote the tag `v2026.11.29` and its GitHub Release
+- ran the data migrations for the first time in prod, the step green
+- passed the anonymous smoke test, including 404 at the API's `/playtest/grant`
+- wrote the tag `v2026.11.30` and its GitHub Release; its last step, which fails the run on a failed migration, was skipped
 
-It brings prod the lessons of decision 0066: the Handbook and the browser's record of the lessons (PR-456), a mark and one line that point at the camp's lessons (PR-457) and at the battle's controls (PR-459), the owner's calls on what those left open (PR-461) and the Retreat lesson held back at a wipe (PR-462); and the art of three Millbrook wildlife monsters (PR-455). It is a client release: the hub's code, schema and data are as the seventeenth release left them. Read back at about 20:40 UTC:
-- **Through `audit-heat-prod`:** `heat-prod-hub` is `Active` on `nodejs26.x`. It has:
-  - the code hash versions 16 and 17 had, as the release pull request expected of a release that changed no hub source;
-  - `HEAT_VERSION` a898b15 and `HEAT_PREVIOUS_VERSION` b398d9c (`v2026.11.28.1`);
-  - the layer `AWSOpenTelemetryDistroJs:16` and its wrapper, as the earlier releases left them;
-  - `live` at version 18 and `previous` at 17, both published on `nodejs26.x`.
-- **From the laptop:** `/` is 200, `/config.json` reports version a898b15, and an anonymous `POST /graphql` is 401.
-- **Not read:** the traces from prod. `scripts/trace-report.mjs` was not run for this release, because the read-back came before the owner's signed-in play at a898b15.
+It brings prod jobs made of stages that grow harder, with a beat between fights (PR-478, PR-483), and the data migrations shipped with the code (PR-476, decision 0068). Prod has no function, route or role of the playtest grant (PR-466, decision 0067). Its one migration, `0001-the-journal-begins`, changes no data; the rename of ore and timber is Issue-471. Read back at about 10:12 UTC:
+- **Through `audit-heat-prod`:**
+  - `heat-prod-hub` is `Active` on `nodejs26.x`, with a new code hash at version 19, `HEAT_VERSION` 8518371 and `HEAT_PREVIOUS_VERSION` a898b15 (`v2026.11.29`), and the layer `AWSOpenTelemetryDistroJs:16`. `live` is at 19 and `previous` at 18.
+  - `heat-prod-migrate` is `Active` on `nodejs26.x`, arm64, 512 MB, 300 s, with tracing active and the same layer. It is at version 1, with `live` and `previous` both at 1 on its first deploy, and both version variables are 8518371.
+  - No playtest function exists. The alarms are still eight, all `OK`. Both log groups keep 30 days.
+- **Under `plan-heat-prod`:** the migrate function's `migrate run` line at 10:10:23 UTC says `ran: ["0001-the-journal-begins"]` and `more: false`, with `0001` `complete` after one pass that scanned 0 and changed 0 (Issue-477).
+- **From the laptop:** `/` is 200, `/config.json` reports version 8518371, and an anonymous `POST /graphql` is 401.
+- **Not read:** the traces from prod. `scripts/trace-report.mjs` was not run for this release, because the read-back came before the owner's signed-in play at 8518371. Also the run's job summary, which a signed-out page does not show; the function's log line is the journal's own report.
 
 The first apply, below, is kept as the record of that apply and its read-back. Later releases have changed the root since.
 
