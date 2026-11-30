@@ -12,7 +12,7 @@ HEAT (Heroic Enterprise Adventure Time) is a browser game about running an adven
 
 ## Play it
 
-The game runs at [heat.dcg-games.com](https://heat.dcg-games.com). Sign in with a Google account; a new player gets a camp at Millbrook with one free villager to hire. A first session is hiring that villager, sending it to pick up sticks, then on a timber run, and building the mine with what comes back. Game balance is not a goal and the content is placeholder, on purpose (`docs/design/purpose.md`).
+The game runs at [heat.dcg-games.com](https://heat.dcg-games.com). Sign in with a Google account; a new player gets a camp at Millbrook with one free villager to hire. A first session is hiring that villager, sending it to pick up sticks, then on a run for pine logs, and building the mine with what comes back. Game balance is not a goal and the content is placeholder, on purpose (`docs/design/purpose.md`).
 
 ## What is being shown
 

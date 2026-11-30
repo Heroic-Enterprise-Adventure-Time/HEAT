@@ -1,6 +1,6 @@
 # 0068: Data migrations shipped with the code, and the rename of ore and timber that proves them
 
-- **Status:** Decided; built: the mechanism by Issue-470, with a first migration that changes nothing (Amendment, 2026-11-29); not built: the rename by Issue-471, the removal of the old keys' read by Issue-472
+- **Status:** Decided; built: the mechanism by Issue-470, with a first migration that changes nothing (Amendment, 2026-11-29), and the rename by Issue-471 (its Amendment, 2026-11-30); not built: the removal of the old keys' read by Issue-472
 - **Date:** 2026-11-29
 - **Amends:** 0012, "no database migration step": a migration step follows every apply; and 0023, the player table "partitioned by player" and read only through the hub: it holds the journal of migrations under a partition that is no player's, and the migrate function reads and writes both tables.
 - **Settles:** Issue-370. A change to the code can need a change to the data already stored: an attribute backfilled, an item reshaped, a key moved. A reader's default (`MayLack` in `packages/hub/src/db/repository.ts`) covers an attribute whose value is a constant or can be worked out from the item. It does not cover a value that can only be computed once, from the items as they stood, and it leaves every default in the code for good. The owner asked for a process that ships a data change with the code that needs it and records, in each environment, which changes have been applied, as Liquibase does for a database. The owner also chose its first case: today's generic ore and timber become one type each of a family (Issue-467 needs the families).
@@ -84,6 +84,23 @@ The agent recommended keeping today's ids, `ore` and `timber`, as the lowest tie
 - **The agent's audit role reads no item and no log** (Issue-470, 2026-11-29, on `heat-sandbox`): `dynamodb:Query` on the player table and `logs:FilterLogEvents` on the function's log group are both denied, so the journal cannot be read through `audit-heat-<environment>`, as Issue-470's "done when" assumed. What a run migrated is read in the job's summary, and in the function's `migrate run` log line, which the plan role reads.
 - **The apply role may invoke the function** (Issue-470, 2026-11-29): the sandbox run of Issue-470's first push invoked `heat-sb470-migrate` at `live` under it.
 
+## Amendment: the rename as built (Issue-471, 2026-11-30)
+
+**The ids that a stored adventure names stay.** The jobs `timber-from-the-near-woods`, `ore-from-the-hill` and `ore-from-the-crag`, the node type `ore-vein`, and the art `ore-vein-01` and `mine` keep their ids: a snapshot, a record and a timeline name them, and an id is never shown. What the player reads changes: the jobs are "Pine logs from the near woods", "Copper ore from the hill" and "Copper ore from the crag", and the vein is "Copper vein". The owner's call, 2026-11-30.
+
+**A resource's words come from its id.** `materialName` in the engine reads an id through the alias and answers it as words, `copper-ore` as "copper ore", so a refusal, a cost, a chip's label and a caravan's line say the same thing wherever they are written (`docs/standards/angular.md`, rule 6, for the client's part). Before it, the id was the word.
+
+**The fold's ledger entries are keyed so that a fold is written once.** A verb that meets an old holding folds it under its own cause, with the entry `fold-<entry>#<material>`, where `<entry>` is the verb's own entry for that material: a settlement's `fold-credit#pine-logs`, a grant's `fold-grant#pine-logs`. So the fold is guarded by the same cause that guards the write it rides with. The migration folds under its own name as the cause, with the entry `fold#<pass>#<location>#<material>`, because a migration runs twice (above) and its second pass may fold a balance the previous deploy credited to the old key after the first: the same location and material, a second time. A migration's context therefore carries `pass`, the pass's number in the journal, the same for every invocation that resumes a paused pass. Either entry is written only when the cap lost something, with a delta of 0 and the amount lost, as an over-cap credit already is.
+
+**The holding entity accepts the old ids for this release.** Its `material` lists `STORED_MATERIALS`, today's ids and the two renamed, so that the hub can read and delete an old item through the entity in the fold's transaction, and the tests can write one. Every write the hub makes of its own names a new id; the API's enum has only the new ones. Issue-472 narrows the entity back to `MATERIALS` when it removes the read.
+
+**What the client maps.** The previous route answers `ORE` and `TIMBER` for a submit that crosses the deploy, so the client reads the API's enum through the alias as well as the timeline's `drop` events and a `stage-end`'s drops.
+
+**What this issue checked,** where "Facts checked" says not checked:
+
+- **ElectroDB 3.9.3 on an enum value its entity does not list** (read in its source, `src/schema.js`, 2026-11-30): an attribute's value is checked against its list by `getValidate`, on a write; a read applies the getters and checks nothing. The holding entity lists the old ids anyway, for the fold's delete.
+- **The previous deploy on a stack whose holdings have moved** (Issue-471's stack, below in the pull request): an adventure started on `main`'s code and submitted after the rename's deploy goes to the previous route, which credits the old key; the current hub reads the sum and the next write or pass folds it.
+
 ## Considered and not chosen
 
 - **Keeping the ids and adding types beside them.** The agent's recommendation, above.
@@ -103,5 +120,6 @@ The agent recommended keeping today's ids, `ore` and `timber`, as the lowest tie
 
 - `docs/architecture/overview.md`, "Services and data" and "Environments", and the build order.
 - `docs/design/game.md`, "Resources": the families, their tiers and the two resources renamed.
-- `docs/architecture/camps.md`: the journal's key and the holding's old keys, not built.
+- `docs/architecture/camps.md`: the journal's key, the holding's old keys and the fold.
+- `packages/hub/src/db/keys.ts`: the fold's ledger entries.
 - Issue-470, Issue-471 and Issue-472, which build it and bring `docs/standards/graphql.md`, `docs/process/deployment.md` and the stacks' READMEs up to date as they do.
