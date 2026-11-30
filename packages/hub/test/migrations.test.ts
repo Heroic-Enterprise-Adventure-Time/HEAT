@@ -4,12 +4,13 @@ import { readdirSync } from "node:fs";
 import { type DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import type { Context as LambdaContext } from "aws-lambda";
 import { range } from "es-toolkit";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Tables } from "../src/db/client.js";
 import { MIGRATIONS } from "../src/migrations/list.js";
 import type { Migration, MigrationContext } from "../src/migrations/migration.js";
 import { runMigrations, type RunOptions, START_MARGIN_MS } from "../src/migrations/runner.js";
+import { logger } from "../src/observability.js";
 import { connected } from "./data.js";
 import { ensureTables } from "./setup/table.js";
 import { PREVIOUS_VERSION, VERSION } from "./versions.js";
@@ -251,5 +252,19 @@ describe("the migrate function's handler", () => {
       migrations: MIGRATIONS.map((m) => ({ name: m.name, state: "open", ran: true, passes: 1, lastPass: { version: VERSION, scanned: 0, changed: 0 } })),
     });
     expect(await journalItem(shared, MIGRATIONS[0]?.name ?? "")).toMatchObject({ firstVersion: VERSION });
+  });
+
+  it("logs the whole report on one line, the journal as the run left it", async () => {
+    const handler = (await import("../src/migrations/handler.js")).handler as unknown as MigrateHandler;
+    const info = vi.spyOn(logger, "info");
+    const context = { getRemainingTimeInMillis: () => 300_000, functionName: "heat-test-migrate", awsRequestId: randomUUID() } as unknown as LambdaContext;
+    const report = await handler({}, context);
+    const runs = info.mock.calls.filter(([message]) => message === "migrate run").map(([, fields]) => fields);
+    info.mockRestore();
+    // A second invocation by the same version runs nothing, and still logs where each migration stands.
+    expect(runs).toEqual([
+      { version: VERSION, previousVersion: PREVIOUS_VERSION, more: false, failed: null, ran: [], migrations: report.migrations, durationMs: expect.any(Number) as unknown },
+    ]);
+    expect(report.migrations.map((m) => m.state)).toEqual(MIGRATIONS.map(() => "open"));
   });
 });

@@ -73,6 +73,8 @@ The agent recommended keeping today's ids, `ore` and `timber`, as the lowest tie
 
 **The role is the manifest entry's.** The migrate function's entry in `manifest.json` says `access: migrate`, and Terraform gives each role the statements its entry's `access` names, never testing the function's name (`docs/standards/typescript.md`, rule 35, the owner's call on the review of PR-476).
 
+**The journal is read in the function's log.** The agent's audit role reads no table item, and its plan role is denied them on purpose. So the `migrate run` line the function logs once per invocation carries the whole report, which the runner builds from a consistent read of the journal at the end of the run: each migration's state, its passes and its last pass. The agent reads it under the plan role, which may read the environment's log groups. No role was widened for it. A role that may read the `MIGRATIONS` partition alone, an Allow on `dynamodb:LeadingKeys` in a role of its own, was weighed and not chosen: it needs a `bootstrap` change, the organization's permission set and a record of its own, for a read between runs that the owner can make in the console (the owner, 2026-11-29).
+
 **What this issue checked,** where "Facts checked" says not checked:
 
 - **Umzug under esbuild** (Issue-470, 2026-11-29). It bundles and runs as one ESM file with the `createRequire` banner every function takes. It is CommonJS, and `lib/umzug.js` requires its command line at the top, so the bundle carries `@rushstack/ts-command-line` and the rest of it: 27 packages and about 1.06 MB that the function never calls. `npm audit` reported no advisory.

@@ -21,7 +21,11 @@ import { runMigrations, type RunReport } from "./runner.js";
  * The event is ignored: what runs is the list less the journal, never what a
  * caller asks for. It logs as a function outside Apollo does
  * (docs/standards/graphql.md, rule 31): one line per invocation with what it
- * answered and how long it took, and Umzug's line per migration.
+ * answered and how long it took, and Umzug's line per migration. That line,
+ * `migrate run`, carries the whole report, which the runner builds from a
+ * consistent read of the journal after the run: it is how the agent, whose
+ * roles read no table item, reads an environment's journal, through the plan
+ * role's read of its log group (decision 0068, the owner, 2026-11-29).
  */
 
 const config = configFromEnv();
@@ -33,9 +37,12 @@ async function migrate(context: LambdaContext): Promise<RunReport> {
   const started = performance.now();
   const report = await runMigrations(MIGRATIONS, { client, tables: config.tables, version, previousVersion, timeLeftMs: () => context.getRemainingTimeInMillis() });
   logger.info("migrate run", {
+    version: report.version,
+    previousVersion: previousVersion ?? null,
     more: report.more,
     failed: report.failed?.name ?? null,
     ran: report.migrations.filter((m) => m.ran).map((m) => m.name),
+    migrations: report.migrations,
     durationMs: Math.round(performance.now() - started),
   });
   return report;
