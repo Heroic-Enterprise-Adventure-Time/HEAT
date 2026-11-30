@@ -904,13 +904,13 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
   // The caravan hub's first job, and the first that grants an unlock
   // (Issue-352, decision 0059): a plain job with no cart, the road and two
   // bandits on it, and on arrival the road to Highcrag is the player's. It is
-  // the bandit's first job, and a step past the wolves job: no lone hero of a
-  // type Millbrook recruits comes through it, nor do two villagers; a fighter
-  // with a villager opens the road on every seed tried and loses one of the
-  // two on about one run in four; two fighters, a fighter with a ranger and a
-  // villager, and a fighter with three villagers open it with nobody lost. Its
-  // description says what it opens, and it stays listed once the road is
-  // open, a job like any other.
+  // the bandit's first job, and a step past the wolves job's last fight: no
+  // lone hero of a type Millbrook recruits comes through it, nor do two
+  // villagers; a fighter with a villager opens the road on every seed tried
+  // and loses one of the two on about one run in four; two fighters, a
+  // fighter with a ranger and a villager, and a fighter with three villagers
+  // open it with nobody lost. Its description says what it opens, and it
+  // stays listed once the road is open, a job like any other.
   "scout-the-road-to-highcrag": {
     id: "scout-the-road-to-highcrag",
     name: "Scout the road to Highcrag",

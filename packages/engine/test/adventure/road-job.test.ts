@@ -7,8 +7,8 @@ import { battleStage, CARAVAN, CARAVAN_BACK, enemiesXp, HIGHCRAG, named, party, 
 // "Scout the road to Highcrag" (Issue-352, decision 0059): the caravan hub's
 // first job, the first that grants an unlock, and the bandit's first job. A
 // plain job with no cart: travel, two bandits, arrive. It is a step past the
-// wolves job, so this file says which parties open the road, which lose a
-// hero doing it, and which do not come back.
+// wolves job's last fight, so this file says which parties open the road,
+// which lose a hero doing it, and which do not come back.
 
 const road = JOBS[ROAD];
 const fight = battleStage(road, "fight");
@@ -38,7 +38,7 @@ const FALL = [...LONE, PARTIES.twoVillagers, PARTIES.rangerAndVillager];
 const SAFE = [PARTIES.twoFighters, PARTIES.fighterRangerAndVillager, PARTIES.fighterAndThreeVillagers];
 
 
-/** The run arrived: the road is open, nothing came home, and each survivor has the wolves job's 20 XP. */
+/** The run arrived: the road is open, nothing came home, and each survivor has its 20 XP. */
 function expectOpened(result: AdventureResult, seed: string): void {
   expect(result.outcome, seed).toBe("complete");
   expect(result.unlocks, seed).toEqual([UNLOCK]);
@@ -71,8 +71,7 @@ describe("Scout the road to Highcrag", () => {
     expect(road.pay).toEqual([]);
     expect(road.bonusXp).toBe(8);
     expect(enemiesXp(road)).toBe(2 * MONSTERS.bandit.xp);
-    expect(enemiesXp(road) + road.bonusXp).toBe(20);
-    // The wolves job's 20 before it grew to three fights (decision 0069).
+    // The wolves job's first 20, its two wolves and its bonus (decision 0069).
     expect(enemiesXp(road) + road.bonusXp).toBe(20);
   });
 

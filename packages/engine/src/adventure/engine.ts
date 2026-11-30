@@ -46,7 +46,7 @@ import {
   type StageResult,
 } from "./events.js";
 import { expandStages } from "./expand.js";
-import type { AdventureContent, ExpandedStage, Job } from "./job.js";
+import { type AdventureContent, type ExpandedStage, isPassage, type Job } from "./job.js";
 import type { AdventureLogEntry, PartyOrder } from "./override.js";
 import { type AdventureSnapshot, MAX_PARTY } from "./snapshot.js";
 
@@ -176,7 +176,7 @@ export class AdventureEngine {
     if (!this.started) return 0;
     if (this.outcome !== null) return this.clock;
     const stage = this.currentStage();
-    if (stage.kind === "travel" || stage.kind === "beat") return this.stageStart + stage.lengthMs;
+    if (isPassage(stage)) return this.stageStart + stage.lengthMs;
     if (!this.battle) return this.clock;
     const battleNext = this.stageStart + this.battle.getNextEventTime();
     return this.nextAttemptAt !== null && this.nextAttemptAt < battleNext ? this.nextAttemptAt : battleNext;
@@ -209,7 +209,7 @@ export class AdventureEngine {
     const at = this.getNextEventTime();
     const stage = this.currentStage();
 
-    if (stage.kind === "travel" || stage.kind === "beat") {
+    if (isPassage(stage)) {
       // An order given during it was taken up above, at its end, so a retreat ordered in a beat is certain.
       this.clock = at;
       this.completeStage("done");

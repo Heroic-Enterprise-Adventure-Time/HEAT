@@ -49,7 +49,7 @@ export interface StageOpponents {
  *   gathers, and nowhere else (decision 0069). It is where a retreat is
  *   certain: an order given during it is taken up at its end, and a stage
  *   that ends with retreat selected ends the adventure as a retreat.
- * - `fight` and `gather`:what stands on the other side, monsters and
+ * - `fight` and `gather`: what stands on the other side, monsters and
  *   resource nodes together, with its own time limit. The stage ends when all
  *   of it is down. The two kinds run alike; the kind is how the stage reads,
  *   a fight where the job is the monsters and a gather where it is the nodes
@@ -79,6 +79,25 @@ export type StageKind = Stage["kind"];
 export const STAGE_KINDS = ["travel", "beat", "fight", "gather", "arrive"] as const satisfies readonly StageKind[];
 // Every kind of Stage is in the list: a stage added to the union without its kind here fails here (typescript.md, rule 18).
 const _everyStageKindListed: [Exclude<StageKind, (typeof STAGE_KINDS)[number]>] extends [never] ? true : never = true;
+
+/**
+ * The kinds of a passage: a stage of a fixed length in which nothing happens,
+ * run until its length is up, where an order given during it is taken up at
+ * its end (decision 0069). The engine, the content's tests and the scene each
+ * read this one list, so a kind added to it reaches all of them.
+ */
+export const PASSAGE_KINDS = ["travel", "beat"] as const satisfies readonly StageKind[];
+export type PassageKind = (typeof PASSAGE_KINDS)[number];
+
+/** Whether a stage's kind, as a stage or as an event names it, is a passage's. */
+export function isPassageKind(kind: string | null): kind is PassageKind {
+  return (PASSAGE_KINDS as readonly (string | null)[]).includes(kind);
+}
+
+/** Whether a stage is a passage, narrowed to the stages that have a length. */
+export function isPassage<S extends { readonly kind: StageKind }>(stage: S): stage is Extract<S, { readonly kind: PassageKind }> {
+  return isPassageKind(stage.kind);
+}
 
 /**
  * A job. What a retreat keeps is one rule for every job, the drops and the

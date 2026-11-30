@@ -7,6 +7,7 @@ import {
   type AbilityId,
   type AdventureEvent,
   CART_SPRITE_SETS,
+  isPassageKind,
   type Line,
   MONSTER_SPRITE_SETS,
   MONSTERS,
@@ -947,7 +948,7 @@ export async function createBattleScene(host: HTMLElement, callbacks: BattleScen
       shown += ms;
       const at = targets(field);
       // A beat between fights goes by on the road as a travel does (decision 0069).
-      const travelling = entering === null && field.outcome === null && (field.stageKind === 'travel' || field.stageKind === 'beat');
+      const travelling = entering === null && field.outcome === null && isPassageKind(field.stageKind);
       const retreating = field.outcome === 'retreat';
       let rolled = 0;
       if (entering === 'opponents') {

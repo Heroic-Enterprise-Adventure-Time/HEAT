@@ -6,6 +6,7 @@ import {
   BATTLE_CONTENT,
   BEAT,
   countRange,
+  isPassage,
   isResourceType,
   JOB_WAREHOUSE_LEVEL,
   type JobId,
@@ -32,7 +33,7 @@ describe("The adventure's content", () => {
       expect(job.stages.at(-1)?.kind).toBe("arrive");
       expect(job.stages.filter((s) => s.kind === "arrive")).toHaveLength(1);
       for (const stage of job.stages) {
-        if (stage.kind === "travel" || stage.kind === "beat") expect(stage.lengthMs).toBeGreaterThan(0);
+        if (isPassage(stage)) expect(stage.lengthMs).toBeGreaterThan(0);
         if (stage.kind === "fight" || stage.kind === "gather") {
           expect(stage.timeLimitMs).toBeGreaterThan(0);
           expect(stage.opponents.length).toBeGreaterThan(0);

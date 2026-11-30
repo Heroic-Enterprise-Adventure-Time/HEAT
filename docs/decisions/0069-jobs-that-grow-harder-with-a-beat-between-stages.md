@@ -1,8 +1,8 @@
 # 0069: Jobs of easier stages that grow harder, with a beat between them where a retreat is certain
 
-- **Status:** Decided; the numbers are working assumptions. Built by Issue-474: the beat, and "Wolves on the mill road" as the first job converted. The rest of the jobs, and the travel kind leaving the content, by Issue-475.
+- **Status:** Decided; built by Issue-474: the beat, and "Wolves on the mill road" as the first job converted; not built: the other jobs converted and the travel kind out of the content, Issue-475
 - **Date:** 2026-11-29
-- **Amends:** 0058, its first numbers: the wolves job is three fights that grow harder, where it was a travel and two wolves, and arriving gives 30 XP, where it gave 20. And 0066, the Retreat lesson: it is relevant in a beat as well as in a fight.
+- **Amends:** 0058, its first numbers: the wolves job is three fights that grow harder, where it was a travel and two wolves, and arriving gives 30 XP, where it gave 20. 0066, the Retreat lesson: it is relevant in a beat as well as in a fight. And 0031, the first progression: a fighter beside a villager is no longer safe on the wolves job, and a fighter beside two villagers is.
 - **Settles:** Issue-474. The owner asked for longer adventures of easier stages that grow harder, with a definite end: a press-your-luck run, where a party sees how far it gets before it heads home. A retreat ordered when a stage completes is certain (`docs/design/battle.md`), but every job was a travel and then one or two real stages, so there was almost never a "between stages" to order one in, and a retreat was the roll in a fight.
 
 ## Decision
