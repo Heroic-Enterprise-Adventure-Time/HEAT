@@ -6,7 +6,8 @@
 # rest, and a provisioned table is the one cost the boundary cannot deny
 # (terraform/bootstrap/README.md), so none is created here.
 
-# Partitioned by player. Private: read only through the hub.
+# Partitioned by player. Private: read only through the hub, and by the
+# migrate function, which also keeps its journal here (decision 0068).
 resource "aws_dynamodb_table" "player" {
   name         = "${var.name_prefix}-player"
   billing_mode = "PAY_PER_REQUEST"

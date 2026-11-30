@@ -55,13 +55,30 @@ The agent recommended keeping today's ids, `ore` and `timber`, as the lowest tie
 - **ElectroDB 3.9.3** has no data migrations (Issue-370): an entity's `model.version` is a string in the items' identifiers.
 - **Terraform's `aws_lambda_invocation`** (the provider's documentation, read 2026-11-29): it invokes on create or replace, and again when its `triggers` change; the page does not say what an apply does when the function answers with an error. The resource type is not in `terraform/allowed-resource-types.txt`.
 - **Read in the code, 2026-11-29.** The hub's role has no `Scan` (`terraform/modules/environment/functions.tf`). The apply role is `AdministratorAccess` under a boundary that allows `lambda:*` (`terraform/modules/bootstrap/`). The client sends a submit to the previous route only after the current one refuses it with `EngineUpdated`, and reads the player from the current route afterwards (`packages/client/src/app/game.ts`), so the previous deploy touches a holding by its own key and does not list the camp's. Nothing in `packages/hub/src` reads a ledger entry. `storedCamps` in the repository hands every stored holding to the API, whatever its id.
+- **Not checked.** That Umzug bundles as one ESM file under esbuild. Lambda's longest timeout. What `aws lambda invoke` answers when the function throws. That the apply role's call to invoke is allowed, beyond reading the boundary. What ElectroDB does on reading an enum value its entity does not list. What the previous deploy does on a stack whose holdings have moved, beyond reading its code: Issue-471 runs it on its own stack.
+
+## Amendment: the mechanism as built (Issue-470, 2026-11-29)
+
+**The first migration changes nothing.** The list starts with `0001-the-journal-begins`, whose up does nothing, so that the step and the journal are proved in every environment before the rename has a migration to run; with an empty list there would be no journal to write. The owner's call, 2026-11-29. The rename is `0002`, by Issue-471.
+
+**A pass that finished is not run again by the same version.** The storage reports a migration as executed when the journal says it is complete, as decided, and also when the last pass is this version's and has ended. Without the second case, a second invocation in the same run, after another migration answered that there is more to do, would run an open migration a second time for nothing.
+
+**The previous version is each function's own.** A function reads the version its previous alias points at from its environment, and on its first deploy that alias is the current one. So the first apply of `main` that carries the migrate function to `dev` or `prod` completes `0001` on its first pass, while the hub there already has a previous deploy. That is harmless because `0001` changes nothing, and from then on the function's previous version is the hub's.
+
+**A function with no route has no integration.** The environment module builds the API's integrations, routes and invoke permissions only for a function with routes, so `migrate` is invoked by the pipeline alone and cannot be reached through the API.
+
+**The step reads the function's answer as data.** `scripts/migrate-report.mjs` checks every field of the report against what `packages/hub/src/migrations/runner.ts` writes and refuses it whole otherwise (`docs/process/best-practices.md`, rule 16, by analogy), and writes the summary with any twelve-digit number redacted, because an access denial's ARN carries the AWS account's id and the run's page is public.
+
+**The function has no alarms.** In `dev` and `prod` every function had three alarms, on errors, throttles and duration. A function with no routes now has none. The pipeline's step goes red on the function's error or throttle, and the duration alarm, two of three five-minute periods, cannot be met by one invocation per deploy. Dropping them also keeps each environment at eight alarms, inside CloudWatch's free tier. The owner's call, 2026-11-29, on the `dev` plan of PR-476.
+
+**What this issue checked,** where "Facts checked" says not checked:
+
 - **Umzug under esbuild** (Issue-470, 2026-11-29). It bundles and runs as one ESM file with the `createRequire` banner every function takes. It is CommonJS, and `lib/umzug.js` requires its command line at the top, so the bundle carries `@rushstack/ts-command-line` and the rest of it: 27 packages and about 1.06 MB that the function never calls. `npm audit` reported no advisory.
 - **AWS Lambda Developer Guide, "Configure Lambda function timeout"** (read 2026-11-29). The longest timeout is 1,800 seconds, not the 900 often quoted. The `migrate` function takes 300 from the manifest, and the runner starts no migration with less than 30 seconds left.
 - **AWS Lambda API Reference, "Invoke"** (read 2026-11-29). A synchronous invoke answers HTTP 200 when the function throws, and says so in `FunctionError`, `Unhandled` for an error the function did not catch: "the status code in the API response doesn't reflect function errors". What the CLI's exit status is then is not documented, so `scripts/migrate.sh` reads `FunctionError` and never the exit status.
 - **AWS CLI Command Reference, global options** (read 2026-11-29). `--cli-read-timeout` defaults to 60 seconds, and AWS's guidance for a long synchronous invoke is a value above the function's timeout: the script takes 330.
 - **The agent's audit role reads no item and no log** (Issue-470, 2026-11-29, on `heat-sandbox`): `dynamodb:Query` on the player table and `logs:FilterLogEvents` on the function's log group are both denied, so the journal cannot be read through `audit-heat-<environment>`, as Issue-470's "done when" assumed. What a run migrated is read in the job's summary, and in the function's `migrate run` log line, which the plan role reads.
 - **The apply role may invoke the function** (Issue-470, 2026-11-29): the sandbox run of Issue-470's first push invoked `heat-sb470-migrate` at `live` under it.
-- **Not checked.** What ElectroDB does on reading an enum value its entity does not list. What the previous deploy does on a stack whose holdings have moved, beyond reading its code: Issue-471 runs it on its own stack.
 
 ## Considered and not chosen
 
@@ -84,17 +101,3 @@ The agent recommended keeping today's ids, `ore` and `timber`, as the lowest tie
 - `docs/design/game.md`, "Resources": the families, their tiers and the two resources renamed.
 - `docs/architecture/camps.md`: the journal's key and the holding's old keys, not built.
 - Issue-470, Issue-471 and Issue-472, which build it and bring `docs/standards/graphql.md`, `docs/process/deployment.md` and the stacks' READMEs up to date as they do.
-
-## Amendment: the mechanism as built (Issue-470, 2026-11-29)
-
-**The first migration changes nothing.** The list starts with `0001-the-journal-begins`, whose up does nothing, so that the step and the journal are proved in every environment before the rename has a migration to run; with an empty list there would be no journal to write. The owner's call, 2026-11-29. The rename is `0002`, by Issue-471.
-
-**A pass that finished is not run again by the same version.** The storage reports a migration as executed when the journal says it is complete, as decided, and also when the last pass is this version's and has ended. Without the second case, a second invocation in the same run, after another migration answered that there is more to do, would run an open migration a second time for nothing.
-
-**The previous version is each function's own.** A function reads the version its previous alias points at from its environment, and on its first deploy that alias is the current one. So the first apply of `main` that carries the migrate function to `dev` or `prod` completes `0001` on its first pass, while the hub there already has a previous deploy. That is harmless because `0001` changes nothing, and from then on the function's previous version is the hub's.
-
-**A function with no route has no integration.** The environment module builds the API's integrations, routes and invoke permissions only for a function with routes, so `migrate` is invoked by the pipeline alone and cannot be reached through the API.
-
-**The step reads the function's answer as data.** `scripts/migrate-report.mjs` checks every field of the report against what `packages/hub/src/migrations/runner.ts` writes and refuses it whole otherwise (`docs/process/best-practices.md`, rule 16, by analogy), and writes the summary with any twelve-digit number redacted, because an access denial's ARN carries the AWS account's id and the run's page is public.
-
-**The function has no alarms.** In `dev` and `prod` every function had three alarms, on errors, throttles and duration. A function with no routes now has none. The pipeline's step goes red on the function's error or throttle, and the duration alarm, two of three five-minute periods, cannot be met by one invocation per deploy. Dropping them also keeps each environment at eight alarms, inside CloudWatch's free tier. The owner's call, 2026-11-29, on the `dev` plan of PR-476.

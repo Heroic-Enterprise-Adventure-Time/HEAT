@@ -398,5 +398,5 @@ jobs:
         env:
           OUTCOME: ${{ needs.apply.outputs.migrations }}
         run: |
-          echo "prod's data migrations did not succeed (outcome: $OUTCOME); the apply job's summary says which, and the release is tagged." >&2
+          echo "prod's data migrations did not succeed (outcome: $OUTCOME); the apply job's summary says which, and the release is tagged. Re-run the apply job, not this one: a re-run of this job alone reads the same outcome and fails again." >&2
           exit 1

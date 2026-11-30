@@ -1,5 +1,5 @@
 # The environment's alarms: one topic the owner's address is subscribed to,
-# three alarms per function, on errors, throttles and duration, and the
+# three alarms per function with routes, on errors, throttles and duration, and the
 # conflict alarms, one on the Conflicts the hub answers and two on each table
 # (decision 0040). Created only where the root names an address (dev and
 # prod); a sandbox stack passes null and gets none, since nobody is on call
