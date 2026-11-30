@@ -71,7 +71,7 @@ describe("A goblin behind a vein", () => {
     const events = runAll(new CombatEngine(setup(party, opponents)));
     const row = must(must(RESOURCE_NODES["ore-vein"].drops[0], "the vein's drop").levels[0], "its row at mining 1");
     const drop = must(ofKind(events, "drop")[0], "the vein's drop");
-    expect(drop).toMatchObject({ unitId: "vein-1", material: "ore" });
+    expect(drop).toMatchObject({ unitId: "vein-1", material: "copper-ore" });
     expect(drop.amount).toBeGreaterThanOrEqual(row.min);
     expect(drop.amount).toBeLessThanOrEqual(row.max);
   });

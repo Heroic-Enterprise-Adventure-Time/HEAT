@@ -121,7 +121,7 @@ describe("authorization at the field level", () => {
     const other = player();
     const email = "owner@example.com";
     await repo.putPlayer({ id: owner, name: email });
-    await repo.setBalance(owner, "millbrook", "timber", 5);
+    await repo.setBalance(owner, "millbrook", "pine-logs", 5);
 
     const q = `query($id: ID!) { player(id: $id) { id name camps { location holdings { material balance } } heroes { id } } }`;
 
@@ -139,7 +139,7 @@ describe("authorization at the field level", () => {
     expect(asOwner.errors).toBeUndefined();
     expect(asOwner.data?.player.name).toBe(email);
     // The engine's `timber` is the enum value TIMBER on the wire (graphql.md, rule 4).
-    expect(asOwner.data?.player.camps).toEqual([{ location: "millbrook", holdings: [{ material: "TIMBER", balance: 5 }] }]);
+    expect(asOwner.data?.player.camps).toEqual([{ location: "millbrook", holdings: [{ material: "PINE_LOGS", balance: 5 }] }]);
 
     const anonymous = await gql(`{ me { id } }` as Query<{ me: unknown }>);
     expect(anonymous.data?.me).toBeNull();
@@ -204,7 +204,7 @@ describe("the camp through the graph", () => {
     // The refusal is data: a member of the result union, with its message, and no entry in errors.
     const second = await gql(RECRUIT, { id: randomUUID() }, p);
     expect(second.errors).toBeUndefined();
-    expect(second.data?.recruitHero).toEqual({ __typename: "InsufficientResources", message: "a villager costs 20 timber, and the camp has 0" });
+    expect(second.data?.recruitHero).toEqual({ __typename: "InsufficientResources", message: "a villager costs 20 pine logs, and the camp has 0" });
   });
 
   it("answers a unit type the hall is too low for with HallLevel and the level it needs", async () => {
@@ -385,7 +385,7 @@ describe("the camp through the graph", () => {
       db,
       tables.location,
       settledAdventure("caravan-to-highcrag", new Date("2020-01-01T00:00:00.000Z"), {
-        caravan: { destination: "highcrag", cargo: [{ material: "ore", amount: 30 }], staying: [escort, rider], riders: [{ heroId: rider, name: "Cora" }] },
+        caravan: { destination: "highcrag", cargo: [{ material: "copper-ore", amount: 30 }], staying: [escort, rider], riders: [{ heroId: rider, name: "Cora" }] },
       }),
     );
     onTestFinished(async () => {
@@ -511,8 +511,8 @@ describe("the adventure loop through the graph", () => {
       "RecruitHeroInput.requestId": [["what the scalar lets through as a UUID", RECRUIT, { id: NOT_A_UUID }, "a request id is a UUID"]],
       "RetireHeroInput.heroId": [],
       "StartAdventureInput.cargo": [
-        ["a resource twice", CARAVAN_START, { cargo: [{ material: "ORE", amount: 1 }, { material: "ORE", amount: 1 }], staying: [] }, "a resource is in the cargo twice"],
-        ["more than the largest cart carries", CARAVAN_START, { cargo: [{ material: "ORE", amount: largest }, { material: "TIMBER", amount: 1 }], staying: [] }, `a cart carries at most ${largest} in all`],
+        ["a resource twice", CARAVAN_START, { cargo: [{ material: "COPPER_ORE", amount: 1 }, { material: "COPPER_ORE", amount: 1 }], staying: [] }, "a resource is in the cargo twice"],
+        ["more than the largest cart carries", CARAVAN_START, { cargo: [{ material: "COPPER_ORE", amount: largest }, { material: "PINE_LOGS", amount: 1 }], staying: [] }, `a cart carries at most ${largest} in all`],
       ],
       "StartAdventureInput.heroIds": [
         ["a party of none", START, { requestId: randomUUID(), heroIds: [] }, PARTY_SIZE],

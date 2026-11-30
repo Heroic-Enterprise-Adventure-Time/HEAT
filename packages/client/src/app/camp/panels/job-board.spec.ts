@@ -89,7 +89,7 @@ function fakeGame(heroes: HeroView[], answer: (heroIds: readonly string[]) => Ad
       heroCapacity: 4,
       activeHeroes: heroes.length,
       livingHeroes: heroes.length,
-      holdings: [{ material: 'timber', balance: 90 }],
+      holdings: [{ material: 'pine-logs', balance: 90 }],
       resourceCapacity: 100,
       facilities: [{ kind: 'mine', level: 1 }],
     }),
@@ -183,9 +183,9 @@ describe('Job board', () => {
   it("lists the board's jobs, easiest first, each with its pay and its bonus XP and nothing of what it drops, each linked to its detail", async () => {
     await renderJobs(fakeGame([]), '/camp/millbrook/job-board');
     expect(panel().getByRole('heading', { name: 'Job board', level: 2 })).toBeInTheDocument();
-    expect(textsOf(listItems('Jobs').map((li) => within(li).getByRole('link')))).toEqual(['Pick up sticks', 'Timber from the near woods', 'Wolves on the mill road']);
-    expect(wordsOf(listItems('Jobs'))).toEqual(['Pick up sticks No pay 2 bonus XP', 'Timber from the near woods cloth 3 4 bonus XP', 'Wolves on the mill road cloth 10 10 bonus XP']);
-    expect(job('Timber from the near woods').getByRole('img', { name: 'cloth' })).toBeInTheDocument();
+    expect(textsOf(listItems('Jobs').map((li) => within(li).getByRole('link')))).toEqual(['Pick up sticks', 'Pine logs from the near woods', 'Wolves on the mill road']);
+    expect(wordsOf(listItems('Jobs'))).toEqual(['Pick up sticks No pay 2 bonus XP', 'Pine logs from the near woods cloth 3 4 bonus XP', 'Wolves on the mill road cloth 10 10 bonus XP']);
+    expect(job('Pine logs from the near woods').getByRole('img', { name: 'cloth' })).toBeInTheDocument();
     expect(panel().queryByText(/timber$|up to/)).not.toBeInTheDocument();
     expect(panel().getByRole('link', { name: 'Pick up sticks' })).toHaveAttribute('href', '/camp/millbrook/job-board/jobs/pick-up-sticks');
     expect(menu().getByRole('link', { name: 'Job board', current: 'page' })).toBeInTheDocument();
@@ -193,9 +193,9 @@ describe('Job board', () => {
 
   it("shows a job's description, its pay beside the camp's balance and room, its bonus XP and what a retreat keeps, and neither its stages nor what it drops (decision 0058)", async () => {
     await renderJobs(fakeGame([must(party[0], 'the first of the party')]), '/camp/millbrook/job-board/jobs/timber-from-the-near-woods');
-    expect(panel().getByRole('heading', { name: 'Timber from the near woods', level: 2 })).toBeInTheDocument();
+    expect(panel().getByRole('heading', { name: 'Pine logs from the near woods', level: 2 })).toBeInTheDocument();
     expect(panel().getByText(JOBS['timber-from-the-near-woods'].description)).toBeInTheDocument();
-    // The camp holds 90 timber of 100, and the page does not say so: the room for a drop would name the drop.
+    // The camp holds 90 pine logs of 100, and the page does not say so: the room for a drop would name the drop.
     expect(wordsOf(listItems('Reward'))).toEqual(['cloth 3 room for 100 more']);
     expect(panel().getByText('Bonus: 4 XP to each hero who arrives.')).toBeInTheDocument();
     expect(panel().getByText('A retreat keeps what dropped and the XP earned, and loses the pay and the bonus.')).toBeInTheDocument();
@@ -257,7 +257,7 @@ describe('Job board', () => {
     expect(depart()).toBeEnabled();
 
     await router.navigateByUrl('/camp/millbrook/job-board/jobs/timber-from-the-near-woods');
-    expect(await screen.findByRole('heading', { name: 'Timber from the near woods', level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Pine logs from the near woods', level: 2 })).toBeInTheDocument();
     expect(tile('Wren')).toHaveAttribute('aria-pressed', 'false');
     expect(depart()).toBeDisabled();
   });
@@ -306,7 +306,7 @@ describe('Job board', () => {
     expect(textsOf(listItems('Jobs').map((li) => within(li).getByRole('link')))).toEqual(HIGHCRAG_BOARD.map((j) => j.name));
     expect(HIGHCRAG_BOARD.map((j) => j.id)).toEqual(['ore-from-the-crag']);
 
-    await user.click(panel().getByRole('link', { name: 'Ore from the crag' }));
+    await user.click(panel().getByRole('link', { name: 'Copper ore from the crag' }));
     await waitFor(() => { expect(router.url).toBe('/camp/highcrag/job-board/jobs/ore-from-the-crag'); });
     await user.click(await screen.findByRole('button', { name: 'Wren' }));
     await waitFor(() => { expect(depart()).toBeEnabled(); });
@@ -374,7 +374,7 @@ describe('Job board', () => {
   });
 
   it("says to build the facility when the hub refuses a facility's job with Requires, which is no lesson's event (Issue-133)", async () => {
-    const game = fakeGame(party, () => new Refusal('Requires', 'Ore from the hill needs a level 1 mine first'));
+    const game = fakeGame(party, () => new Refusal('Requires', 'Copper ore from the hill needs a level 1 mine first'));
     const { user, lessons } = await renderJobs(game, '/camp/millbrook/mine/jobs/ore-from-the-hill');
     await user.click(tile('Wren'));
     await waitFor(() => { expect(depart()).toBeEnabled(); });
@@ -554,7 +554,7 @@ describe('What was done here (Issue-290), behind the more menu (Issue-386)', () 
     const game = fakeGame(party);
     await renderJobs(game, '/camp/millbrook/mine/jobs/ore-from-the-hill/replays');
     expect(await panel().findByText('No replays of this job yet.')).toBeInTheDocument();
-    expect(panel().getByRole('link', { name: 'Back to Ore from the hill' })).toHaveAttribute('href', '/camp/millbrook/mine/jobs/ore-from-the-hill');
+    expect(panel().getByRole('link', { name: 'Back to Copper ore from the hill' })).toHaveAttribute('href', '/camp/millbrook/mine/jobs/ore-from-the-hill');
     expect(game.replayReads).toEqual(['ore-from-the-hill']);
   });
 

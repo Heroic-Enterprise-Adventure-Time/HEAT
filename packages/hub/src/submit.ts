@@ -144,13 +144,12 @@ function byMaterial(rewards: readonly Reward[]): Map<Material, number> {
 export function settlement(
   record: AdventureRecord,
   result: AdventureResult,
-  warehouseLevel: number,
-  balances: ReadonlyMap<string, number>,
+  camp: CreditedCamp,
   heroes: readonly Hero[],
   destination?: Camp,
   riders: readonly Hero[] = [],
 ): Settlement {
-  const holdings = cappedCredits(result.rewards, warehouseLevel, balances);
+  const holdings = cappedCredits(result.rewards, camp);
   if (record.caravan && !destination) throw new Error("a caravan is settled with its destination camp as read");
   const caravan = record.caravan && destination ? caravanSettlement(record.caravan, result, destination) : undefined;
   const dead = new Set(result.dead);
@@ -177,7 +176,7 @@ export function settlement(
     adventureId: record.adventureId,
     location: record.location,
     jobId: record.jobId,
-    warehouseLevel,
+    warehouseLevel: camp.warehouseLevel,
     holdings,
     survivors,
     dead: heroes.filter((h) => dead.has(h.id)),
@@ -200,13 +199,20 @@ export function settlement(
   };
 }
 
-/** Each resource credited up to the warehouse's cap at a level, from the balances read, the rest lost. */
-export function cappedCredits(rewards: readonly Reward[], warehouseLevel: number, balances: ReadonlyMap<string, number>): CappedCredit[] {
-  const cap = warehouseCapacity(warehouseLevel);
+/** What a credit reads of the camp it goes to: the warehouse's level, the holdings, and the resources stored under an old id too. */
+export type CreditedCamp = Pick<Camp, "warehouseLevel" | "holdings" | "unfolded">;
+
+/**
+ * Each resource credited up to the warehouse's cap at its level, from the
+ * holdings read, the rest lost; a resource stored under its old id too takes
+ * its old item as read, for the credit to fold (decision 0068).
+ */
+export function cappedCredits(rewards: readonly Reward[], camp: CreditedCamp): CappedCredit[] {
+  const cap = warehouseCapacity(camp.warehouseLevel);
   return [...byMaterial(rewards)].map(([material, amount]) => {
-    const read = balances.get(material) ?? null;
+    const read = camp.holdings.find((h) => h.material === material)?.balance ?? null;
     const credit = clamp(cap - (read ?? 0), 0, amount);
-    return { material, read, credit, lost: amount - credit };
+    return { material, read, credit, lost: amount - credit, fold: camp.unfolded.find((u) => u.material === material) };
   });
 }
 
@@ -220,12 +226,11 @@ export function cappedCredits(rewards: readonly Reward[], warehouseLevel: number
  */
 export function caravanSettlement(caravan: Caravan, result: AdventureResult, destination: Camp): CaravanSettlement {
   const arrived = result.outcome === "complete";
-  const balances = new Map(destination.holdings.map((h) => [h.material, h.balance]));
   return {
     destination: caravan.destination,
     warehouseLevel: destination.warehouseLevel,
     stored: destination.stored,
-    deliveries: arrived && result.delivered === true ? cappedCredits(caravan.cargo, destination.warehouseLevel, balances) : [],
+    deliveries: arrived && result.delivered === true ? cappedCredits(caravan.cargo, destination) : [],
     landed: arrived ? [...caravan.staying] : [],
     released: arrived ? 0 : caravan.staying.length,
   };
@@ -288,7 +293,6 @@ async function submitOnce(
   for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt++) {
     const camp = await repo.camp(playerId, record.location);
     const destination = record.caravan ? await repo.camp(playerId, record.caravan.destination) : undefined;
-    const balances = new Map(camp.holdings.map((h) => [h.material, h.balance]));
     const onIt = async (heroIds: readonly string[]): Promise<Hero[] | undefined> => {
       const read = await Promise.all(heroIds.map((id) => repo.getHero(playerId, id)));
       const marked = read.filter((h): h is Hero => h?.adventureId === adventureId);
@@ -298,7 +302,7 @@ async function submitOnce(
     // A caravan's riders are marked as the party is, and are read as it is: one no longer on this adventure means it has closed.
     const riders = await onIt((record.caravan?.riders ?? []).map((r) => r.heroId));
     if (!heroes || !riders) return closed(repo, adventureId);
-    const writes = settlement(record, result, camp.warehouseLevel, balances, heroes, destination, riders);
+    const writes = settlement(record, result, camp, heroes, destination, riders);
     try {
       await repo.settle(playerId, writes, now);
       return { ...record, status: "SETTLED", result: writes.result, settledAt: now.toISOString() };

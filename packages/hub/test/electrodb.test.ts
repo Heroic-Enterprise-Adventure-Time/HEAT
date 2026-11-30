@@ -125,7 +125,7 @@ describe("an item from before ElectroDB", () => {
   it("reads a settled adventure back whole, nested fields no entity declares included, and a result from before unlocks and caravans as having earned and delivered none", async () => {
     const adventureId = randomUUID();
     const snapshot = { version: "v", jobId: "sticks", heroes: [{ heroId: "h", name: "Old", stats: { traits: [] }, notDeclared: { deep: [1, null] } }] };
-    const result = { outcome: "won", endedAtMs: 12, reachedStage: 0, stages: [{ stage: 0, kind: "battle", ended: "cleared", startedAtMs: 0, endedAtMs: 12 }], rewards: [{ material: "timber", amount: 3 }], credited: [], lost: [], heroes: [] };
+    const result = { outcome: "won", endedAtMs: 12, reachedStage: 0, stages: [{ stage: 0, kind: "battle", ended: "cleared", startedAtMs: 0, endedAtMs: 12 }], rewards: [{ material: "pine-logs", amount: 3 }], credited: [], lost: [], heroes: [] };
     const record = {
       adventureId, playerId: "p", seed: "s", location: at, jobId: "sticks", snapshot, version: "v", startedAt: "2026-10-21T12:00:00.000Z",
       status: "SETTLED", result, settledAt: "2026-10-21T12:01:00.000Z",
@@ -152,7 +152,7 @@ describe("an item from before ElectroDB", () => {
     const ranger = { heroId: "r", unitType: "ranger", name: "Shot", spriteSet: "ranger-01", level: 1, stats: { maxHealth: 26, speed: 10, damage: 6, gather: [] } };
     const own = { heroId: "o", unitType: "villager", name: "New", spriteSet: "villager-01", level: 1, stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "mining", level: 3 }] } };
     // As the deploy before wrote them, with the gather ratings of decision 0051, and as the one before that did, with one `gathering` stat.
-    const old = { maxHealth: 30, speed: 8, damage: 4, gather: [{ material: "timber", rating: 2 }, { material: "ore", rating: 2 }] };
+    const old = { maxHealth: 30, speed: 8, damage: 4, gather: [{ material: "pine-logs", rating: 2 }, { material: "copper-ore", rating: 2 }] };
     const older = { maxHealth: 30, speed: 8, damage: 4, gathering: 4 };
     const record = {
       adventureId, playerId: "p", seed: "s", location: at, jobId: "sticks", version: "v", startedAt: "2026-11-09T12:00:00.000Z", status: "OPEN",
@@ -400,7 +400,7 @@ describe("the reads of decision 0041", () => {
     const id = randomUUID();
     await putOldHero(p, id);
     await putOldCamp(p, 1, 1);
-    await db.send(new PutCommand({ TableName: tables.player, Item: { ...playerKeys.holding(p, at, "timber"), material: "timber", balance: 5 } }));
+    await db.send(new PutCommand({ TableName: tables.player, Item: { ...playerKeys.holding(p, at, "pine-logs"), material: "pine-logs", balance: 5 } }));
     await db.send(new PutCommand({ TableName: tables.player, Item: { ...playerKeys.facility(p, at, "job-board"), location: at, kind: "job-board", level: 1 } }));
     const { camp, holding } = service.entities;
 
@@ -413,7 +413,7 @@ describe("the reads of decision 0041", () => {
     const items = (data as unknown as { Items: Record<string, unknown>[]; ScannedCount: number }).Items;
     expect(items).toHaveLength(3);
     expect(camp.parse({ Items: items }, { ignoreOwnership: true }).data).toMatchObject([{ location: at, activeHeroes: 1 }]);
-    expect(holding.parse({ Items: items }, { ignoreOwnership: true }).data).toMatchObject([{ material: "timber", balance: 5 }]);
+    expect(holding.parse({ Items: items }, { ignoreOwnership: true }).data).toMatchObject([{ material: "pine-logs", balance: 5 }]);
   });
 
   it("reads the camps past a page, which a raw read does not do by itself", async () => {

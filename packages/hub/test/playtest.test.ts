@@ -78,12 +78,12 @@ describe("grant: the verb", () => {
 
   it("credits a named resource up to the cap and records what the cap lost", async () => {
     const p = player();
-    await stock(repo, p, at, { timber: cap - 10 });
+    await stock(repo, p, at, { "pine-logs": cap - 10 });
     const requestId = randomUUID();
-    const granted = await grantResources(repo, p, at, requestId, [{ material: "timber", amount: 30 }]);
-    expect(granted).toMatchObject({ credited: [{ material: "timber", amount: 10 }], lost: [{ material: "timber", amount: 20 }] });
-    expect(await balances(repo, p, at)).toEqual({ timber: cap });
-    expect(await ledger(p)).toEqual({ [`LEDGER#${grantCause(requestId)}#grant#timber`]: { delta: 10, lost: 20 } });
+    const granted = await grantResources(repo, p, at, requestId, [{ material: "pine-logs", amount: 30 }]);
+    expect(granted).toMatchObject({ credited: [{ material: "pine-logs", amount: 10 }], lost: [{ material: "pine-logs", amount: 20 }] });
+    expect(await balances(repo, p, at)).toEqual({ "pine-logs": cap });
+    expect(await ledger(p)).toEqual({ [`LEDGER#${grantCause(requestId)}#grant#pine-logs`]: { delta: 10, lost: 20 } });
   });
 
   it("fills to the cap of the warehouse the camp has built", async () => {
@@ -96,8 +96,8 @@ describe("grant: the verb", () => {
   it("writes the grant's record, where and what it asked for, beside its entries", async () => {
     const p = player();
     const requestId = randomUUID();
-    await grantResources(repo, p, at, requestId, [{ material: "ore", amount: 5 }]);
-    expect(await grantRecord(p, requestId)).toMatchObject({ location: at, requestId, resources: [{ material: "ore", amount: 5 }] });
+    await grantResources(repo, p, at, requestId, [{ material: "copper-ore", amount: 5 }]);
+    expect(await grantRecord(p, requestId)).toMatchObject({ location: at, requestId, resources: [{ material: "copper-ore", amount: 5 }] });
   });
 
   it("credits nothing to a camp already full, and still writes the grant's record, so a retry after spending credits nothing", async () => {
@@ -108,47 +108,47 @@ describe("grant: the verb", () => {
     expect(await ledger(p)).toEqual({});
     expect(await grantRecord(p, requestId)).toMatchObject({ location: at });
     expect((await grantRecord(p, requestId))?.["resources"]).toBeUndefined();
-    await stock(repo, p, at, { ore: 0 });
+    await stock(repo, p, at, { "copper-ore": 0 });
     expect(await grantResources(repo, p, at, requestId)).toMatchObject({ credited: [], repeated: true });
-    expect(await balances(repo, p, at)).toMatchObject({ ore: 0 });
+    expect(await balances(repo, p, at)).toMatchObject({ "copper-ore": 0 });
   });
 
   it("credits nothing on a repeated request, and answers the camp as it is", async () => {
     const p = player();
     const requestId = randomUUID();
-    await grantResources(repo, p, at, requestId, [{ material: "ore", amount: 5 }]);
-    const again = await grantResources(repo, p, at, requestId, [{ material: "ore", amount: 5 }]);
-    expect(again).toMatchObject({ credited: [], lost: [], repeated: true, holdings: [{ material: "ore", balance: 5 }] });
-    expect(await balances(repo, p, at)).toEqual({ ore: 5 });
+    await grantResources(repo, p, at, requestId, [{ material: "copper-ore", amount: 5 }]);
+    const again = await grantResources(repo, p, at, requestId, [{ material: "copper-ore", amount: 5 }]);
+    expect(again).toMatchObject({ credited: [], lost: [], repeated: true, holdings: [{ material: "copper-ore", balance: 5 }] });
+    expect(await balances(repo, p, at)).toEqual({ "copper-ore": 5 });
   });
 
   it("answers a repeat that names the same resources in another order as a repeat", async () => {
     const p = player();
     const requestId = randomUUID();
-    await grantResources(repo, p, at, requestId, [{ material: "ore", amount: 5 }, { material: "stone", amount: 3 }]);
-    expect(await grantResources(repo, p, at, requestId, [{ material: "stone", amount: 3 }, { material: "ore", amount: 5 }])).toMatchObject({ repeated: true });
-    expect(await balances(repo, p, at)).toEqual({ ore: 5, stone: 3 });
+    await grantResources(repo, p, at, requestId, [{ material: "copper-ore", amount: 5 }, { material: "stone", amount: 3 }]);
+    expect(await grantResources(repo, p, at, requestId, [{ material: "stone", amount: 3 }, { material: "copper-ore", amount: 5 }])).toMatchObject({ repeated: true });
+    expect(await balances(repo, p, at)).toEqual({ "copper-ore": 5, stone: 3 });
   });
 
   it.each([
-    { name: "other resources", again: [{ material: "timber" as const, amount: 5 }] },
-    { name: "another amount", again: [{ material: "ore" as const, amount: 6 }] },
+    { name: "other resources", again: [{ material: "pine-logs" as const, amount: 5 }] },
+    { name: "another amount", again: [{ material: "copper-ore" as const, amount: 6 }] },
     { name: "a fill", again: undefined },
   ])("refuses the request id reused for $name as malformed, and credits nothing", async ({ again }) => {
     const p = player();
     const requestId = randomUUID();
-    await grantResources(repo, p, at, requestId, [{ material: "ore", amount: 5 }]);
+    await grantResources(repo, p, at, requestId, [{ material: "copper-ore", amount: 5 }]);
     expect(await refusal(grantResources(repo, p, at, requestId, again))).toMatchObject({ ...BAD_USER_INPUT, message: `the request id ${requestId} was used for another grant` });
-    expect(await balances(repo, p, at)).toEqual({ ore: 5 });
-    expect(await ledgerBalances(p)).toEqual({ ore: 5 });
+    expect(await balances(repo, p, at)).toEqual({ "copper-ore": 5 });
+    expect(await ledgerBalances(p)).toEqual({ "copper-ore": 5 });
   });
 
   it("refuses the request id reused at another location as malformed, and credits nothing there", async () => {
     const p = player();
     await putUnlock(db, tables.player, p, road);
     const requestId = randomUUID();
-    await grantResources(repo, p, at, requestId, [{ material: "ore", amount: 5 }]);
-    expect(await refusal(grantResources(repo, p, highcrag.id, requestId, [{ material: "ore", amount: 5 }]))).toMatchObject(BAD_USER_INPUT);
+    await grantResources(repo, p, at, requestId, [{ material: "copper-ore", amount: 5 }]);
+    expect(await refusal(grantResources(repo, p, highcrag.id, requestId, [{ material: "copper-ore", amount: 5 }]))).toMatchObject(BAD_USER_INPUT);
     expect(await balances(repo, p, highcrag.id)).toEqual({});
   });
 
@@ -184,9 +184,9 @@ describe("grant: the verb", () => {
   it("reads the camp again when a balance moves between its read and its write, wherever the move lands", async () => {
     const interleavings = await everyInterleaving(async (k) => {
       const p = player();
-      const race = winnerBefore(repo, k, () => stock(repo, p, at, { timber: 50 }));
-      await grantResources(race.repo, p, at, randomUUID(), [{ material: "timber", amount: cap }]);
-      expect(await balances(repo, p, at)).toEqual({ timber: cap });
+      const race = winnerBefore(repo, k, () => stock(repo, p, at, { "pine-logs": 50 }));
+      await grantResources(race.repo, p, at, randomUUID(), [{ material: "pine-logs", amount: cap }]);
+      expect(await balances(repo, p, at)).toEqual({ "pine-logs": cap });
       return race.ran();
     });
     expect(interleavings).toBeGreaterThan(0);
@@ -245,10 +245,10 @@ const body = (resources?: unknown) => ({ location: at, requestId: randomUUID(), 
 const CHECKS: readonly { name: string; body: unknown; words: string }[] = [
   { name: "no location", body: { location: "", requestId: randomUUID() }, words: "a location is named" },
   { name: "a request id that is no UUID", body: { location: at, requestId: "r-1" }, words: "a request id is a UUID" },
-  { name: "an amount that is not whole", body: body([{ material: "ore", amount: 1.5 }]), words: "an amount is a whole number" },
-  { name: "an amount of nothing", body: body([{ material: "ore", amount: 0 }]), words: "an amount is above zero" },
-  { name: "more resources than there are materials", body: body([...MATERIALS, "ore"].map((material) => ({ material, amount: 1 }))), words: `at most ${MATERIALS.length} resources` },
-  { name: "a material named twice", body: body([{ material: "ore", amount: 1 }, { material: "ore", amount: 2 }]), words: "each material is named once" },
+  { name: "an amount that is not whole", body: body([{ material: "copper-ore", amount: 1.5 }]), words: "an amount is a whole number" },
+  { name: "an amount of nothing", body: body([{ material: "copper-ore", amount: 0 }]), words: "an amount is above zero" },
+  { name: "more resources than there are materials", body: body([...MATERIALS, "copper-ore"].map((material) => ({ material, amount: 1 }))), words: `at most ${MATERIALS.length} resources` },
+  { name: "a material named twice", body: body([{ material: "copper-ore", amount: 1 }, { material: "copper-ore", amount: 2 }]), words: "each material is named once" },
 ];
 
 /** What a type alone refuses, which the walk does not count: a plain route has no GraphQL type in front of zod. */

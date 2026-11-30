@@ -58,9 +58,9 @@ function fakeGame(heroes: HeroView[], seen: SeenHeroView[] = []) {
       activeHeroes: heroes.length,
       livingHeroes: heroes.length,
       holdings: [
-        { material: 'timber', balance: 60 },
+        { material: 'pine-logs', balance: 60 },
         { material: 'cloth', balance: 3 },
-        { material: 'ore', balance: 0 },
+        { material: 'copper-ore', balance: 0 },
       ],
       resourceCapacity: 100,
       warehouseLevel: 1,
@@ -91,10 +91,10 @@ function fakeGame(heroes: HeroView[], seen: SeenHeroView[] = []) {
     recruits: computed((): RecruitOffer[] => fake.offers() ?? [
       {
         unitType: 'villager',
-        cost: here().some((h) => h.status === 'ALIVE') ? [{ material: 'timber', amount: 20, balance: 60 }] : [],
+        cost: here().some((h) => h.status === 'ALIVE') ? [{ material: 'pine-logs', amount: 20, balance: 60 }] : [],
         reason: null,
       },
-      { unitType: 'fighter', cost: [{ material: 'ore', amount: 40, balance: 0 }], reason: 'Not enough ore.' },
+      { unitType: 'fighter', cost: [{ material: 'copper-ore', amount: 40, balance: 0 }], reason: 'Not enough copper ore.' },
     ]),
     location: signal('millbrook'),
     // Not read yet: a job's detail waits for it before offering the party.
@@ -180,8 +180,8 @@ function atHighcrag(game: ReturnType<typeof fakeGame>) {
   });
   game.noFreeRecruit.set(true);
   game.offers.set([
-    { unitType: 'miner', cost: [{ material: 'ore', amount: 30, balance: 0 }, { material: 'timber', amount: 20, balance: 0 }], reason: 'Not enough ore or timber.' },
-    { unitType: 'fighter', cost: [{ material: 'ore', amount: 40, balance: 0 }], reason: 'Not enough ore.' },
+    { unitType: 'miner', cost: [{ material: 'copper-ore', amount: 30, balance: 0 }, { material: 'pine-logs', amount: 20, balance: 0 }], reason: 'Not enough copper ore or pine logs.' },
+    { unitType: 'fighter', cost: [{ material: 'copper-ore', amount: 40, balance: 0 }], reason: 'Not enough copper ore.' },
   ]);
   return game;
 }
@@ -211,7 +211,7 @@ describe('Camp', () => {
     expect(game.recruited).toEqual(['villager']);
     expect(lessons).toEqual([{ kind: 'recruit', unitType: 'villager' }]);
     await waitFor(() => { expect(scene.shown.at(-1)).toEqual({ heroes: [{ id: 'h1', spriteSet: 'villager-01' }], arriving: 'h1' }); });
-    expect(costOf('villager')).toEqual(['timber 20']);
+    expect(costOf('villager')).toEqual(['pine logs 20']);
   });
 
   it('says the free villager joins for nothing while the hall has a slot for it, and with the hall full, to retire a hero', async () => {
@@ -227,10 +227,10 @@ describe('Camp', () => {
 
   it("shows each recruit's price beside the camp's balance, and why one cannot be had", async () => {
     await renderCamp(fakeGame([wren]));
-    expect(costOf('villager')).toEqual(['timber 20']);
+    expect(costOf('villager')).toEqual(['pine logs 20']);
     expect(recruitButton('villager')).toBeEnabled();
-    expect(costOf('fighter')).toEqual(['ore 40, more than the camp has']);
-    expect(recruit('fighter').getByText('Not enough ore.')).toBeInTheDocument();
+    expect(costOf('fighter')).toEqual(['copper ore 40, more than the camp has']);
+    expect(recruit('fighter').getByText('Not enough copper ore.')).toBeInTheDocument();
     expect(recruitButton('fighter')).toBeDisabled();
   });
 
@@ -306,7 +306,7 @@ describe('Camp', () => {
   it("lists the camp's stock against the warehouse's cap", async () => {
     await renderCamp(fakeGame([]), '/camp/millbrook/warehouse');
     expect(panel().getByText('Holds up to 100 of each.')).toBeInTheDocument();
-    expect(wordsOf(listItems('Stock'))).toEqual(['timber 60', 'cloth 3']);
+    expect(wordsOf(listItems('Stock'))).toEqual(['pine logs 60', 'cloth 3']);
   });
 
   it("walks other players' heroes seen here beside the player's own", async () => {
@@ -392,14 +392,14 @@ describe('Camp', () => {
     const { scene, user, lessons } = await renderCamp(game, '/camp/millbrook/mine');
     const build = section('Build');
     expect(within(build).getByRole('heading', { name: 'Build' })).toBeInTheDocument();
-    expect(buildCost(build)).toEqual(['timber 60', 'cloth 3']);
+    expect(buildCost(build)).toEqual(['pine logs 60', 'cloth 3']);
     await user.click(within(build).getByRole('button', { name: 'Build' }));
     expect(await panel().findByText('Level 1.')).toBeInTheDocument();
     expect(game.built).toEqual([['mine', 1]]);
     expect(lessons).toEqual([{ kind: 'build' }]);
     const upgrade = section('Upgrade to level 2');
     expect(within(upgrade).getByText('Posts a new job: The deep seam.')).toBeInTheDocument();
-    expect(within(upgrade).getByText('Not enough timber or stone.')).toBeInTheDocument();
+    expect(within(upgrade).getByText('Not enough pine logs or stone.')).toBeInTheDocument();
     await waitFor(() => { expect(scene.levels?.['mine']).toBe(1); });
   });
 
@@ -408,16 +408,16 @@ describe('Camp', () => {
     const { user } = await renderCamp(game, '/camp/millbrook/mine');
     expect(panel().queryByRole('list', { name: 'Jobs' })).not.toBeInTheDocument();
     await user.click(panel().getByRole('button', { name: 'Build' }));
-    const job = await panel().findByRole('link', { name: 'Ore from the hill' });
+    const job = await panel().findByRole('link', { name: 'Copper ore from the hill' });
     expect(job).toHaveAttribute('href', '/camp/millbrook/mine/jobs/ore-from-the-hill');
     expect(listItems('Jobs')).toHaveLength(3);
-    expect(wordsOf([itemHolding('Jobs', 'link', 'Ore from the hill')])).toEqual(['Ore from the hill No pay 4 bonus XP']);
+    expect(wordsOf([itemHolding('Jobs', 'link', 'Copper ore from the hill')])).toEqual(['Copper ore from the hill No pay 4 bonus XP']);
     expect(wordsOf([itemHolding('Jobs', 'link', 'Goblins in the old workings')])).toEqual(['Goblins in the old workings No pay 6 bonus XP']);
     // The second level's job is listed with what it needs, as a caravan not unlocked is (Issue-357).
     expect(within(itemHolding('Jobs', 'link', 'The deep seam')).getByText('Needs a level 2 mine.')).toBeInTheDocument();
     // Greyed out, as every job that cannot be started yet is; the others are not (the owner, 2026-11-26).
     expect(itemHolding('Jobs', 'link', 'The deep seam')).toHaveClass('locked');
-    expect(itemHolding('Jobs', 'link', 'Ore from the hill')).not.toHaveClass('locked');
+    expect(itemHolding('Jobs', 'link', 'Copper ore from the hill')).not.toHaveClass('locked');
     expect(game.built).toEqual([['mine', 1]]);
   });
 
@@ -426,7 +426,7 @@ describe('Camp', () => {
     const built = game.camp();
     game.camp.set({ ...built, facilities: built.facilities.map((f) => (f.kind === 'mine' ? { kind: 'mine', level: 1 } : f)) });
     await renderCamp(game, '/camp/millbrook/mine/jobs/ore-from-the-hill');
-    expect(panel().getByRole('heading', { name: 'Ore from the hill', level: 2 })).toBeInTheDocument();
+    expect(panel().getByRole('heading', { name: 'Copper ore from the hill', level: 2 })).toBeInTheDocument();
     expect(textsOf(listItems('Reward'))).toEqual(['No pay']);
     expect(panel().getByText('Bonus: 4 XP to each hero who arrives.')).toBeInTheDocument();
     expect(backTo('Mine')).toHaveAttribute('href', '/camp/millbrook/mine');
@@ -445,7 +445,7 @@ describe('Camp', () => {
 
   it("shows the hub's refusal of a build in place, which is no lesson's event", async () => {
     const game = fakeGame([]);
-    game.refuseBuild = new Refusal('InsufficientResources', 'level 1 costs 60 timber');
+    game.refuseBuild = new Refusal('InsufficientResources', 'level 1 costs 60 pine logs');
     const { user, lessons } = await renderCamp(game, '/camp/millbrook/mine');
     await user.click(panel().getByRole('button', { name: 'Build' }));
     expect(await within(section('Build')).findByText('The camp cannot pay for this now.')).toHaveRole('alert');
@@ -463,14 +463,14 @@ describe('Camp', () => {
     await renderCamp(fakeGame([]), '/camp/millbrook/warehouse');
     const upgrade = section('Upgrade to level 2');
     expect(within(upgrade).getByText('Holds 200 of each resource.')).toBeInTheDocument();
-    expect(within(upgrade).getByText('Not enough timber or ore.')).toBeInTheDocument();
+    expect(within(upgrade).getByText('Not enough pine logs or copper ore.')).toBeInTheDocument();
   });
 
   it("offers the hall's next level, with what it holds", async () => {
     await renderCamp(fakeGame([]));
     const upgrade = section('Upgrade to level 2');
     expect(within(upgrade).getByText('Holds 6 heroes.')).toBeInTheDocument();
-    expect(within(upgrade).getByText('Not enough timber or cloth.')).toBeInTheDocument();
+    expect(within(upgrade).getByText('Not enough pine logs or cloth.')).toBeInTheDocument();
   });
 
   it("offers the caravan hub's next level, with what its cart carries (Issue-357)", async () => {
@@ -531,9 +531,9 @@ describe('The camp at Highcrag (Issue-352)', () => {
     expect(panel().getByText('No hero is here yet. Nobody at Highcrag joins for nothing: its first hero comes by caravan from another camp.')).toBeInTheDocument();
     expect(panel().queryByText('No living heroes.')).not.toBeInTheDocument();
     expect(textsOf(panel().getAllByRole('button', { name: /^Recruit a / }))).toEqual(['Recruit a miner', 'Recruit a fighter']);
-    expect(costOf('miner')).toEqual(['ore 30, more than the camp has', 'timber 20, more than the camp has']);
-    expect(recruit('miner').getByText('Not enough ore or timber.')).toBeInTheDocument();
-    expect(costOf('fighter')).toEqual(['ore 40, more than the camp has']);
+    expect(costOf('miner')).toEqual(['copper ore 30, more than the camp has', 'pine logs 20, more than the camp has']);
+    expect(recruit('miner').getByText('Not enough copper ore or pine logs.')).toBeInTheDocument();
+    expect(costOf('fighter')).toEqual(['copper ore 40, more than the camp has']);
     expect(recruitButton('miner')).toBeDisabled();
     expect(recruitButton('fighter')).toBeDisabled();
     expect(panel().queryByText('Free')).not.toBeInTheDocument();
@@ -580,7 +580,7 @@ describe('The camp at Highcrag (Issue-352)', () => {
     await renderCamp(atHighcrag(fakeGame([])), '/camp/highcrag/warehouse');
     expect(panel().getByText('The warehouse is empty.')).toBeInTheDocument();
     const upgrade = section('Upgrade to level 2');
-    expect(buildCost(upgrade)).toEqual(['timber 80, more than the camp has', 'ore 40, more than the camp has']);
+    expect(buildCost(upgrade)).toEqual(['pine logs 80, more than the camp has', 'copper ore 40, more than the camp has']);
     expect(within(upgrade).getByRole('button', { name: 'Upgrade' })).toBeDisabled();
   });
 

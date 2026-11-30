@@ -13,8 +13,38 @@
  * (Issue-340, decision 0058) until the knight (Issue-356); stone is the first
  * that no party gathers below a trait's second level (decision 0059).
  */
-export const MATERIALS = ["timber", "ore", "cloth", "hide", "stone"] as const;
+export const MATERIALS = ["pine-logs", "copper-ore", "cloth", "hide", "stone"] as const;
 export type Material = (typeof MATERIALS)[number];
+
+/**
+ * The ids a resource was stored under before it was renamed, old id to new,
+ * kept for good (decision 0068, "The proving case"): `timber` became
+ * `pine-logs` and `ore` `copper-ore`, the lowest tier of each family
+ * (Issue-471). A ledger entry, a settled result, a caravan's cargo, a feed
+ * item and a stored timeline keep the id they were written with, and are read
+ * through this map.
+ */
+export const MATERIAL_ALIASES = { timber: "pine-logs", ore: "copper-ore" } as const satisfies Record<FormerMaterial, Material>;
+/** Every id a resource may be stored under: today's, and the ones renamed. */
+export const STORED_MATERIALS = [...MATERIALS, "timber", "ore"] as const;
+export type StoredMaterial = (typeof STORED_MATERIALS)[number];
+export type FormerMaterial = Exclude<StoredMaterial, Material>;
+
+/** A resource's id as written, read as today's: an old id becomes its new one, and any other is answered as it is. */
+export function currentMaterial(id: StoredMaterial): Material;
+export function currentMaterial(id: string): string;
+export function currentMaterial(id: string): string {
+  return Object.hasOwn(MATERIAL_ALIASES, id) ? MATERIAL_ALIASES[id as FormerMaterial] : id;
+}
+
+/**
+ * A resource's name in the player's words, `pine logs` for `pine-logs`: its
+ * id, read as today's, with a space for each hyphen. An id this engine does
+ * not know is named the same way (angular.md, rule 6).
+ */
+export function materialName(id: string): string {
+  return currentMaterial(id).replaceAll("-", " ");
+}
 
 export interface Reward {
   material: Material;

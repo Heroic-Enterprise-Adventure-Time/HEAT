@@ -37,7 +37,7 @@ function countOf(job: Job, type: string): { readonly min: number; readonly max: 
   return { min: sumBy(entries, (o) => (o.chancePercent === undefined ? countRange(o.count).min : 0)), max: sumBy(entries, (o) => countRange(o.count).max) };
 }
 const TREES = countOf(lumber, "tree");
-/** The most trees the board's timber job rolls, which this one is to beat. */
+/** The most trees the board's pine logs job rolls, which this one is to beat. */
 const BOARD_TREES = countOf(JOBS[TIMBER], "tree").max;
 const WOLVES = countOf(lumber, "wolf");
 /** The wolves' one entry, in the last gather, beside the last tree. */
@@ -73,7 +73,7 @@ function rolled(seed: string): { readonly trees: number; readonly wolves: number
 /** How many of the seeds roll two wolves: about one in four. */
 const TWO_WOLVES = seeds.filter((seed) => rolled(seed).wolves === WOLVES.max).length;
 
-const timberOf = (result: AdventureResult) => rewardOf(result, "timber");
+const timberOf = (result: AdventureResult) => rewardOf(result, "pine-logs");
 
 /** The XP a survivor earns from this roll: every enemy's, and the bonus. */
 function xpOf(seed: string): number {
@@ -81,7 +81,7 @@ function xpOf(seed: string): number {
   return t * RESOURCE_NODES.tree.xp + w * MONSTERS.wolf.xp + lumber.bonusXp;
 }
 
-/** The party completes the job on every seed with nobody lost, for the timber its trees drop at this level of woodcutting. */
+/** The party completes the job on every seed with nobody lost, for the pine logs its trees drop at this level of woodcutting. */
 function expectSafe(heroes: readonly SnapshotHero[], level: number): void {
   for (const { seed, result } of played(LUMBER, heroes)) {
     const timber = haul("tree", level, rolled(seed).trees);
@@ -136,42 +136,42 @@ describe("Lumber from the deep woods", () => {
     expect(TREES.max * RESOURCE_NODES.tree.xp + WOLVES.max * MONSTERS.wolf.xp + lumber.bonusXp).toBe(28);
   });
 
-  it("brings home clearly more timber than the board's timber job: its worst roll beats that job's best, for villagers and for a lumberjack", () => {
+  it("brings home clearly more pine logs than the board's pine logs job: its worst roll beats that job's best, for villagers and for a lumberjack", () => {
     expect(haul("tree", 1, TREES.min).min).toBeGreaterThan(haul("tree", 1, BOARD_TREES).max);
     expect(haul("tree", 2, TREES.min).min).toBeGreaterThan(haul("tree", 2, BOARD_TREES).max);
     expect([haul("tree", 1, TREES.min).min, haul("tree", 1, TREES.max).max]).toEqual([90, 144]);
     expect([haul("tree", 2, TREES.min).min, haul("tree", 2, TREES.max).max]).toEqual([126, 200]);
   });
 
-  it("passes a level-1 warehouse and fits a level-2 one with its timber at a lumberjack's best roll, which the owner accepted for timber alone (decision 0058)", () => {
+  it("passes a level-1 warehouse and fits a level-2 one with its pine logs at a lumberjack's best roll, which the owner accepted for pine logs alone (decision 0058)", () => {
     const most = haul("tree", 2, TREES.max).max;
-    expect(JOB_WAREHOUSE_LEVEL[LUMBER]).toEqual({ material: "timber", level: 2 });
+    expect(JOB_WAREHOUSE_LEVEL[LUMBER]).toEqual({ material: "pine-logs", level: 2 });
     expect(most).toBeGreaterThan(warehouseCapacity(1));
     expect(most).toBeLessThanOrEqual(warehouseCapacity(2));
   });
 
   for (const heroes of [PARTIES.threeVillagers, PARTIES.fourVillagers]) {
-    it(`is completed by ${heroes.length} villagers on every one of ${SEEDS} seeds with no death, for 90 to 144 timber by its trees and every enemy's XP`, () => {
+    it(`is completed by ${heroes.length} villagers on every one of ${SEEDS} seeds with no death, for 90 to 144 pine logs by its trees and every enemy's XP`, () => {
       expectSafe(heroes, 1);
     });
   }
 
-  it(`is completed by a fighter with a villager on every one of ${SEEDS} seeds with no death, for the timber villagers bring`, () => {
+  it(`is completed by a fighter with a villager on every one of ${SEEDS} seeds with no death, for the pine logs villagers bring`, () => {
     expectSafe(PARTIES.fighterAndVillager, 1);
   });
 
-  it(`is completed by a lumberjack with a fighter on every one of ${SEEDS} seeds with no death, for 126 to 200 timber by its trees, and no hide`, () => {
+  it(`is completed by a lumberjack with a fighter on every one of ${SEEDS} seeds with no death, for 126 to 200 pine logs by its trees, and no hide`, () => {
     expectSafe(PARTIES.lumberjackAndFighter, 2);
     for (const { seed, result } of played(LUMBER, PARTIES.lumberjackAndFighter)) expect(hideOf(result), seed).toBe(0);
   });
 
-  it(`is completed by a lumberjack, a fighter and a ranger on every one of ${SEEDS} seeds with no death, for the same timber and a hide from some of its wolves: the party that covers every drop`, () => {
+  it(`is completed by a lumberjack, a fighter and a ranger on every one of ${SEEDS} seeds with no death, for the same pine logs and a hide from some of its wolves: the party that covers every drop`, () => {
     expectSafe(PARTIES.lumberjackFighterAndRanger, 2);
     const without = played(LUMBER, PARTIES.lumberjackAndFighter);
     let hides = 0;
     let wolvesMet = 0;
     played(LUMBER, PARTIES.lumberjackFighterAndRanger).forEach(({ seed, result }, i) => {
-      // A tree's roll is its own, so the ranger changes nothing of the timber.
+      // A tree's roll is its own, so the ranger changes nothing of the pine logs.
       expect(timberOf(result), seed).toBe(timberOf(must(without[i], seed).result));
       // At skinning 1 a wolf leaves one hide, half the time.
       expect(hideOf(result), seed).toBeLessThanOrEqual(rolled(seed).wolves);
@@ -231,7 +231,7 @@ describe("Lumber from the deep woods", () => {
     expect(runs.filter((r) => r.result.outcome === "complete").length).toBeGreaterThan(SEEDS * 0.95);
   });
 
-  it(`leaves a ranger whose lumberjack fell with less timber than the trees would have dropped: the carrier is worth protecting, on ${SEEDS} seeds`, () => {
+  it(`leaves a ranger whose lumberjack fell with less pine logs than the trees would have dropped: the carrier is worth protecting, on ${SEEDS} seeds`, () => {
     const runs = played(LUMBER, PARTIES.lumberjackAndRanger);
     const lost = runs.filter((r) => r.result.outcome === "complete" && r.result.dead.includes("lumberjack-1"));
     expect(lost.length).toBeGreaterThan(0);

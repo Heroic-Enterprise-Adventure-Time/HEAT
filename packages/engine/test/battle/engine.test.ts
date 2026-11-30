@@ -331,19 +331,19 @@ describe("Drops (decision 0058)", () => {
     const down = events.findIndex((e) => e.kind === "unit-down" && e.unitId === "tree-1");
     const drop = must(ofKind(events, "drop")[0], "the drop");
     expect(events[down + 1]).toBe(drop);
-    expect(drop).toEqual({ kind: "drop", timestamp: must(events[down], "the fall").timestamp, unitId: "tree-1", material: "timber", amount: outcome.drops.timber });
+    expect(drop).toEqual({ kind: "drop", timestamp: must(events[down], "the fall").timestamp, unitId: "tree-1", material: "pine-logs", amount: outcome.drops["pine-logs"] });
     expect(ofKind(events, "drop")).toHaveLength(1);
   });
 
-  it("are read at level 1 for a villager: 30 to 36 timber a tree, always, and every amount of the range on some seed", () => {
-    const amounts = seeds.map((seed) => fell([hero("villager-1", "villager")], seed).drops.timber ?? 0);
+  it("are read at level 1 for a villager: 30 to 36 pine logs a tree, always, and every amount of the range on some seed", () => {
+    const amounts = seeds.map((seed) => fell([hero("villager-1", "villager")], seed).drops["pine-logs"] ?? 0);
     expect(Math.min(...amounts)).toBe(level1.min);
     expect(Math.max(...amounts)).toBe(level1.max);
     expect(new Set(amounts).size).toBe(level1.max - level1.min + 1);
   });
 
-  it("are read at level 2 for a lumberjack: 42 to 50 timber a tree, always", () => {
-    const amounts = seeds.map((seed) => fell([hero("lumberjack-1", "lumberjack")], seed).drops.timber ?? 0);
+  it("are read at level 2 for a lumberjack: 42 to 50 pine logs a tree, always", () => {
+    const amounts = seeds.map((seed) => fell([hero("lumberjack-1", "lumberjack")], seed).drops["pine-logs"] ?? 0);
     expect(Math.min(...amounts)).toBe(level2.min);
     expect(Math.max(...amounts)).toBe(level2.max);
   });
@@ -361,7 +361,7 @@ describe("Drops (decision 0058)", () => {
       const mixed = fell([hero("fighter-1", "fighter"), hero("villager-1", "villager"), hero("lumberjack-1", "lumberjack")], seed);
       const hitters = new Set(ofKind(mixed.timeline.events, "action-resolved").map((e) => e.unitId));
       expect(hitters.size, seed).toBeGreaterThan(1);
-      expect(mixed.drops.timber, seed).toBeGreaterThanOrEqual(level2.min);
+      expect(mixed.drops["pine-logs"], seed).toBeGreaterThanOrEqual(level2.min);
       // One enemy on one seed rolls the same whoever felled it.
       expect(mixed.drops, seed).toEqual(fell([hero("lumberjack-1", "lumberjack")], seed).drops);
     }
@@ -385,7 +385,7 @@ describe("Drops (decision 0058)", () => {
     }
   });
 
-  it("do not count a carrier that is down: the wolf takes the villager, the ranger fells the tree, and no timber drops", () => {
+  it("do not count a carrier that is down: the wolf takes the villager, the ranger fells the tree, and no pine logs drops", () => {
     // A wolf that only scratches, so the ranger outlives it; the villager, at one health, does not.
     const content = contentWith({ monsters: { wolf: { stats: { ...MONSTERS.wolf.stats, damage: 1 } } } });
     for (const seed of seeds.slice(0, 50)) {
@@ -396,7 +396,7 @@ describe("Drops (decision 0058)", () => {
       expect(downs.indexOf("villager-1"), seed).toBeLessThan(downs.indexOf("tree-1"));
       expect(downs.indexOf("villager-1"), seed).toBeGreaterThanOrEqual(0);
       // What the ranger can gather, the wolf's hide, is all that may have dropped (Issue-340).
-      expect(outcome.drops.timber, seed).toBeUndefined();
+      expect(outcome.drops["pine-logs"], seed).toBeUndefined();
       expect(ofKind(outcome.timeline.events, "drop").filter((e) => e.material !== "hide"), seed).toEqual([]);
     }
   });
@@ -464,7 +464,7 @@ describe("rollDrops", () => {
     for (const seed of seeds) {
       const both = rollDrops(seed, "tree-1", [hide, timber], at({ woodcutting: 1, skinning: 2 }));
       const second = rollDrops(seed, "tree-1", [hide, timber], at({ woodcutting: 1 }));
-      expect(second, seed).toEqual(both.filter((d) => d.material === "timber"));
+      expect(second, seed).toEqual(both.filter((d) => d.material === "pine-logs"));
     }
   });
 });

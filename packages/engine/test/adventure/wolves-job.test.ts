@@ -113,7 +113,7 @@ describe("Wolves on the mill road, three fights that grow harder with a beat bet
 // Hide and skinning, the first new pair (Issue-340, decision 0058): the wolf
 // drops hide to a party with a ranger standing, and nothing to any other. The
 // wolves job, four wolves and no node, is where a party goes for it; the
-// timber job and the ore job each end in one wolf. No job's description says
+// pine logs job and the copper ore job each end in one wolf. No job's description says
 // so: not every drop is told.
 
 describe("The wolf's hide on Millbrook's jobs", () => {
@@ -175,7 +175,7 @@ describe("The wolf's hide on Millbrook's jobs", () => {
     expect(runs.some((r) => !r.result.dead.includes("ranger-1") && hideOf(r.result) > 0)).toBe(true);
   });
 
-  for (const [jobId, material, type] of [[TIMBER, "timber", "tree"], [ORE, "ore", "ore-vein"]] as const) {
+  for (const [jobId, material, type] of [[TIMBER, "pine-logs", "tree"], [ORE, "copper-ore", "ore-vein"]] as const) {
     it(`comes home from ${JOBS[jobId].name} too, which ends in one wolf: a ranger with two villagers brings one hide on about half of ${SEEDS} seeds, beside all the ${material}`, () => {
       const staple = haul(type, 1, 2);
       const runs = played(jobId, party("ranger", "villager", "villager"));

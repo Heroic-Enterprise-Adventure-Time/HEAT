@@ -1,6 +1,6 @@
 import { clamp, sumBy } from 'es-toolkit';
 
-import { cartCapacity, type Material, MATERIALS } from '@heat/engine';
+import { cartCapacity, type Material, materialName, MATERIALS } from '@heat/engine';
 
 import type { AdventureResultView, AdventureView, CampView } from '../../game';
 
@@ -56,6 +56,8 @@ export interface CargoStep {
 
 /** A resource's line of the cargo as its stepper draws it: the amount picked, and the buttons below it and above it. */
 export interface CargoRow extends CargoLine {
+  /** The resource's name in the player's words, what its stepper is called. */
+  readonly name: string;
   readonly amount: number;
   readonly down: readonly CargoStep[];
   readonly up: readonly CargoStep[];
@@ -77,6 +79,7 @@ export function cargoRows(lines: readonly CargoLine[], amounts: ReadonlyMap<Mate
     const step = (delta: number, label: string) => ({ label, to: to(delta), disabled: to(delta) === amount });
     return {
       ...line,
+      name: materialName(line.material),
       amount,
       down: [...CARGO_STEPS].reverse().map((n) => step(-n, `−${n}`)),
       up: CARGO_STEPS.map((n) => step(n, `+${n}`)),
@@ -129,7 +132,7 @@ export function caravanReason(
 ): string | null {
   for (const c of cargo) {
     const balance = origin.holdings.find((h) => h.material === c.material)?.balance ?? 0;
-    if (c.amount > balance) return `${origin.name} holds only ${balance} ${c.material}.`;
+    if (c.amount > balance) return `${origin.name} holds only ${balance} ${materialName(c.material)}.`;
   }
   const capacity = cartCapacityAt(origin);
   if (total(cargo) > capacity) return `The cart carries ${capacity} in all.`;
@@ -157,8 +160,8 @@ export function cargoWords(caravan: Caravan, result: AdventureResultView | null,
       if (total(result.delivered) + total(result.deliveryLost) === 0) return ['The cart broke on the road, and its cargo was lost.'];
       const delivered = result.delivered.filter((d) => d.amount > 0);
       return [
-        ...(delivered.length > 0 ? [`Delivered to ${destination}: ${listWords(delivered.map((d) => `${d.amount} ${d.material}`))}.`] : []),
-        ...result.deliveryLost.filter((l) => l.amount > 0).map((l) => `${l.amount} ${l.material} lost: ${destination}'s warehouse was full.`),
+        ...(delivered.length > 0 ? [`Delivered to ${destination}: ${listWords(delivered.map((d) => `${d.amount} ${materialName(d.material)}`))}.`] : []),
+        ...result.deliveryLost.filter((l) => l.amount > 0).map((l) => `${l.amount} ${materialName(l.material)} lost: ${destination}'s warehouse was full.`),
       ];
     }
     case 'retreat':

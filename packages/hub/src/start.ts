@@ -11,6 +11,7 @@ import {
   jobFacilityLevel,
   jobOf,
   type Location,
+  materialName,
   must,
   type Requirement,
   type Reward,
@@ -285,14 +286,14 @@ async function startOnce(
       .map(({ material, amount }) => ({ material, amount, balance: origin.holdings.find((h) => h.material === material)?.balance ?? 0 }))
       .filter((c) => c.balance < c.amount);
     if (short.length > 0) {
-      const words = short.map((c) => `${c.amount} ${c.material}, and the camp has ${c.balance}`).join("; ");
+      const words = short.map((c) => `${c.amount} ${materialName(c.material)}, and the camp has ${c.balance}`).join("; ");
       return refuseCaravan(new InsufficientResources(`the cargo needs ${words}`, short));
     }
     const there = await repo.camp(playerId, destination.id);
     const capacity = hallCapacity(there.hallLevel);
     if (there.activeHeroes + caravan.staying.length > capacity) return refuseCaravan(new HallFull(`the heroes hall at ${destination.name} has no room for everyone who stays`));
     const named = riders.map((rider) => ({ heroId: rider.id, name: rider.name }));
-    return { caravan: { destination: destination.id, cargo: [...caravan.cargo], staying: [...caravan.staying], riders: named }, destination: there, capacity };
+    return { caravan: { destination: destination.id, cargo: [...caravan.cargo], staying: [...caravan.staying], riders: named }, destination: there, capacity, origin };
   };
   const carrying = await checkCaravan();
 

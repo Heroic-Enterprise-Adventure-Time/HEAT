@@ -30,7 +30,7 @@ const adventure: AdventureView = {
   seed: 'seed-1',
   version: 'v1',
   caravan: null,
-  job: { id: 'timber-from-the-near-woods', name: 'Timber from the near woods', description: 'Fell what you can carry.' },
+  job: { id: 'timber-from-the-near-woods', name: 'Pine logs from the near woods', description: 'Fell what you can carry.' },
   snapshot: {
     version: 'v1',
     jobId: 'timber-from-the-near-woods',
@@ -50,15 +50,15 @@ const result: AdventureResultView = {
     { stage: 3, kind: 'arrive', ended: 'done' },
   ],
   rewards: [
-    { material: 'timber', amount: 60 },
+    { material: 'pine-logs', amount: 60 },
     { material: 'cloth', amount: 3 },
   ],
   credited: [
-    { material: 'timber', amount: 50 },
+    { material: 'pine-logs', amount: 50 },
     { material: 'cloth', amount: 3 },
   ],
   lost: [
-    { material: 'timber', amount: 10 },
+    { material: 'pine-logs', amount: 10 },
     { material: 'cloth', amount: 0 },
   ],
   delivered: [],
@@ -151,7 +151,7 @@ const abilities = (hero: string) => within(screen.getByRole('group', { name: `${
 const heroItem = (hero: string) => within(itemHolding('Party', 'group', `${hero} next action`));
 /**
  * Why the ability buttons wait in a beat: what the page says of where the
- * party is, since it lists no stages (Issue-339). The timber job's first beat
+ * party is, since it lists no stages (Issue-339). The pine logs job's first beat
  * is from about 6 s to about 9 s on the spec's seed (decision 0069).
  */
 const BETWEEN_FIGHTS = 'Between fights: abilities are for a fight or a gather.';
@@ -169,7 +169,7 @@ const carrying = () => carryingLine().textContent || null;
 describe('Adventure', () => {
   it("shows the job and each hero's abilities, usable only in a fight or a gather, and lists none of the job's stages", async () => {
     const { run } = await renderAdventure(fakeGame());
-    expect(screen.getByRole('heading', { name: 'Timber from the near woods', level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pine logs from the near woods', level: 2 })).toBeInTheDocument();
     expect(screen.queryByText(/^Stage \d/)).not.toBeInTheDocument();
     expect(textsOf(abilities('Wren').getAllByRole('button'))).toEqual(['Strike', 'Chop', 'Mine', 'Move up']);
     expect(textsOf(abilities('Wat').getAllByRole('button'))).toEqual(['Guard', 'Strike']);
@@ -198,13 +198,13 @@ describe('Adventure', () => {
     expect(carrying()).toBeNull();
     const amountAfter = async (before: string | null) => {
       for (let second = 0; second < 60 && carrying() === before; second++) await run(1000);
-      return Number(/^Carrying (\d+) timber$/.exec(carrying() ?? '')?.[1]);
+      return Number(/^Carrying (\d+) pine logs$/.exec(carrying() ?? '')?.[1]);
     };
     // The first gather's tree: its drop at a villager's woodcutting, with the second gather's tree still to come.
     const first = await amountAfter(null);
     expect(first).toBeGreaterThanOrEqual(30);
     expect(first).toBeLessThanOrEqual(36);
-    const both = await amountAfter(`Carrying ${first} timber`);
+    const both = await amountAfter(`Carrying ${first} pine logs`);
     expect(both - first).toBeGreaterThanOrEqual(30);
     expect(both - first).toBeLessThanOrEqual(36);
   });
@@ -226,7 +226,7 @@ describe('Adventure', () => {
   it('drops a forced action its hero cannot use at its turn, and logs nothing', async () => {
     const { run, user } = await renderAdventure(fakeGame());
     await run(4100);
-    // No ore vein in the near woods.
+    // No copper vein in the near woods.
     await user.click(abilities('Wren').getByRole('button', { name: 'Mine' }));
     expect(await heroItem('Wren').findByText('Next: Mine')).toBeInTheDocument();
     await run(3000);
@@ -446,9 +446,9 @@ describe('Adventure', () => {
     expect(loadRun('a1')).toBeNull();
     const dialog = within(await resultDialog('Victory!'));
     // A screen reader is given each whole gain from the start, and never the counting.
-    expect(wordsOf(dialogItems('Resources'))).toEqual(['60 timber', '3 cloth']);
+    expect(wordsOf(dialogItems('Resources'))).toEqual(['60 pine logs', '3 cloth']);
     expect(wordsOf(dialogItems('Heroes'))).toEqual(['Wat, fighter, level 2: +15 XP, level up', 'Wren, villager, level 1: died']);
-    expect(wordsOf([dialog.getByText(/lost: the warehouse was full/)])).toEqual(['timber 10 lost: the warehouse was full.']);
+    expect(wordsOf([dialog.getByText(/lost: the warehouse was full/)])).toEqual(['pine logs 10 lost: the warehouse was full.']);
     expect(dialog.queryByText('Nothing came home.')).not.toBeInTheDocument();
 
     expect(dialog.getByText('+0 XP')).toBeInTheDocument();
@@ -464,7 +464,7 @@ describe('Adventure', () => {
     const { run } = await renderAdventure(fakeGame());
     await run(120_000);
     await resultDialog('Victory!');
-    expect(screen.getByRole('heading', { name: 'Timber from the near woods', level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pine logs from the near woods', level: 2 })).toBeInTheDocument();
     expect(listItems('Party')).toHaveLength(2);
     expect(button('Press on')).toBeDisabled();
     expect(button('Retreat')).toBeDisabled();
@@ -532,12 +532,12 @@ describe('Adventure', () => {
   });
 
   it('says what a caravan delivered, what the cap lost and who stayed (Issue-355)', async () => {
-    const caravan = { destination: 'highcrag', cargo: [{ material: 'timber', amount: 60 }, { material: 'ore', amount: 40 }], staying: ['h2'], riders: [] };
-    const delivered = { ...result, delivered: [{ material: 'timber', amount: 60 }, { material: 'ore', amount: 30 }], deliveryLost: [{ material: 'timber', amount: 0 }, { material: 'ore', amount: 10 }] };
+    const caravan = { destination: 'highcrag', cargo: [{ material: 'pine-logs', amount: 60 }, { material: 'copper-ore', amount: 40 }], staying: ['h2'], riders: [] };
+    const delivered = { ...result, delivered: [{ material: 'pine-logs', amount: 60 }, { material: 'copper-ore', amount: 30 }], deliveryLost: [{ material: 'pine-logs', amount: 0 }, { material: 'copper-ore', amount: 10 }] };
     const { run } = await renderAdventure(fakeGame(() => delivered, { ...adventure, caravan }));
     await run(120_000);
     await resultDialog('Victory!');
-    expect(textsOf(dialogItems('Caravan'))).toEqual(['Delivered to Highcrag: 60 timber and 30 ore.', "10 ore lost: Highcrag's warehouse was full.", 'Stayed at Highcrag: Wren.']);
+    expect(textsOf(dialogItems('Caravan'))).toEqual(['Delivered to Highcrag: 60 pine logs and 30 copper ore.', "10 copper ore lost: Highcrag's warehouse was full.", 'Stayed at Highcrag: Wren.']);
   });
 
   // Cora is of no party, so the snapshot does not hold her: the caravan names her (Issue-391).
@@ -553,7 +553,7 @@ describe('Adventure', () => {
   });
 
   it("says a discarded caravan's cargo went back to the camp it left", async () => {
-    const caravan = { destination: 'highcrag', cargo: [{ material: 'timber', amount: 60 }], staying: ['h2'], riders: [] };
+    const caravan = { destination: 'highcrag', cargo: [{ material: 'pine-logs', amount: 60 }], staying: ['h2'], riders: [] };
     const { run } = await renderAdventure(fakeGame(() => null, { ...adventure, caravan }));
     await run(120_000);
     await resultDialog('Adventure lost');
@@ -662,7 +662,7 @@ describe("the battle's lessons on the adventure's page (Issue-453)", () => {
     expect(playback()).not.toHaveClass(LESSON_MARK);
     lessons.prompt.set(WATCH);
     await waitFor(() => { expect(lessonLine()).toHaveTextContent(WATCH_LINE); });
-    const title = screen.getByRole('heading', { name: 'Timber from the near woods', level: 2 });
+    const title = screen.getByRole('heading', { name: 'Pine logs from the near woods', level: 2 });
     expect(lessonLine().compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(playback()).toHaveClass(LESSON_MARK);
     lessons.prompt.set(null);

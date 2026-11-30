@@ -1,6 +1,8 @@
 import { NgOptimizedImage } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 
+import { materialName } from '@heat/engine';
+
 import { ICON_PX } from '../icon-names';
 import { Icons } from '../icons';
 
@@ -29,6 +31,8 @@ export class ResourceChip {
    */
   readonly material = input.required<string>();
   readonly amount = input.required<number>();
+  /** The resource's name in the player's words, `pine logs` for `pine-logs`. */
+  protected readonly name = computed(() => materialName(this.material()));
   /** The camp's balance of the resource, for a cost; null for a reward or a holding. */
   readonly have = input<number | null>(null);
   protected readonly short = computed(() => {

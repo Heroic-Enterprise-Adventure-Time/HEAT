@@ -93,7 +93,7 @@ describe("the hub's spans", () => {
     await traced(`mutation { joinGame { __typename } }`, {}, p);
     exporter.reset();
 
-    // A new camp has no ore, so a fighter is refused, as data (graphql.md, rule 6).
+    // A new camp has no copper ore, so a fighter is refused, as data (graphql.md, rule 6).
     const { body, spans } = await traced(`mutation($id: UUID!) { recruitHero(input: { location: "millbrook", unitType: FIGHTER, requestId: $id }) { __typename } }`, { id: randomUUID() }, p);
 
     const reply = JSON.parse(body) as { data: { recruitHero: { __typename: string } }; errors?: unknown };

@@ -8,6 +8,7 @@ import {
   InsufficientBalance,
   LocationLocked,
   type Repository,
+  TransactionConflict,
 } from "./db/repository.js";
 import { campLocation, refuseNoCamp } from "./locations.js";
 import { badInput, Conflict, InsufficientResources, MaxLevel, Requires } from "./refusals.js";
@@ -78,6 +79,8 @@ async function buildOnce(repo: Repository, playerId: string, locationId: string,
     const now = await repo.camp(playerId, at.id);
     if ((campLevels(now)[facility] ?? 0) >= level) return now;
     refuseIfBarred(now, facility);
+    // A fold of an old holding stops at the warehouse's cap as read, so a warehouse built since is a camp to read again (decision 0068).
+    if (now.warehouseLevel !== camp.warehouseLevel) throw new TransactionConflict("the warehouse was built while building");
     throw new Conflict("the camp changed while building; nothing was built");
   }
   return repo.camp(playerId, at.id);

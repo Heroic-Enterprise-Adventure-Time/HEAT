@@ -7,11 +7,13 @@ import { catchError, combineLatest, firstValueFrom, from, map, type Observable, 
 
 import {
   ADVENTURE_OUTCOMES,
+  type AdventureEvent,
   type AdventureLogEntry,
   type AdventureOutcome,
   type AdventureTimeline,
   buildRefusal,
   cartCapacity,
+  currentMaterial,
   FACILITY_KINDS,
   type FacilityKind,
   GATHERING_TRAITS,
@@ -20,6 +22,7 @@ import {
   jobsPostedBy,
   location,
   type Material,
+  materialName,
   MATERIALS,
   must,
   nextLevel,
@@ -174,7 +177,14 @@ function wireNames<E extends string>(values: readonly E[]): (value: E) => Consta
 }
 
 const unitType = engineValues(UNIT_TYPES);
-const material = engineValues(MATERIALS);
+const materialValue = engineValues(MATERIALS);
+/**
+ * A resource's wire name as today's id: the previous deploy's hub, which
+ * settles an adventure started before the rename (decision 0030), answers
+ * `ORE` and `TIMBER`, and those are read as `copper-ore` and `pine-logs`
+ * (decision 0068, Issue-471).
+ */
+const material = (name: string): Material => currentMaterial(materialValue(name));
 const gatheringTrait = engineValues(GATHERING_TRAITS);
 const facilityKind = engineValues(FACILITY_KINDS);
 const outcome = engineValues(ADVENTURE_OUTCOMES);
@@ -249,8 +259,28 @@ function replayedFromWire(replayed: ReplayAdventure): ReplayedView {
     // The page's whole result, mapped once: the fragment's part of it is in ResultFields too.
     result: replayed.result ? resultFromWire(replayed.result) : null,
     // The JSON scalar carries the engine's own AdventureTimeline, which the hub's replay wrote (decision 0030).
-    timeline: (replayed.timeline as AdventureTimeline | null | undefined) ?? null,
+    timeline: renamedTimeline((replayed.timeline as AdventureTimeline | null | undefined) ?? null),
   };
+}
+
+/**
+ * A stored timeline with each drop under today's id: one written before the
+ * rename says `ore` and `timber` in its `drop` and `stage-end` events, and
+ * is played as written but for those (decision 0068, Issue-471).
+ */
+function renamedTimeline(timeline: AdventureTimeline | null): AdventureTimeline | null {
+  if (!timeline) return null;
+  const renamed = (event: AdventureEvent): AdventureEvent => {
+    switch (event.kind) {
+      case 'drop':
+        return { ...event, material: currentMaterial(event.material) };
+      case 'stage-end':
+        return { ...event, drops: event.drops.map((d) => ({ ...d, material: currentMaterial(d.material) })) };
+      default:
+        return event;
+    }
+  };
+  return { ...timeline, events: timeline.events.map(renamed) };
 }
 
 function playerFromWire(player: MePlayer): PlayerView {
@@ -346,7 +376,7 @@ function recruitReason(refusal: ReturnType<typeof recruitRefusal>): string | nul
     case 'HALL_FULL':
       return HALL_FULL_WORDS;
     case 'INSUFFICIENT_RESOURCES':
-      return `Not enough ${refusal.short.map((s) => s.material).join(' or ')}.`;
+      return `Not enough ${refusal.short.map((s) => materialName(s.material)).join(' or ')}.`;
   }
 }
 
@@ -366,7 +396,7 @@ export function upgradeOffer(camp: CampView, kind: FacilityKind): UpgradeOffer |
   const gives = levelGives(camp.location, kind, next.level);
   const refusal = buildRefusal({ levels, holdings: camp.holdings }, kind);
   const reason =
-    refusal?.code === 'INSUFFICIENT_RESOURCES' ? `Not enough ${refusal.short.map((s) => s.material).join(' or ')}.` : (refusal?.message ?? null);
+    refusal?.code === 'INSUFFICIENT_RESOURCES' ? `Not enough ${refusal.short.map((s) => materialName(s.material)).join(' or ')}.` : (refusal?.message ?? null);
   return { kind, level: next.level, gives, cost, reason };
 }
 

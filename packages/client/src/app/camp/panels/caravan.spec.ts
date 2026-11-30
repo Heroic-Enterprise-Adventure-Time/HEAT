@@ -76,10 +76,10 @@ const ofTheParty = () => group('Of the party');
 const riding = () => group('Riding along');
 /** The heroes a group offers a tile for, by name, in the camp's order. */
 const tilesOf = (offered: 'Of the party' | 'Riding along') => party.map((h) => h.name).filter((name) => group(offered).queryByRole('button', { name }) !== null);
-/** One of a resource's stepper buttons, "+10" or "−1". */
-const step = (label: string, material: string) => group('Cargo').getByRole('button', { name: `${label} ${material}` });
+/** One of a resource's stepper buttons, "+10" or "−1", by the resource's name. */
+const step = (label: string, name: string) => group('Cargo').getByRole('button', { name: `${label} ${name}` });
 /** The amount a resource's stepper shows, as a reader hears its chip. */
-const amountOf = (material: string) => wordsOf([group(material).getByRole('status')])[0];
+const amountOf = (name: string) => wordsOf([group(name).getByRole('status')])[0];
 const cargo = () => screen.getByRole('group', { name: 'Cargo' });
 
 describe("A caravan's page (Issue-355)", () => {
@@ -91,7 +91,7 @@ describe("A caravan's page (Issue-355)", () => {
     expect(tilesOf('Of the party')).toEqual(['Wren', 'Lark']);
     expect(stays('Wren')).toHaveAttribute('aria-pressed', 'false');
     expect(stays('Lark')).toHaveAttribute('aria-pressed', 'false');
-    expect(amountOf('timber')).toBe('timber 0');
+    expect(amountOf('pine logs')).toBe('pine logs 0');
   });
 
   it('starts again with no cargo and nobody marked to stay when the player comes back from another job, as the party does (PR-442)', async () => {
@@ -99,8 +99,8 @@ describe("A caravan's page (Issue-355)", () => {
     await user.click(partyTile('Wren'));
     await waitFor(() => { expect(tilesOf('Of the party')).toEqual(['Wren']); });
     await user.click(stays('Wren'));
-    await user.click(step('+1', 'timber'));
-    await waitFor(() => { expect(amountOf('timber')).toBe('timber 1'); });
+    await user.click(step('+1', 'pine logs'));
+    await waitFor(() => { expect(amountOf('pine logs')).toBe('pine logs 1'); });
     expect(stays('Wren')).toHaveAttribute('aria-pressed', 'true');
 
     // A job of another facility is the same route, so the page is the same one and only what it follows changes.
@@ -112,7 +112,7 @@ describe("A caravan's page (Issue-355)", () => {
     expect(partyTile('Wren')).toHaveAttribute('aria-pressed', 'false');
     expect(tilesOf('Riding along')).toEqual(['Wren', 'Moss', 'Lark']);
     expect(stays('Wren')).toHaveAttribute('aria-pressed', 'false');
-    expect(amountOf('timber')).toBe('timber 0');
+    expect(amountOf('pine logs')).toBe('pine logs 0');
   });
 
   it("offers each resource the camp holds, beside its balance and Highcrag's room for it, against what the cart carries", async () => {
@@ -122,9 +122,9 @@ describe("A caravan's page (Issue-355)", () => {
     expect(cargo()).toHaveAccessibleDescription('Cargo: 0 of the 100 the cart carries.');
     expect(panel().getByText('Millbrook holds 90; room for 100 at Highcrag')).toBeInTheDocument();
     expect(panel().getByText('Millbrook holds 40; room for 30 at Highcrag')).toBeInTheDocument();
-    expect(amountOf('timber')).toBe('timber 0');
-    expect(step('−1', 'timber')).toBeDisabled();
-    expect(step('+1', 'timber')).toBeEnabled();
+    expect(amountOf('pine logs')).toBe('pine logs 0');
+    expect(step('−1', 'pine logs')).toBeDisabled();
+    expect(step('+1', 'pine logs')).toBeEnabled();
   });
 
   it('says before departing that a retreat abandons the cargo, and that a hero who stays cannot come back while Highcrag has no caravan hub', async () => {
@@ -191,8 +191,8 @@ describe("A caravan's page (Issue-355)", () => {
     const { user } = await renderCaravan(game);
     await user.click(partyTile('Wren'));
     await user.click(partyTile('Moss'));
-    await user.click(step('+100', 'ore'));
-    await user.click(step('+100', 'timber'));
+    await user.click(step('+100', 'copper ore'));
+    await user.click(step('+100', 'pine logs'));
     await waitFor(() => { expect(stays('Wren')).toBeInTheDocument(); });
     await user.click(stays('Wren'));
     await waitFor(() => { expect(cargo()).toHaveAccessibleDescription('Cargo: 100 of the 100 the cart carries.'); });
@@ -204,8 +204,8 @@ describe("A caravan's page (Issue-355)", () => {
         heroIds: ['h1', 'h2'],
         caravan: {
           cargo: [
-            { material: 'timber', amount: 60 },
-            { material: 'ore', amount: 40 },
+            { material: 'pine-logs', amount: 60 },
+            { material: 'copper-ore', amount: 40 },
           ],
           staying: ['h1'],
         },
@@ -226,23 +226,23 @@ describe("A caravan's page (Issue-355)", () => {
     const game = fakeGame();
     const { user } = await renderCaravan(game);
     await user.click(partyTile('Wren'));
-    await user.click(step('+100', 'ore'));
-    await waitFor(() => { expect(amountOf('ore')).toBe('ore 40'); });
-    expect(step('+1', 'ore')).toBeDisabled();
+    await user.click(step('+100', 'copper ore'));
+    await waitFor(() => { expect(amountOf('copper ore')).toBe('copper ore 40'); });
+    expect(step('+1', 'copper ore')).toBeDisabled();
 
-    await user.click(step('+100', 'timber'));
-    await waitFor(() => { expect(amountOf('timber')).toBe('timber 60'); });
-    expect(step('+1', 'timber')).toBeDisabled();
-    await user.click(step('−10', 'timber'));
-    await waitFor(() => { expect(amountOf('timber')).toBe('timber 50'); });
-    expect(step('+1', 'timber')).toBeEnabled();
+    await user.click(step('+100', 'pine logs'));
+    await waitFor(() => { expect(amountOf('pine logs')).toBe('pine logs 60'); });
+    expect(step('+1', 'pine logs')).toBeDisabled();
+    await user.click(step('−10', 'pine logs'));
+    await waitFor(() => { expect(amountOf('pine logs')).toBe('pine logs 50'); });
+    expect(step('+1', 'pine logs')).toBeEnabled();
 
-    await user.click(step('−100', 'ore'));
-    await waitFor(() => { expect(amountOf('ore')).toBe('ore 0'); });
+    await user.click(step('−100', 'copper ore'));
+    await waitFor(() => { expect(amountOf('copper ore')).toBe('copper ore 0'); });
     expect(cargo()).toHaveAccessibleDescription('Cargo: 50 of the 100 the cart carries.');
     expect(depart()).toBeEnabled();
     await user.click(depart());
-    expect(game.started[0]?.caravan?.cargo).toEqual([{ material: 'timber', amount: 50 }]);
+    expect(game.started[0]?.caravan?.cargo).toEqual([{ material: 'pine-logs', amount: 50 }]);
   });
 
   it("waits with the reason while more stay than Highcrag's hall has room for, and lets go of one who leaves the party", async () => {

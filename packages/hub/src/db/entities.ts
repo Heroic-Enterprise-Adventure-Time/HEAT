@@ -1,7 +1,7 @@
 import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { CustomAttributeType, Entity, type EntityItem, Service } from "electrodb";
 
-import { ADVENTURE_OUTCOMES, type AdventureSnapshot, FACILITY_KINDS, MATERIALS, type Reward, type StageResult, UNIT_TYPES, UNLOCK_IDS } from "@heat/engine";
+import { ADVENTURE_OUTCOMES, type AdventureSnapshot, FACILITY_KINDS, MATERIALS, type Reward, type StageResult, STORED_MATERIALS, UNIT_TYPES, UNLOCK_IDS } from "@heat/engine";
 
 import type { RecentAdventure, RecentHero } from "../recent.js";
 import type { Sighting } from "../seen.js";
@@ -107,10 +107,16 @@ export function createService(client: DynamoDBDocumentClient, tables: Tables) {
     },
     onPlayer,
   );
+  /**
+   * A resource's balance at a camp. Its material is any id a resource is
+   * stored under, the old ones included, so that a write can fold an old
+   * item into the new one by its key (decision 0068); the repository reads
+   * an old id with its new one. Issue-472 narrows it to today's ids.
+   */
   const holding = new Entity(
     {
       model: { entity: "holding", service, version },
-      attributes: { playerId, location: text, material: { type: MATERIALS, required: true }, balance: count },
+      attributes: { playerId, location: text, material: { type: STORED_MATERIALS, required: true }, balance: count },
       indexes: {
         primary: {
           pk: playerPk,

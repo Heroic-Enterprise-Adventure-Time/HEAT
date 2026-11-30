@@ -209,8 +209,8 @@
         ]
       }
     },
-    "timber": {
-      "file": "timber.png",
+    "pine-logs": {
+      "file": "pine-logs.png",
       "canvas": [
         32,
         32
@@ -226,8 +226,8 @@
         ]
       }
     },
-    "ore": {
-      "file": "ore.png",
+    "copper-ore": {
+      "file": "copper-ore.png",
       "canvas": [
         32,
         32

@@ -7,18 +7,18 @@ import { ResourceChip } from './resource-chip';
 
 describe('ResourceChip', () => {
   it("shows a resource's icon, named for the resource, and its amount", async () => {
-    await render(ResourceChip, { bindings: [inputBinding('material', () => 'timber'), inputBinding('amount', () => 40)], providers: [fakeIcons] });
-    expect(screen.getByRole('img', { name: 'timber' })).toHaveAttribute('src', '/art/icons/timber.test.png');
+    await render(ResourceChip, { bindings: [inputBinding('material', () => 'pine-logs'), inputBinding('amount', () => 40)], providers: [fakeIcons] });
+    expect(screen.getByRole('img', { name: 'pine logs' })).toHaveAttribute('src', '/art/icons/pine-logs.test.png');
     expect(screen.getByText('40')).toBeInTheDocument();
   });
 
   it('is short when the camp has less than the cost, and says so beyond its colour', async () => {
-    await render(ResourceChip, { bindings: [inputBinding('material', () => 'timber'), inputBinding('amount', () => 40), inputBinding('have', () => 12)], providers: [fakeIcons] });
+    await render(ResourceChip, { bindings: [inputBinding('material', () => 'pine-logs'), inputBinding('amount', () => 40), inputBinding('have', () => 12)], providers: [fakeIcons] });
     expect(screen.getByText(', more than the camp has')).toBeInTheDocument();
   });
 
   it('is not short when the camp has enough', async () => {
-    await render(ResourceChip, { bindings: [inputBinding('material', () => 'timber'), inputBinding('amount', () => 40), inputBinding('have', () => 40)], providers: [fakeIcons] });
+    await render(ResourceChip, { bindings: [inputBinding('material', () => 'pine-logs'), inputBinding('amount', () => 40), inputBinding('have', () => 40)], providers: [fakeIcons] });
     expect(screen.queryByText(', more than the camp has')).not.toBeInTheDocument();
   });
 

@@ -201,7 +201,7 @@ describe('the lesson that prompts (Issue-452)', () => {
   });
   /** A stock that pays for a lumberjack, and for the mine. */
   const FOR_BOTH: CampView['holdings'] = [
-    { material: 'timber', balance: 60 },
+    { material: 'pine-logs', balance: 60 },
     { material: 'cloth', balance: 3 },
   ];
 
@@ -227,7 +227,7 @@ describe('the lesson that prompts (Issue-452)', () => {
     expect(atCamp(lessons)?.id).toBe('send-a-party');
     lessons.saw({ kind: 'start', facility: undefined });
     expect(atCamp(lessons)).toBeNull();
-    player.set(withVillager([{ material: 'timber', balance: 40 }]));
+    player.set(withVillager([{ material: 'pine-logs', balance: 40 }]));
     expect(atCamp(lessons)?.line).toBe('You can recruit a lumberjack now.');
   });
 

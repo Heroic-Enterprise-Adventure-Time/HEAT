@@ -44,7 +44,7 @@ function expectInsideTheLimit(result: AdventureResult, seed: string): void {
 }
 
 describe("Pick up sticks", () => {
-  it("is first on Millbrook's board, before the timber and the wolves jobs", () => {
+  it("is first on Millbrook's board, before the pine logs and the wolves jobs", () => {
     const board = jobsPostedBy(STARTING_LOCATION, "job-board").map((j) => j.id);
     expect(board).toEqual([STICKS, TIMBER, WOLVES]);
   });
@@ -54,7 +54,7 @@ describe("Pick up sticks", () => {
     expect(gather.opponents).toEqual([{ type: "tree", count: 1 }, { type: "wolf", count: 1, chancePercent: 10 }]);
   });
 
-  it(`is completed by a lone villager on every one of ${SEEDS} seeds, felling the tree for 30 to 36 timber: 5 XP and no damage with no wolf, 10 XP and the wolf beaten with one`, () => {
+  it(`is completed by a lone villager on every one of ${SEEDS} seeds, felling the tree for 30 to 36 pine logs: 5 XP and no damage with no wolf, 10 XP and the wolf beaten with one`, () => {
     expect(VILLAGER_TREE).toEqual({ min: 30, max: 36 });
     expect([XP, XP_WITH_WOLF]).toEqual([5, 10]);
     let wolves = 0;
@@ -64,9 +64,9 @@ describe("Pick up sticks", () => {
       if (wolf) wolves++;
       expect(result.outcome, seed).toBe("complete");
       expect(result.dead, seed).toEqual([]);
-      expect(result.rewards.map((r) => r.material), seed).toEqual(["timber"]);
-      expect(rewardOf(result, "timber"), seed).toBeGreaterThanOrEqual(VILLAGER_TREE.min);
-      expect(rewardOf(result, "timber"), seed).toBeLessThanOrEqual(VILLAGER_TREE.max);
+      expect(result.rewards.map((r) => r.material), seed).toEqual(["pine-logs"]);
+      expect(rewardOf(result, "pine-logs"), seed).toBeGreaterThanOrEqual(VILLAGER_TREE.min);
+      expect(rewardOf(result, "pine-logs"), seed).toBeLessThanOrEqual(VILLAGER_TREE.max);
       expect(result.xp, seed).toEqual([{ heroId: "villager-1", xp: wolf ? XP_WITH_WOLF : XP }]);
       const health = result.health[0]?.health ?? 0;
       if (wolf) expect(health, seed).toBeLessThan(lone[0]?.stats.maxHealth ?? 0);
@@ -85,7 +85,7 @@ describe("Pick up sticks", () => {
       expect(result.dead, seed).toEqual([]);
       expect(result.health[0]?.health, seed).toBeGreaterThan(0);
       expect(result.xp, seed).toEqual([{ heroId: "villager-1", xp: XP_WITH_WOLF }]);
-      expect(rewardOf(result, "timber"), seed).toBeGreaterThanOrEqual(VILLAGER_TREE.min);
+      expect(rewardOf(result, "pine-logs"), seed).toBeGreaterThanOrEqual(VILLAGER_TREE.min);
       // The wolf is down before the tree is touched.
       const downs = timeline.events.flatMap((e) => (e.kind === "unit-down" ? [e.unitId] : []));
       expect(downs, seed).toEqual(["s0-wolf-1", "s0-tree-1"]);
@@ -94,7 +94,7 @@ describe("Pick up sticks", () => {
   });
 
   for (const abilityId of FORCED) {
-    it(`cannot be failed by forcing the villager to ${abilityId} every turn: with its wolf on every one of ${SEEDS} seeds it is the same run, for the same timber`, () => {
+    it(`cannot be failed by forcing the villager to ${abilityId} every turn: with its wolf on every one of ${SEEDS} seeds it is the same run, for the same pine logs`, () => {
       for (const seed of seeds) {
         const result = forcedEveryTurn(withWolf.id, "villager", abilityId, seed);
         // A chop or a mine with the wolf in reach has no target and is dropped (Issue-341), and the tree's roll is its own (decision 0058).
@@ -106,11 +106,11 @@ describe("Pick up sticks", () => {
 
   it("pays for the next villager in one run, at its worst roll", () => {
     const villager = MILLBROOK_RECRUITS.find((r) => r.unitType === "villager");
-    expect(villager?.cost).toEqual([{ material: "timber", amount: VILLAGER_COST }]);
+    expect(villager?.cost).toEqual([{ material: "pine-logs", amount: VILLAGER_COST }]);
     expect(VILLAGER_TREE.min).toBeGreaterThanOrEqual(VILLAGER_COST);
   });
 
-  it(`brings a hero who cannot cut wood nothing but the XP: a lone fighter or miner completes it with no timber, on ${SEEDS} seeds`, () => {
+  it(`brings a hero who cannot cut wood nothing but the XP: a lone fighter or miner completes it with no pine logs, on ${SEEDS} seeds`, () => {
     for (const unitType of ["fighter", "miner"] as const) {
       for (const seed of seeds) {
         const { result } = replay(snapshot(STICKS, [hero("h", unitType)]), seed, []);

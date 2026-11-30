@@ -154,8 +154,8 @@ const amountOf = (cost, material) => cost.find((c) => c.material === material).a
 const priced = (cost) => cost.map((c) => `${c.amount} ${c.material}`).join(" and ");
 const recruitAt = (unitType) => location(at).recruits.find((r) => r.unitType === unitType);
 // What each costs a camp with a hero alive: a villager is free only when none is.
-const villagerTimber = amountOf(recruitCost(recruitAt("villager"), 1), "timber");
-const fighterOre = amountOf(recruitCost(recruitAt("fighter"), 1), "ore");
+const villagerTimber = amountOf(recruitCost(recruitAt("villager"), 1), "pine-logs");
+const fighterOre = amountOf(recruitCost(recruitAt("fighter"), 1), "copper-ore");
 const [mineFirst, mineSecond] = FACILITIES.mine.levels;
 const mineStone = amountOf(mineSecond.cost, "stone");
 
@@ -198,8 +198,10 @@ check(!joined.errors && joinedPlayer?.id && joinedPlayer.name === joinedPlayer.i
 
 /** The success's field of a mutation's answer, or null when the hub refused it. */
 const success = (reply, mutation, field) => (reply.data?.[mutation]?.__typename === `${mutation[0].toUpperCase()}${mutation.slice(1)}Success` ? reply.data[mutation][field] : null);
+/** The engine's value behind a schema enum value: `PINE_LOGS` is `pine-logs` (docs/standards/graphql.md, rule 4). */
+const engineValue = (value) => value.toLowerCase().replaceAll("_", "-");
 /** The engine's spelling of the schema's enum values, to compare what the hub answered with what the engine computes. */
-const engineRewards = (rewards) => rewards.map((r) => ({ material: r.material.toLowerCase(), amount: r.amount }));
+const engineRewards = (rewards) => rewards.map((r) => ({ material: engineValue(r.material), amount: r.amount }));
 
 // A permanent environment's test user keeps its records between runs, and a
 // stack's keeps them between pushes, so an adventure left open by a run that
@@ -261,17 +263,17 @@ if (startingCamp.livingHeroes === 0) {
 } else {
   console.log(`the test user already has ${startingCamp.livingHeroes} living hero(es) at ${at}; checking the refusal only`);
 }
-// A fighter costs ore (Issue-82). Ore comes only from the mine's job,
+// A fighter costs copper ore (Issue-82). Copper ore comes only from the mine's job,
 // whose run below spends it on a fighter at once, so a camp starts each run
 // short of it and the fighter is refused with what is short; a run that
-// failed between the ore and the fighter leaves the ore, and the next skips it.
-const oreAtStart = (await graphql(token, `{ me { camps { location holdings { material balance } } } }`)).data?.me?.camps?.find((c) => c.location === at)?.holdings?.find((h) => h.material === "ORE")?.balance ?? 0;
+// failed between the copper ore and the fighter leaves the copper ore, and the next skips it.
+const oreAtStart = (await graphql(token, `{ me { camps { location holdings { material balance } } } }`)).data?.me?.camps?.find((c) => c.location === at)?.holdings?.find((h) => h.material === "COPPER_ORE")?.balance ?? 0;
 if (oreAtStart < fighterOre) {
   const fighter = await graphql(token, `mutation($id: UUID!) { recruitHero(input: { location: "${at}", unitType: FIGHTER, requestId: $id }) { ${recruitFields} } }`, { id: crypto.randomUUID() });
   const refused = fighter.data?.recruitHero;
-  check(!fighter.errors && refused?.__typename === "InsufficientResources" && refused.short?.[0]?.material === "ORE" && refused.short[0].amount === fighterOre, `a fighter is refused for want of ore, as data: ${JSON.stringify(refused)} (${fighter.ms} ms)`);
+  check(!fighter.errors && refused?.__typename === "InsufficientResources" && refused.short?.[0]?.material === "COPPER_ORE" && refused.short[0].amount === fighterOre, `a fighter is refused for want of copper ore, as data: ${JSON.stringify(refused)} (${fighter.ms} ms)`);
 } else {
-  console.log(`the test user holds ${oreAtStart} ore from an earlier run; not checking the fighter's refusal`);
+  console.log(`the test user holds ${oreAtStart} copper ore from an earlier run; not checking the fighter's refusal`);
 }
 
 // Retirement (Issue-98), on a sandbox stack only: retire the living villager,
@@ -307,8 +309,8 @@ if (sandbox) {
   check(regranted.status === 200 && regranted.body.repeated === true && regranted.body.credited?.length === 0 && hideOf(regranted.body) === hideOf(granted.body), `a repeat of the grant credits nothing and leaves ${hideOf(granted.body)} hide`);
 }
 
-// A job (Issue-113, Issue-114): "Timber from the near woods" with the living
-// villager, the snapshot stamped with the deploy's version. Timber rather
+// A job (Issue-113, Issue-114): "Pine logs from the near woods" with the living
+// villager, the snapshot stamped with the deploy's version. Pine logs rather
 // than "Pick up sticks", the first job, because a lone villager clears it on
 // every seed too, and it also runs a fight and credits two materials on the
 // server; the wolves kill a lone villager on every seed (decision 0031).
@@ -321,7 +323,7 @@ const startFields = `__typename ... on Error { message } ... on AdventureOpen { 
 const startMutation = `mutation($requestId: UUID!, $heroIds: [ID!]!) { startAdventure(input: { requestId: $requestId, location: "${at}", jobId: "${job}", heroIds: $heroIds }) { ${startFields} ... on StartAdventureSuccess { adventure { id seed } } } }`;
 const startId = crypto.randomUUID();
 const start = await graphql(token, startMutation, { requestId: startId, heroIds: [party.id] });
-check(!start.errors && success(start, "startAdventure", "adventure")?.id, `startAdventure set out on the timber job: ${JSON.stringify(start.data)} (${start.ms} ms)`);
+check(!start.errors && success(start, "startAdventure", "adventure")?.id, `startAdventure set out on the pine logs job: ${JSON.stringify(start.data)} (${start.ms} ms)`);
 const { id, seed } = success(start, "startAdventure", "adventure");
 
 const open = await graphql(token, `{ me { openAdventure { id seed location version job { id name } snapshot { version jobId heroes { heroId unitType name spriteSet level stats { maxHealth speed damage traits { trait level } } } } } } }`);
@@ -426,19 +428,19 @@ check(replayed.snapshot.heroes.length === 1 && replayed.snapshot.heroes[0].heroI
 check(replays.data.replaysOf.every((r, i, all) => i === 0 || all[i - 1].settledAt >= r.settledAt) && replays.data.replaysOf.length <= 20, `the list is newest first and holds at most 20`);
 check(!JSON.stringify(replays.data).includes(current.data.me.id), `nothing in it names the player`);
 
-// Paid recruitment (Issue-82): the timber run pays for a second villager,
-// its timber debited while the first lives. It is retired at once, on every
+// Paid recruitment (Issue-82): the pine logs run pays for a second villager,
+// its pine logs debited while the first lives. It is retired at once, on every
 // stack, so dev's test user never fills its hall.
 const paid = await graphql(token, recruitMutation, { id: crypto.randomUUID() });
 const bought = success(paid, "recruitHero", "hero");
 check(!paid.errors && bought?.status === "ALIVE", `recruitHero sold a second villager, ${bought?.name}, while one lives: ${JSON.stringify(paid.data)} (${paid.ms} ms)`);
 const paidFor = (await graphql(token, heroQuery)).data?.me;
-check(balance(paidFor, "TIMBER") === balance(unchanged, "TIMBER") - villagerTimber, `the camp paid ${villagerTimber} timber for it: ${balance(unchanged, "TIMBER")} to ${balance(paidFor, "TIMBER")}`);
+check(balance(paidFor, "PINE_LOGS") === balance(unchanged, "PINE_LOGS") - villagerTimber, `the camp paid ${villagerTimber} pine logs for it: ${balance(unchanged, "PINE_LOGS")} to ${balance(paidFor, "PINE_LOGS")}`);
 const retireShort = `mutation($id: ID!) { retireHero(input: { heroId: $id }) { __typename ... on RetireHeroSuccess { hero { status } } } }`;
 const dismissed = await graphql(token, retireShort, { id: bought.id });
 check(success(dismissed, "retireHero", "hero")?.status === "RETIRED", `the paid villager retired, leaving the hall as it was (${dismissed.ms} ms)`);
 
-// Building (Issue-93): the mine's first level costs what one timber run brings.
+// Building (Issue-93): the mine's first level costs what one pine logs run brings.
 // The test user keeps its camp from run to run, so a run that cannot pay yet
 // checks the refusal, the run that can builds it, and every run after checks
 // that a repeat charges nothing and that the mine's second level is refused
@@ -478,9 +480,9 @@ if (mineLevel(campBefore) === 0 && mineFirst.cost.some((c) => stockOf(campBefore
   }
 }
 
-// The mine's first job (Issue-133): "Ore from the hill" is posted by the
+// The mine's first job (Issue-133): "Copper ore from the hill" is posted by the
 // mine, so it is refused while the camp has none; once the mine is built,
-// which is the second run on a new stack, the villager brings home the ore
+// which is the second run on a new stack, the villager brings home the copper ore
 // that pays for a fighter, retired at once so the hall never fills.
 const oreJob = JOBS["ore-from-the-hill"].id;
 const snapshotFields = `snapshot { version jobId heroes { heroId unitType name spriteSet level stats { maxHealth speed damage traits { trait level } } } }`;
@@ -500,12 +502,12 @@ if (mineLevel(atMine) === 0) {
   const oreResult = success(settled, "submitAdventure", "adventure")?.result;
   check(!settled.errors && oreResult?.outcome === "COMPLETE" && sorted(engineRewards(oreResult.rewards)) === sorted(expectedOre.rewards), `the villager came home from the hill: ${sorted(oreResult?.rewards ?? [])} (${settled.ms} ms)`);
   const withOre = campIn((await graphql(token, facilitiesQuery)).data?.me);
-  check(stockOf(withOre, "ORE") >= fighterOre, `the camp holds ${stockOf(withOre, "ORE")} ore, enough for a fighter`);
+  check(stockOf(withOre, "COPPER_ORE") >= fighterOre, `the camp holds ${stockOf(withOre, "COPPER_ORE")} copper ore, enough for a fighter`);
   const hired = await graphql(token, `mutation($id: UUID!) { recruitHero(input: { location: "${at}", unitType: FIGHTER, requestId: $id }) { ${recruitFields} } }`, { id: crypto.randomUUID() });
   const fighter = success(hired, "recruitHero", "hero");
-  check(!hired.errors && fighter?.unitType === "FIGHTER" && fighter.status === "ALIVE", `recruitHero sold a fighter for the ore: ${JSON.stringify(hired.data)} (${hired.ms} ms)`);
+  check(!hired.errors && fighter?.unitType === "FIGHTER" && fighter.status === "ALIVE", `recruitHero sold a fighter for the copper ore: ${JSON.stringify(hired.data)} (${hired.ms} ms)`);
   const paidOre = campIn((await graphql(token, facilitiesQuery)).data?.me);
-  check(stockOf(paidOre, "ORE") === stockOf(withOre, "ORE") - fighterOre, `the camp paid ${fighterOre} ore for it: ${stockOf(withOre, "ORE")} to ${stockOf(paidOre, "ORE")}`);
+  check(stockOf(paidOre, "COPPER_ORE") === stockOf(withOre, "COPPER_ORE") - fighterOre, `the camp paid ${fighterOre} copper ore for it: ${stockOf(withOre, "COPPER_ORE")} to ${stockOf(paidOre, "COPPER_ORE")}`);
   const letGo = await graphql(token, retireShort, { id: fighter.id });
   check(success(letGo, "retireHero", "hero")?.status === "RETIRED", `the fighter retired, leaving the hall as it was (${letGo.ms} ms)`);
 }
