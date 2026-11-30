@@ -1,9 +1,9 @@
 /* eslint-disable */
+import type { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-node/core';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
-import type { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-node/core';
 /** How an adventure ended, the engine's `AdventureOutcome`: complete; retreat, ordered or forced by a time limit; defeat, the whole party down. */
 export type AdventureOutcome =
   | 'COMPLETE'
@@ -105,7 +105,7 @@ export type RetireHeroInput = {
   readonly heroId: string | number;
 };
 
-/** How a stage ended, the engine's `StageEnding`: DONE for travel and arrive; the rest are a battle's. */
+/** How a stage ended, the engine's `StageEnding`: DONE for travel, a beat and arrive; the rest are a battle's. */
 export type StageEnding =
   | 'DONE'
   | 'LOSS'
@@ -116,6 +116,7 @@ export type StageEnding =
 /** What a stage of a job is, the engine's `StageKind`. */
 export type StageKind =
   | 'ARRIVE'
+  | 'BEAT'
   | 'FIGHT'
   | 'GATHER'
   | 'TRAVEL';

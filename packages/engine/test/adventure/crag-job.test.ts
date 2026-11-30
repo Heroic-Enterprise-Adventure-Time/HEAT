@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { JOBS, jobsPostedBy, replay, type UnitType } from "../../src/index.js";
-import { battleStage, CRAG, haul, HIGHCRAG, HIGHCRAG_RECRUITS, ORE, party, rewardOf, SEEDS, seeds, snapshot } from "./helpers.js";
+import { CRAG, haul, HIGHCRAG, HIGHCRAG_RECRUITS, ORE, party, rewardOf, SEEDS, seeds, snapshot } from "./helpers.js";
 
 // Highcrag's one board job (Issue-351, decision 0059): the mine's first job
 // on another hill, for the parties Highcrag can field, which are miners and
@@ -9,7 +9,6 @@ import { battleStage, CRAG, haul, HIGHCRAG, HIGHCRAG_RECRUITS, ORE, party, rewar
 // completes without dying, and one run of it pays for a fighter.
 
 const crag = JOBS[CRAG];
-const gather = battleStage(crag, "gather");
 /** What a party with a miner brings home from the two veins: each vein's drop at mining 2. */
 const MINERS_ORE = haul("ore-vein", 2, 2);
 
@@ -32,8 +31,7 @@ describe("Ore from the crag", () => {
 
   it("has the stages, the pay and the bonus of the mine's first job, and grants nothing", () => {
     expect(crag.stages).toEqual(JOBS[ORE].stages);
-    expect(crag.stages.map((s) => s.kind)).toEqual(["travel", "gather", "fight", "arrive"]);
-    expect(gather.opponents).toEqual([{ type: "ore-vein", count: 2 }]);
+    expect(crag.stages.map((s) => s.kind)).toEqual(["gather", "beat", "gather", "beat", "fight", "arrive"]);
     expect(crag.pay).toEqual([]);
     expect(crag.bonusXp).toBe(JOBS[ORE].bonusXp);
     expect(crag.grants).toBeUndefined();

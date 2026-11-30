@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BEAT,
   cartCapacity,
   FACILITIES,
   type FacilityKind,
@@ -15,12 +16,14 @@ import {
   STARTING_LOCATION,
   warehouseCapacity,
 } from "../../src/index.js";
-import { CARAVAN, GOBLINS, haul, HIGHCRAG, LUMBER, named, ORE, party, played, RECRUITED_TYPES, rewardOf, ROAD, SEAM, SEEDS, STAND, villagers } from "./helpers.js";
+import { CARAVAN, GOBLINS, haul, HIGHCRAG, LUMBER, named, ORE, party, played, RECRUITED_TYPES, rewardOf, ROAD, SEAM, SEEDS, STAND } from "./helpers.js";
 
 // Millbrook's second levels (Issue-357, decision 0059): the mine, the lumber
 // camp and the caravan hub each gain a level that costs stone, which only
 // Highcrag has. The mine's and the lumber camp's each post a job of their
-// own, which needs that level to start; the hub's gives a cart of 200.
+// own, which needs that level to start; the hub's gives a cart of 200. Both
+// jobs are in decision 0069's shape since Issue-475: two gathers with a beat
+// between, the second the larger.
 
 /** The facilities that gain a second level, and what it costs. */
 const SECOND_LEVELS: readonly { readonly kind: FacilityKind; readonly cost: readonly { material: string; amount: number }[] }[] = [
@@ -99,21 +102,44 @@ const PARTIES = {
   lumberjackAndFighter: party("lumberjack", "fighter"),
   lumberjackFighterAndRanger: party("lumberjack", "fighter", "ranger"),
   lumberjackAndTwoFighters: party("lumberjack", "fighter", "fighter"),
-  fourVillagers: villagers(4),
 };
 /** Each type Millbrook recruits, alone, which both jobs defeat or nearly so. */
 const LONE = Object.fromEntries(RECRUITED_TYPES.map((type) => [type, party(type)] as const));
 const lone = (type: string) => must(LONE[type], `a lone ${type}`);
-const EVERY_PARTY: readonly (readonly SnapshotHero[])[] = [...Object.values(PARTIES), ...Object.values(LONE)];
+
+/**
+ * The parties each job's tests play, which the test of its time limit reads
+ * again, so that it plays nothing the job's tests have not (Issue-482). The
+ * content's test plays every job at its largest roll for one villager and
+ * four, against its time limits, beside this.
+ */
+const SEAM_PARTIES: readonly (readonly SnapshotHero[])[] = [
+  ...RECRUITED_TYPES.filter((t) => t !== "ranger").map(lone),
+  PARTIES.minerAndFighter,
+  PARTIES.minerAndKnight,
+  PARTIES.minerFighterAndRanger,
+  PARTIES.fighterRangerAndTwoVillagers,
+  PARTIES.minerAndRanger,
+];
+const STAND_PARTIES: readonly (readonly SnapshotHero[])[] = [
+  ...RECRUITED_TYPES.map(lone),
+  PARTIES.lumberjackFighterAndRanger,
+  PARTIES.lumberjackAndTwoFighters,
+  PARTIES.fighterRangerAndTwoVillagers,
+  PARTIES.lumberjackAndFighter,
+];
 const has = (heroes: readonly SnapshotHero[], type: string) => heroes.some((h) => h.unitType === type);
 
 describe("The deep seam", () => {
   const job = JOBS[SEAM];
 
-  it("is four veins or five with two goblin rock throwers behind them, in one gather", () => {
-    expect(job.stages.map((s) => s.kind)).toEqual(["travel", "gather", "arrive"]);
-    const gather = job.stages[1];
-    expect(gather?.kind === "gather" && gather.opponents).toEqual([{ type: "ore-vein", count: { min: 4, max: 5 } }, { type: "goblin-rock-thrower", count: 2 }]);
+  it("is two veins with a goblin rock thrower, a beat, and two veins or three with two more: four veins or five in all", () => {
+    expect(job.stages).toEqual([
+      { kind: "gather", opponents: [{ type: "ore-vein", count: 2 }, { type: "goblin-rock-thrower", count: 1 }], timeLimitMs: 90_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "ore-vein", count: { min: 2, max: 3 } }, { type: "goblin-rock-thrower", count: 2 }], timeLimitMs: 180_000 },
+      { kind: "arrive" },
+    ]);
     expect(job.pay).toEqual([]);
   });
 
@@ -151,10 +177,13 @@ describe("The deep seam", () => {
 describe("The old-growth stand", () => {
   const job = JOBS[STAND];
 
-  it("is four trees and two bandits, in one gather", () => {
-    expect(job.stages.map((s) => s.kind)).toEqual(["travel", "gather", "arrive"]);
-    const gather = job.stages[1];
-    expect(gather?.kind === "gather" && gather.opponents).toEqual([{ type: "tree", count: 4 }, { type: "bandit", count: 2 }]);
+  it("is two trees with a bandit, a beat, and two trees with a bandit and a wolf: four trees in all", () => {
+    expect(job.stages).toEqual([
+      { kind: "gather", opponents: [{ type: "tree", count: 2 }, { type: "bandit", count: 1 }], timeLimitMs: 90_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "tree", count: 2 }, { type: "bandit", count: 1 }, { type: "wolf", count: 1 }], timeLimitMs: 180_000 },
+      { kind: "arrive" },
+    ]);
     expect(job.pay).toEqual([]);
   });
 
@@ -184,9 +213,9 @@ describe("The old-growth stand", () => {
 });
 
 describe("both second levels' jobs", () => {
-  it(`never run a gather out, for any party of this file, on ${SEEDS} seeds`, () => {
-    for (const id of [SEAM, STAND]) {
-      for (const heroes of EVERY_PARTY) {
+  it(`never run a gather out, for any party their tests play, on ${SEEDS} seeds`, () => {
+    for (const [id, parties] of [[SEAM, SEAM_PARTIES], [STAND, STAND_PARTIES]] as const) {
+      for (const heroes of parties) {
         for (const { seed, result } of played(id, heroes)) {
           for (const stage of result.stages) expect(stage.ended, `${id} ${named(heroes)} ${seed}`).not.toBe("timeout");
         }

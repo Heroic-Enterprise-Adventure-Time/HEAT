@@ -121,6 +121,39 @@ export default tseslint.config(
     rules: { 'no-console': 'error' },
   },
 
+  // The playtest function is a sandbox stack's alone (decision 0067): dev and
+  // prod hold none of its code because nothing in the hub imports it, so the
+  // hub's bundle has none of it. The migrate function is every environment's,
+  // and its own (decision 0068): a migration reads a shape the hub no longer
+  // states. Each imports the hub; never the other way, nor each other.
+  {
+    files: ['packages/hub/src/**/*.ts'],
+    ignores: ['packages/hub/src/playtest/**', 'packages/hub/src/migrations/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['**/playtest/**', './playtest/**'], message: 'The playtest function is a sandbox stack\'s alone (decision 0067): the hub never imports it.' },
+            { group: ['**/migrations/**', './migrations/**'], message: 'The migrate function is the pipeline\'s alone (decision 0068): the hub never imports it.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/hub/src/playtest/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['**/migrations/**'], message: 'The migrate function is the pipeline\'s alone (decision 0068).' }] }],
+    },
+  },
+  {
+    files: ['packages/hub/src/migrations/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['**/playtest/**'], message: 'The playtest function is a sandbox stack\'s alone (decision 0067).' }] }],
+    },
+  },
+
   // The client: every one of Angular's component rules, and every one of its
   // template rules for templates in .html files and, through the processor,
   // inline ones (docs/standards/angular.md).

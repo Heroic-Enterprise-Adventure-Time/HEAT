@@ -174,6 +174,11 @@ function inFight(battle: LessonBattle): boolean {
   return battle.outcome === null && battle.stageKind === 'fight' && battle.timeLimitMs !== null;
 }
 
+/** Whether the party is in a beat between two fights or gathers, where a retreat is certain (decision 0069), the run not over. */
+function inBeat(battle: LessonBattle): boolean {
+  return battle.outcome === null && battle.stageKind === 'beat';
+}
+
 /** Whether a hero of the party is down or badly hurt (`BADLY_HURT_SHARE`). */
 function inTrouble(battle: LessonBattle): boolean {
   return battle.party.some((hero) => hero.health <= hero.maxHealth * BADLY_HURT_SHARE);
@@ -220,9 +225,10 @@ export const LESSONS = [
     doneBy: (event) => event.kind === 'retreat',
     // Nothing in the player's data says a retreat was ordered.
     alreadyTrue: null,
-    // Only while a retreat is the right order, since it costs the job's pay and cannot be practised (decision 0066).
+    // Only while a retreat is the right order, since it costs the job's pay and cannot be practised (decision 0066):
+    // in a fight, and in the beat after one, where it is certain (decision 0069).
     prompt: ({ battle }) =>
-      battle && inFight(battle) && battle.order === 'press-on' && inTrouble(battle)
+      battle && (inFight(battle) || inBeat(battle)) && battle.order === 'press-on' && inTrouble(battle)
         ? { line: 'The party is in trouble. A retreat keeps what dropped.', trail: [TARGET.retreat()] }
         : null,
   },

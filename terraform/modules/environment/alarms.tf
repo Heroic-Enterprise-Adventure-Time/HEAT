@@ -1,5 +1,5 @@
 # The environment's alarms: one topic the owner's address is subscribed to,
-# three alarms per function, on errors, throttles and duration, and the
+# three alarms per function with routes, on errors, throttles and duration, and the
 # conflict alarms, one on the Conflicts the hub answers and two on each table
 # (decision 0040). Created only where the root names an address (dev and
 # prod); a sandbox stack passes null and gets none, since nobody is on call
@@ -25,8 +25,13 @@ locals {
   alarms_enabled = var.alarm_email != null
 
   # Keyed by function name only where alarms are on, so a sandbox stack
-  # plans no alarm resources at all.
-  alarmed_functions = local.alarms_enabled ? var.functions : {}
+  # plans no alarm resources at all. Only a function with routes is alarmed:
+  # one with none, migrate, is invoked by the pipeline alone, whose step goes
+  # red on its error or throttle, and its duration over one invocation per
+  # deploy cannot meet the alarm's two periods of three (decision 0068; the
+  # owner, 2026-11-29). It also keeps dev and prod at eight alarms, inside
+  # CloudWatch's free tier.
+  alarmed_functions = local.alarms_enabled ? local.routed_functions : {}
 
   # The same for the two tables, whose metrics name them.
   alarmed_tables = local.alarms_enabled ? {

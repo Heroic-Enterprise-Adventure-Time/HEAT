@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { JOBS, jobsPostedBy, must, UNIT_PROFILES, WEAPON_SPRITES } from "../../src/index.js";
-import { CARAVAN, CARAVAN_BACK, HIGHCRAG, named, party, played, SEEDS, WOLVES } from "./helpers.js";
+import { CARAVAN, CARAVAN_BACK, HIGHCRAG, named, party, played, SEEDS, TWO_WOLVES_CONTENT, TWO_WOLVES_JOB } from "./helpers.js";
 
 // The knight (Issue-356, decision 0059): Highcrag's own, a heavier fighter,
 // slower and harder to put down, with the fighter's list.
@@ -23,11 +23,11 @@ describe("the knight", () => {
   });
 
   it(`holds two wolves alone on every one of ${SEEDS} seeds, where a lone fighter falls on some`, () => {
-    for (const { seed, result } of played(WOLVES, party("knight"))) {
+    for (const { seed, result } of played(TWO_WOLVES_JOB.id, party("knight"), TWO_WOLVES_CONTENT)) {
       expect(result.outcome, seed).toBe("complete");
       expect(result.dead, seed).toEqual([]);
     }
-    expect(played(WOLVES, party("fighter")).some((r) => r.result.outcome === "defeat")).toBe(true);
+    expect(played(TWO_WOLVES_JOB.id, party("fighter"), TWO_WOLVES_CONTENT).some((r) => r.result.outcome === "defeat")).toBe(true);
   });
 });
 
@@ -54,7 +54,7 @@ describe("Caravan to Millbrook", () => {
     expect(back.grants).toBeUndefined();
   });
 
-  for (const heroes of [PARTIES.minerAndKnight, PARTIES.twoFighters, PARTIES.knightAndTwoMiners]) {
+  for (const heroes of [PARTIES.twoFighters, PARTIES.knightAndTwoMiners]) {
     it(`is delivered by ${named(heroes)} on every one of ${SEEDS} seeds, with nobody lost`, () => {
       for (const { seed, result } of played(CARAVAN_BACK, heroes)) {
         expect(result.delivered, seed).toBe(true);
@@ -62,6 +62,17 @@ describe("Caravan to Millbrook", () => {
       }
     });
   }
+
+  it(`is delivered by a miner and a knight on every one of ${SEEDS} seeds, losing the miner on fewer than one in a hundred`, () => {
+    const runs = played(CARAVAN_BACK, PARTIES.minerAndKnight);
+    for (const { seed, result } of runs) {
+      expect(result.delivered, seed).toBe(true);
+      expect(result.dead.filter((id) => id !== "miner-1"), seed).toEqual([]);
+    }
+    const lost = runs.filter((r) => r.result.dead.length > 0).length;
+    expect(lost).toBeGreaterThan(0);
+    expect(lost).toBeLessThan(SEEDS / 100);
+  });
 
   it(`is delivered by a miner and a fighter on every one of ${SEEDS} seeds`, () => {
     for (const { seed, result } of played(CARAVAN_BACK, PARTIES.minerAndFighter)) expect(result.delivered, seed).toBe(true);

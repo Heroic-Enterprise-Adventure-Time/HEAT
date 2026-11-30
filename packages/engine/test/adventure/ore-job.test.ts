@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { FACILITIES, JOBS, jobsPostedBy, replay, STARTING_LOCATION } from "../../src/index.js";
-import { battleStage, haul, MILLBROOK_RECRUITS, ORE, party, rewardOf, SEEDS, seeds, snapshot, villagers } from "./helpers.js";
+import { BEAT, FACILITIES, JOBS, jobsPostedBy, replay, STARTING_LOCATION } from "../../src/index.js";
+import { haul, MILLBROOK_RECRUITS, ORE, party, rewardOf, SEEDS, seeds, snapshot, villagers } from "./helpers.js";
 
 // The mine's first job (Issue-133, decision 0031, with the hauls of decision
 // 0058): posted by the mine, not the job board, and one run of it by
-// villagers pays for a fighter, at its worst roll.
+// villagers pays for a fighter, at its worst roll. Decision 0069's shape
+// since Issue-475: the same two veins and wolf, a beat between each.
 
 const ore = JOBS[ORE];
-const gather = battleStage(ore, "gather");
 /** What villagers bring home from the two veins: each vein's drop at mining 1. */
 const VILLAGERS_ORE = haul("ore-vein", 1, 2);
 
@@ -20,9 +20,15 @@ describe("Ore from the hill", () => {
     expect(jobsPostedBy(STARTING_LOCATION, "job-board").map((j) => j.id)).not.toContain(ORE);
   });
 
-  it("gathers from 2 ore veins, then fights a wolf", () => {
-    expect(ore.stages.map((s) => s.kind)).toEqual(["travel", "gather", "fight", "arrive"]);
-    expect(gather.opponents).toEqual([{ type: "ore-vein", count: 2 }]);
+  it("breaks a vein, a beat, a vein, a beat, and fights a wolf", () => {
+    expect(ore.stages).toEqual([
+      { kind: "gather", opponents: [{ type: "ore-vein", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "ore-vein", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "fight", opponents: [{ type: "wolf", count: 1 }], timeLimitMs: 60_000 },
+      { kind: "arrive" },
+    ]);
     expect(ore.pay).toEqual([]);
   });
 

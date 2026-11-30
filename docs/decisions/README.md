@@ -16,6 +16,7 @@ One short record per significant decision: what was chosen, what was considered 
 10. What a record decides is stated in its Decision section. "Considered and not chosen" says why a thing was not chosen and decides nothing (the review of PR-358, Issue-292).
 11. A record whose decision is not yet built says so on its Status line as `Decided; not built: ...`, naming each issue that builds a part, and its index row reads `Decided`. When an issue builds its part, the line names it as `built by Issue-n` (rule 6; the review of PR-387, Issue-383).
 12. A record's "Facts checked" section keeps what it said when the decision was made. A fact that a later issue checks or measures, where the section said "not checked" or "not measured", goes into that issue's Amendment section (rule 9), and the original bullet stays as written (rule 5; the review of PR-456, Issue-451).
+13. A table of measured outcomes in a record's Decision section is part of what that Decision states. A later record that changes the job or the numbers the table measures either names the earlier record on its Amends line, the earlier record's Status line saying so (rule 6), or says in its own Decision that those tables are superseded (the review of PR-478, Issue-474).
 
 ## Why
 
@@ -71,7 +72,7 @@ The design and architecture documents say what is true now. They are edited as t
 | [0044](0044-angular-testing-library.md) | Angular Testing Library for the client's component specs | Decided |
 | [0045](0045-playwright-browser-smoke-test.md) | A Playwright smoke test of the page on every stack, its trace encrypted to a committed certificate | Decided, amended |
 | [0046](0046-downloaded-code-runs-in-a-job-with-no-role.md) | Downloaded code runs in a job that holds no role, and a test user's password crosses to it sealed | Decided, amended |
-| [0047](0047-actions-locked-by-a-workflow-lockfile.md) | Every action runs at the commit a workflow lockfile records, and the composite actions are referenced as `$/` | Decided |
+| [0047](0047-actions-locked-by-a-workflow-lockfile.md) | Every action runs at the commit a workflow lockfile records, and the composite actions are referenced as `$/` | Decided, amended |
 | [0048](0048-node-and-terraform-pinned-by-checksum.md) | Node and Terraform run at one exact release, checked against a pinned checksum, in every job | Decided, amended |
 | [0049](0049-checkup-findings-in-batches.md) | The checkup files its findings in batches, one per fixing pull request, and few candidates earn a rule | Decided |
 | [0050](0050-recent-adventures-and-replays-by-job.md) | Recent adventures as a feed item, replays by job as one sparse index | Decided, amended |
@@ -91,3 +92,6 @@ The design and architecture documents say what is true now. They are edited as t
 | [0064](0064-a-jobs-last-party-in-the-browser.md) | A job's last party is kept in the browser | Decided, amended |
 | [0065](0065-a-dialog-over-the-pages-regions.md) | A dialog over the page's regions, and the result of an adventure in one | Decided, amended |
 | [0066](0066-lessons-that-point-and-the-handbook.md) | Lessons that point, accomplished by doing, and the Handbook that lists them | Decided, amended |
+| [0067](0067-a-sandbox-stacks-grant-of-resources.md) | A sandbox stack's grant of resources, a function that dev and prod do not have | Decided |
+| [0068](0068-data-migrations-shipped-with-the-code.md) | Data migrations shipped with the code, and the rename of ore and timber that proves them | Decided, amended |
+| [0069](0069-jobs-that-grow-harder-with-a-beat-between-stages.md) | Jobs of easier stages that grow harder, with a beat between them where a retreat is certain | Decided, amended |

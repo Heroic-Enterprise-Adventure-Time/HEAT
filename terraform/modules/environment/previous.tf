@@ -31,7 +31,7 @@ data "aws_lambda_functions" "existing" {}
 
 locals {
   function_exists = {
-    for name in keys(var.functions) : name => contains(data.aws_lambda_functions.existing.function_names, "${var.name_prefix}-${name}")
+    for name in keys(local.functions) : name => contains(data.aws_lambda_functions.existing.function_names, "${var.name_prefix}-${name}")
   }
 }
 
@@ -60,7 +60,7 @@ locals {
   # apply publishes, and the deploy's version that runs there. A version
   # published before Issue-113 has no HEAT_VERSION and gives "".
   previous = {
-    for name in keys(var.functions) : name => (
+    for name in keys(local.functions) : name => (
       contains(keys(data.aws_lambda_function.previous), name) ? {
         version     = data.aws_lambda_function.previous[name].version
         app_version = try(data.aws_lambda_function.previous[name].environment[0].variables["HEAT_VERSION"], "")
@@ -76,7 +76,7 @@ locals {
 }
 
 resource "aws_lambda_alias" "previous" {
-  for_each = var.functions
+  for_each = local.functions
 
   name             = "previous"
   description      = "The deploy before the current one, which verifies the adventures it issued (decision 0030)."

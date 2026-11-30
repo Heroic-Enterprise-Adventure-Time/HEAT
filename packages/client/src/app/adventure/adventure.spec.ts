@@ -149,9 +149,13 @@ const resultDialog = (title: string) => screen.findByRole('dialog', { name: titl
 const abilities = (hero: string) => within(screen.getByRole('group', { name: `${hero} next action` }));
 /** A hero's item in the party, which holds what it will do next. */
 const heroItem = (hero: string) => within(itemHolding('Party', 'group', `${hero} next action`));
-/** Why the ability buttons wait while the party travels: what the page says of where the party is, since it lists no stages (Issue-339). */
-const ON_THE_ROAD = 'On the road: abilities are for a fight or a gather.';
-const onTheRoad = () => screen.getByText(ON_THE_ROAD);
+/**
+ * Why the ability buttons wait in a beat: what the page says of where the
+ * party is, since it lists no stages (Issue-339). The timber job's first beat
+ * is from about 6 s to about 9 s on the spec's seed (decision 0069).
+ */
+const BETWEEN_FIGHTS = 'Between fights: abilities are for a fight or a gather.';
+const betweenFights = () => screen.getByText(BETWEEN_FIGHTS);
 /** The villager's chop, which can be used once the party is among the trees. */
 const chop = () => abilities('Wren').getByRole('button', { name: 'Chop' });
 /**
@@ -169,20 +173,23 @@ describe('Adventure', () => {
     expect(screen.queryByText(/^Stage \d/)).not.toBeInTheDocument();
     expect(textsOf(abilities('Wren').getAllByRole('button'))).toEqual(['Strike', 'Chop', 'Mine', 'Move up']);
     expect(textsOf(abilities('Wat').getAllByRole('button'))).toEqual(['Guard', 'Strike']);
+    // The job opens with a gather, so the buttons can be used from the start.
+    expect(chop()).toBeEnabled();
+    await run(7000);
     expect(chop()).toBeDisabled();
     // The reason is beside the disabled buttons, and each hero's group is described by it.
-    const wait = ON_THE_ROAD;
-    expect(onTheRoad()).toBeInTheDocument();
+    const wait = BETWEEN_FIGHTS;
+    expect(betweenFights()).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Wren next action' })).toHaveAccessibleDescription(wait);
 
-    await run(4100);
+    await run(3000);
     expect(chop()).toBeEnabled();
     expect(screen.queryByText(/^Stage \d/)).not.toBeInTheDocument();
     expect(screen.queryByText(wait)).not.toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Wren next action' })).not.toHaveAccessibleDescription();
   });
 
-  it('says what the party carries the moment an enemy falls, before the stage ends, and nothing until then (Issue-339)', async () => {
+  it('says what the party carries the moment an enemy falls, long before the run ends, and nothing until then (Issue-339)', async () => {
     const { run } = await renderAdventure(fakeGame());
     // The line is there before anything drops, so that the first drop is a change a screen reader speaks.
     expect(carryingLine()).toBeInTheDocument();
@@ -193,11 +200,10 @@ describe('Adventure', () => {
       for (let second = 0; second < 60 && carrying() === before; second++) await run(1000);
       return Number(/^Carrying (\d+) timber$/.exec(carrying() ?? '')?.[1]);
     };
-    // The first tree of two: its drop at a villager's woodcutting, with the second still standing and the stage under way.
+    // The first gather's tree: its drop at a villager's woodcutting, with the second gather's tree still to come.
     const first = await amountAfter(null);
     expect(first).toBeGreaterThanOrEqual(30);
     expect(first).toBeLessThanOrEqual(36);
-    expect(chop()).toBeEnabled();
     const both = await amountAfter(`Carrying ${first} timber`);
     expect(both - first).toBeGreaterThanOrEqual(30);
     expect(both - first).toBeLessThanOrEqual(36);
@@ -205,8 +211,8 @@ describe('Adventure', () => {
 
   it("queues a forced action until the hero's turn uses it, and logs it then", async () => {
     const { run, user } = await renderAdventure(fakeGame());
-    // By 7 s the villager has stepped up to the front line, where the trees are in reach.
-    await run(7000);
+    // By 11 s, in the second gather, the villager stands on the front line, where the tree is in reach.
+    await run(11_000);
     await user.click(abilities('Wren').getByRole('button', { name: 'Chop' }));
     expect(await heroItem('Wren').findByText('Next: Chop')).toBeInTheDocument();
     expect(abilities('Wren').getByRole('button', { name: 'Chop' })).toHaveAttribute('aria-pressed', 'true');
@@ -230,9 +236,11 @@ describe('Adventure', () => {
 
   it('pauses, and runs at the speed picked', async () => {
     const { run, user } = await renderAdventure(fakeGame());
+    await run(7000);
     await user.click(button('Pause'));
-    await run(1000);
-    expect(onTheRoad()).toBeInTheDocument();
+    // Paused in the beat, it is still between fights when the beat would have been over.
+    await run(3000);
+    expect(betweenFights()).toBeInTheDocument();
     // The button's name says its state, so it carries no pressed state beside it.
     expect(button('Resume')).not.toHaveAttribute('aria-pressed');
     await user.click(button('Resume'));
@@ -263,8 +271,10 @@ describe('Adventure', () => {
     scene.release();
     await run(4100);
     expect(chop()).toBeEnabled();
+    expect(scene.fed.length).toBeGreaterThan(0);
+    // Past the first gather and its beat, the second gather's clock waits for its tree to come on: nothing more happens until then.
+    await run(6000);
     expect(scene.fed.filter((e) => e.kind === 'battle-start')).toHaveLength(1);
-    // The fight's clock waits for the trees and their road to come on: nothing more happens until then.
     const fed = scene.fed.length;
     await run(3000);
     expect(scene.fed).toHaveLength(fed);
@@ -356,7 +366,7 @@ describe('Adventure', () => {
 
   it('resumes from the log saved in the browser, at the time it reached', async () => {
     const earlier = new AdventureRun(adventure.snapshot as AdventureSnapshot, adventure.seed);
-    earlier.advanceTo(8000);
+    earlier.advanceTo(11_000);
     saveRun('a1', { log: earlier.log, simTime: earlier.simTime });
     const scene = fakeBattleScene();
     await renderAdventure(fakeGame(), scene);
@@ -381,7 +391,6 @@ describe('Adventure', () => {
     await run(5000);
     expect(scene.resets).toEqual([]);
     expect(scene.frames).toBe(0);
-    expect(onTheRoad()).toBeInTheDocument();
     await scene.artArrives();
     await run(4100);
     expect(scene.resets).toMatchObject([{ field: { stage: 0 }, enter: true }]);
@@ -664,10 +673,10 @@ describe("the battle's lessons on the adventure's page (Issue-453)", () => {
   it("marks a hero's abilities only while they can be used, and Retreat", async () => {
     const { run, lessons } = await renderAdventure(fakeGame());
     lessons.prompt.set({ id: 'force-an-action', line: "Pick a hero's next action.", trail: [TARGET.abilities('h2')] });
-    await run(0);
-    // On the road the buttons wait, so the mark is on nothing.
+    await run(7000);
+    // In the beat the buttons wait, so the mark is on nothing.
     expect(screen.getByRole('group', { name: 'Wren next action' })).not.toHaveClass(LESSON_MARK);
-    await run(4100);
+    await run(3000);
     expect(screen.getByRole('group', { name: 'Wren next action' })).toHaveClass(LESSON_MARK);
     expect(screen.getByRole('group', { name: 'Wat next action' })).not.toHaveClass(LESSON_MARK);
     lessons.prompt.set({ id: 'retreat', line: 'The party is in trouble. A retreat keeps what dropped.', trail: [TARGET.retreat()] });
@@ -681,7 +690,8 @@ describe("the battle's lessons on the adventure's page (Issue-453)", () => {
     await user.click(button('Resume'));
     await user.click(button('2×'));
     expect(lessons.seen).toEqual([{ kind: 'playback' }, { kind: 'playback' }, { kind: 'playback' }]);
-    await run(4100);
+    // Two seconds at 2x are four on the adventure's clock, inside the first gather.
+    await run(2000);
     await user.click(abilities('Wren').getByRole('button', { name: 'Chop' }));
     await user.click(button('Press on'));
     await user.click(button('Retreat'));

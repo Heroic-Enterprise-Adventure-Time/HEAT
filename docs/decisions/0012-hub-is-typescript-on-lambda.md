@@ -1,6 +1,6 @@
 # 0012: The hub is TypeScript on Lambda, with Apollo Server and Pothos
 
-- **Status:** Decided; built: the hub by Issues 36 to 155, the API's shape by Issue-155 (decision 0038), the generated client and Apollo Angular by Issue-156 (2026-11-02)
+- **Status:** Decided; built: the hub by Issues 36 to 155, the API's shape by Issue-155 (decision 0038), the generated client and Apollo Angular by Issue-156 (2026-11-02); amended by 0067: on a sandbox stack alone, the playtest function authorizes a grant into the caller's own camp, outside the hub; amended by 0068, built by Issue-470: "no database migration step" below no longer stands, since a step after every apply runs the data migrations the code ships
 - **Date:** 2026-10-14, recorded 2026-10-15
 - **Supersedes:** 0004
 

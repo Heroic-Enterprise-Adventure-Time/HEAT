@@ -5,8 +5,11 @@ import { range } from "es-toolkit";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
+  ADVENTURE_CONTENT,
+  type AdventureContent,
   type AdventureTimeline,
   expandStages,
+  type Job,
   JOBS,
   LEVEL_XP,
   levelForXp,
@@ -26,7 +29,7 @@ import { AdventureDiscarded, AdventureSettled, AdventureVerifiable, Conflict, En
 import { startAdventure } from "../src/start.js";
 import { SETTLE_ATTEMPTS, submitAdventure } from "../src/submit.js";
 import { MemoryTimelines } from "../src/timelines.js";
-import { connected, player, putParty as putPartyAt, storedItem } from "./data.js";
+import { connected, player, putParty as putPartyAt, startOwnJob, storedItem } from "./data.js";
 import { locationKeys, playerKeys } from "./keys.js";
 import { cancelled, everyInterleaving, type Race, winnerBefore } from "./race.js";
 import { BAD_USER_INPUT, refusal } from "./refusal.js";
@@ -47,8 +50,9 @@ import { PREVIOUS_VERSION as previous, VERSION as version } from "./versions.js"
  * adventure gets.
  *
  * The outcomes are the engine's for these seeds, checked against `replay`
- * in each test rather than assumed: a fighter and a villager clear the
- * wolves unharmed, and a lone villager does not survive them.
+ * in each test rather than assumed: a fighter with two villagers clears
+ * the wolves with nobody lost on every seed, and a lone villager does not
+ * survive them.
  */
 
 let db: DynamoDBDocumentClient;
@@ -61,10 +65,15 @@ beforeAll(() => {
 
 const at = "millbrook";
 const wolves = JOBS["wolves-on-the-mill-road"];
-/** What the wolves job gives a hero that arrives: its two wolves' XP and its bonus (decision 0058). */
-const WOLVES_XP = 2 * MONSTERS.wolf.xp + wolves.bonusXp;
+/** What the wolves job gives a hero that arrives: its four wolves' XP and its bonus (decisions 0058 and 0069). */
+const WOLVES_XP = 4 * MONSTERS.wolf.xp + wolves.bonusXp;
+/** A party that clears the wolves job with nobody lost on every seed (`packages/engine/test/adventure/wolves-job.test.ts`). */
+const CLEARS: UnitType[] = ["fighter", "villager", "villager"];
 const timber = JOBS["timber-from-the-near-woods"];
 const sticks = JOBS["pick-up-sticks"];
+/** The first job as it was before Issue-475, its travel and then its tree: the tests' own, since no job of the content opens with a travel. */
+const TRAVEL_FIRST: Job = { ...sticks, id: "travel-then-sticks", stages: [{ kind: "travel", lengthMs: 4000 }, ...sticks.stages] };
+const TRAVEL_FIRST_CONTENT: AdventureContent = { ...ADVENTURE_CONTENT, jobs: { ...ADVENTURE_CONTENT.jobs, [TRAVEL_FIRST.id]: TRAVEL_FIRST } };
 
 /** Living heroes of the given unit types and a camp that counts them, with their sightings. */
 const putParty = (p: string, unitTypes: UnitType[]): Promise<Hero[]> => putPartyAt(db, tables, p, unitTypes, at);
@@ -99,7 +108,7 @@ async function cloth(p: string) {
 describe("a party that completes the job", () => {
   it("is paid, gains its XP and level, comes home, and is seen again", async () => {
     const p = player();
-    const heroes = await putParty(p, ["fighter", "villager"]);
+    const heroes = await putParty(p, CLEARS);
     const started = await start(p, heroes);
     const expected = replay(started.snapshot, started.seed, []).result;
     expect(expected.outcome).toBe("complete");
@@ -118,7 +127,7 @@ describe("a party that completes the job", () => {
     expect(await cloth(p)).toBe(10);
     expect(await storedItem(db, tables.player, playerKeys.ledger(p, started.adventureId, "credit#cloth"))).toMatchObject({ delta: 10, lost: 0 });
 
-    expect(WOLVES_XP).toBe(20);
+    expect(WOLVES_XP).toBe(30);
     const level = levelForXp(WOLVES_XP);
     expect(level).toBeGreaterThan(1);
     for (const hero of heroes) {
@@ -136,7 +145,7 @@ describe("a party that completes the job", () => {
 
   it("is put in its location's feed as it settles, by its public fields and with no owner, expiring a week later", async () => {
     const p = player();
-    const heroes = await putParty(p, ["fighter", "villager"]);
+    const heroes = await putParty(p, CLEARS);
     const started = await start(p, heroes);
     expect(await inFeed(started.adventureId)).toEqual([]);
     const now = new Date();
@@ -169,7 +178,7 @@ describe("a party that completes the job", () => {
 
   it("pays once when the same submit is repeated, and once when two race", async () => {
     const p = player();
-    const heroes = await putParty(p, ["fighter", "villager"]);
+    const heroes = await putParty(p, CLEARS);
     const first = await start(p, heroes);
     const timelines = new MemoryTimelines();
     const settled = await submitAdventure(repo, timelines, p, version, first.adventureId, []);
@@ -196,7 +205,8 @@ describe("a party that completes the job", () => {
    */
   async function lostSubmit(race: (p: string, adventureId: string, winner: () => Promise<unknown>) => Race): Promise<boolean> {
     const p = player();
-    const started = await start(p, await putParty(p, ["fighter"]));
+    // The timber job, which a lone fighter completes, so that the camp is paid.
+    const started = await start(p, await putParty(p, ["fighter"]), version, timber.id);
     const timelines = new MemoryTimelines();
     const late = race(p, started.adventureId, () => submitAdventure(repo, timelines, p, version, started.adventureId, []));
     const lost = await submitAdventure(late.repo, timelines, p, version, started.adventureId, []);
@@ -238,7 +248,7 @@ describe("a party that completes the job", () => {
 describe("the warehouse's cap", () => {
   it("credits up to the cap and records what it lost", async () => {
     const p = player();
-    const heroes = await putParty(p, ["fighter", "villager"]);
+    const heroes = await putParty(p, CLEARS);
     const cap = warehouseCapacity(1);
     await repo.setBalance(p, at, "cloth", cap - 4);
     const started = await start(p, heroes);
@@ -251,7 +261,7 @@ describe("the warehouse's cap", () => {
 
   it("credits nothing to a full warehouse and still settles", async () => {
     const p = player();
-    const heroes = await putParty(p, ["fighter", "villager"]);
+    const heroes = await putParty(p, CLEARS);
     const cap = warehouseCapacity(1);
     await repo.setBalance(p, at, "cloth", cap);
     const started = await start(p, heroes);
@@ -264,7 +274,7 @@ describe("the warehouse's cap", () => {
 
   it("reads again when a balance moves between the read and the write", async () => {
     const p = player();
-    const heroes = await putParty(p, ["fighter", "villager"]);
+    const heroes = await putParty(p, CLEARS);
     const started = await start(p, heroes);
     let moved = false;
     // A debit lands after settlement read the camp and before it wrote.
@@ -335,17 +345,21 @@ describe("what verifies an adventure", () => {
   it("settles with the timeline already stored, so the record and the replay agree", async () => {
     const p = player();
     const heroes = await putParty(p, ["fighter", "villager"]);
-    const started = await start(p, heroes);
-    // A retreat ordered at the start: the run ends at the first stage's end,
-    // paid nothing, and with no enemy down, no XP. Stored first, as a submit
-    // that lost its transaction would have left it.
+    // A job of the test's own that opens with a travel, as every job did
+    // before decision 0069 and none of the content does since Issue-475:
+    // stored timelines hold travels, and settling must still read one. A
+    // retreat ordered at the start ends the run at the travel's end, paid
+    // nothing, and with no enemy down, no XP.
+    const started = await startOwnJob(repo, p, at, TRAVEL_FIRST.id, heroes);
+    // Stored first, as a submit that lost its transaction would have left it.
     const retreat = [{ kind: "party" as const, acceptedAtSimTime: 0, order: "retreat" as const }];
-    const stored = replay(started.snapshot, started.seed, retreat);
+    const stored = replay(started.snapshot, started.seed, retreat, TRAVEL_FIRST_CONTENT);
     expect(stored.result.outcome).toBe("retreat");
+    expect(stored.result.stages.map((stage) => stage.kind)).toEqual(["travel"]);
     const timelines = new MemoryTimelines();
     await timelines.putIfAbsent(started.adventureId, JSON.stringify(stored.timeline));
 
-    const settled = await submitAdventure(repo, timelines, p, version, started.adventureId, []);
+    const settled = await submitAdventure(repo, timelines, p, version, started.adventureId, [], new Date(), TRAVEL_FIRST_CONTENT);
     expect(settled.result?.outcome).toBe("retreat");
     expect(settled.result?.credited).toEqual([]);
     for (const hero of heroes) expect((await repo.getHero(p, hero.id))?.xp).toBe(0);
@@ -386,8 +400,8 @@ describe("what dropped (decision 0058)", () => {
     const heroes = await putParty(p, ["villager", "villager"]);
     const started = await start(p, heroes, version, timber.id);
     const whole = replay(started.snapshot, started.seed, []).result;
-    // Ordered a moment before the last tree falls, so the stage's end makes the retreat certain: both trees are down, and the wolf is never met.
-    const at_ = must(whole.stages[1], "the gather stage").endedAtMs - 100;
+    // Ordered a moment before the last tree falls, in the second gather, so the stage's end makes the retreat certain: both trees are down, and the wolf is never met.
+    const at_ = must(whole.stages[2], "the second gather").endedAtMs - 100;
     const expected = replay(started.snapshot, started.seed, [{ kind: "party", acceptedAtSimTime: at_, order: "retreat" }]).result;
     expect(expected.outcome).toBe("retreat");
 
@@ -415,18 +429,18 @@ describe("what dropped (decision 0058)", () => {
   });
 
   it("credits the wolf's hide to a party with a ranger, a holding and a ledger entry of its own beside the cloth, and none to a party without one (Issue-340)", async () => {
-    // A wolf drops hide half the time, so the test passes a seed on which both of this job's wolves do:
+    // A wolf drops hide half the time, so the test passes a seed on which all four of this job's wolves do:
     // the roll is the wolf's own, from the seed, the stage and its id, whoever the heroes are.
     const seed = "hide";
     const p = player();
-    const heroes = await putParty(p, ["fighter", "ranger"]);
+    const heroes = await putParty(p, ["fighter", "ranger", "villager"]);
     const started = await start(p, heroes, version, wolves.id, seed);
     expect(started.seed).toBe(seed);
-    expect(started.snapshot.heroes.map((h) => h.stats.traits)).toEqual([[], [{ trait: "skinning", level: 1 }]]);
+    expect(started.snapshot.heroes.map((h) => h.stats.traits).slice(0, 2)).toEqual([[], [{ trait: "skinning", level: 1 }]]);
     const expected = replay(started.snapshot, started.seed, []).result;
     expect(expected.outcome).toBe("complete");
     const hide = must(expected.rewards.find((r) => r.material === "hide"), "the hide").amount;
-    expect(hide).toBe(2);
+    expect(hide).toBe(4);
 
     const settled = await submitAdventure(repo, new MemoryTimelines(), p, version, started.adventureId, []);
     expect(settled.result?.rewards).toEqual([...wolves.pay, { material: "hide", amount: hide }]);
@@ -440,7 +454,7 @@ describe("what dropped (decision 0058)", () => {
 
     // The same job on the same seed with a villager in the ranger's place: the wolves fall, and no hide is credited.
     const q = player();
-    const others = await putParty(q, ["fighter", "villager"]);
+    const others = await putParty(q, CLEARS);
     const without = await start(q, others, version, wolves.id, seed);
     expect(replay(without.snapshot, without.seed, []).result.outcome).toBe("complete");
     const paid = await submitAdventure(repo, new MemoryTimelines(), q, version, without.adventureId, []);

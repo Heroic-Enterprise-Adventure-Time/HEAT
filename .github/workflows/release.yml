@@ -199,7 +199,7 @@ jobs:
           path: dist/
 
       - name: Assume the plan role through GitHub's OIDC provider
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.1
         with:
           role-to-assume: arn:aws:iam::${{ env.ACCOUNT_ID }}:role/heat-prod-plan
           role-session-name: release-plan-prod
@@ -234,6 +234,10 @@ jobs:
     environment:
       name: prod
       url: ${{ steps.summary.outputs.site_url }}
+    # The migration step's outcome, which continue-on-error keeps from the
+    # job's conclusion: the tag job fails the run on it.
+    outputs:
+      migrations: ${{ steps.migrate.outcome }}
     # One apply at a time, never cancelled: a cancelled apply can leave the
     # state lock behind, so applies queue (decision 0017).
     concurrency:
@@ -282,7 +286,7 @@ jobs:
           path: client/
 
       - name: Assume the apply role through GitHub's OIDC provider
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.1
         with:
           role-to-assume: arn:aws:iam::${{ env.ACCOUNT_ID }}:role/heat-prod-apply
           role-session-name: release-apply-prod
@@ -317,6 +321,17 @@ jobs:
           set -eu
           out() { terraform -chdir="terraform/environment/$ROOT" output -raw "$1"; }
           sh scripts/publish-client.sh "$(out client_bucket)" client "/graphql" "$(out user_pool_id)" "$(out browser_client_id)" "$(out login_host)" "$(out password_sign_in)" "$(out app_version)"
+
+      # prod's data migrations, after the apply and the client (decision
+      # 0068). prod is serving the release by now and is correct on the data
+      # as it stands, so a failure cannot hold back the tag
+      # (docs/process/deployment.md, rule 4): the step goes on, and the tag
+      # job's last step turns the run red. The function is
+      # <name_prefix>-migrate (terraform/modules/environment/functions.tf).
+      - name: Run the data migrations
+        id: migrate
+        continue-on-error: true
+        run: sh scripts/migrate.sh "$STACK-migrate"
 
       - name: Write the environment's URL to the job summary
         id: summary
@@ -374,3 +389,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: sh scripts/tag-release.sh "$GITHUB_SHA"
+
+      # After the tag, so that the release is recorded either way (decision
+      # 0068): a failed migration makes the run red here. Re-running the
+      # apply job runs the migrations again, and they resume.
+      - name: Fail the run if the data migrations failed
+        if: needs.apply.outputs.migrations != 'success'
+        env:
+          OUTCOME: ${{ needs.apply.outputs.migrations }}
+        run: |
+          echo "prod's data migrations did not succeed (outcome: $OUTCOME); the apply job's summary says which, and the release is tagged. Re-run the apply job, not this one: a re-run of this job alone reads the same outcome and fails again." >&2
+          exit 1

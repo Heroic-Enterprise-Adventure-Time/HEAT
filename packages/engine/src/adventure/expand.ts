@@ -32,7 +32,7 @@ export function alwaysAppears(entry: StageEntry): boolean {
 
 function expanded(stages: readonly Stage[], roll: (entry: StageEntry) => number): ExpandedStage[] {
   return stages.map((stage) => {
-    // A travel and an arrival list nobody and are run as written.
+    // A travel, a beat and an arrival list nobody and are run as written.
     if (!("opponents" in stage)) return stage;
     const opponents = stage.opponents.flatMap((entry) => {
       const count = roll(entry);

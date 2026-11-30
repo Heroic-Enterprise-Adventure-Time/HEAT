@@ -209,7 +209,7 @@ jobs:
           path: client/
 
       - name: Assume the apply role through GitHub's OIDC provider
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.1
         with:
           role-to-assume: arn:aws:iam::${{ env.ACCOUNT_ID }}:role/heat-sandbox-apply
           role-session-name: sandbox-apply-${{ env.ISSUE }}
@@ -253,6 +253,13 @@ jobs:
           app_version="$(node scripts/sandbox.mjs output --issue "$ISSUE" -- -raw app_version)"
           sh scripts/publish-client.sh "$bucket" client "/graphql" "$pool_id" "$client_id" "$login_host" "$password_sign_in" "$app_version"
 
+      # The stack's data migrations, after the apply and the client, so that
+      # a failed one leaves a stack whose code and page are this commit's
+      # (decision 0068). The function is <name_prefix>-migrate
+      # (terraform/modules/environment/functions.tf). A failure fails the job.
+      - name: Run the data migrations
+        run: sh scripts/migrate.sh "$STACK-migrate"
+
       - name: Write the stack's URL to the job summary
         id: summary
         run: |
@@ -285,8 +292,9 @@ jobs:
         run: |
           set -eu
           site_url="$(node scripts/sandbox.mjs output --issue "$ISSUE" -- -raw site_url)"
+          api_url="$(node scripts/sandbox.mjs output --issue "$ISSUE" -- -raw api_url)"
           client_id="$(node scripts/sandbox.mjs output --issue "$ISSUE" -- -raw ci_client_id)"
-          sh scripts/stack-handover.sh seal "$RUNNER_TEMP/stack-handover/handover.env" "$site_url" "$client_id" "e2e-$ISSUE@heat-sb.dcg-games.com"
+          sh scripts/stack-handover.sh seal "$RUNNER_TEMP/stack-handover/handover.env" "$site_url" "$api_url" "$client_id" "e2e-$ISSUE@heat-sb.dcg-games.com"
 
       - name: Keep the sealed handover for the stack test
         uses: actions/upload-artifact@v7.0.2
@@ -497,7 +505,7 @@ jobs:
           path: dist/
 
       - name: Assume the apply role through GitHub's OIDC provider
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.1
         with:
           role-to-assume: arn:aws:iam::${{ env.ACCOUNT_ID }}:role/heat-sandbox-apply
           role-session-name: sandbox-destroy-${{ env.ISSUE }}
@@ -579,7 +587,7 @@ jobs:
         uses: $/.github/actions/terraform
 
       - name: Assume the apply role through GitHub's OIDC provider
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.1
         with:
           role-to-assume: arn:aws:iam::${{ env.ACCOUNT_ID }}:role/heat-sandbox-apply
           role-session-name: sandbox-sweep

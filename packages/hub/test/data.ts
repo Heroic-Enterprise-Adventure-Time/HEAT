@@ -4,7 +4,18 @@ import { type DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } fro
 import { range } from "es-toolkit";
 import { vi } from "vitest";
 
-import { type AdventureOutcome, FACILITIES, type FacilityKind, type Material, must, STARTING_LOCATION, type UnitType, type UnlockId } from "@heat/engine";
+import {
+  type AdventureOutcome,
+  type AdventureSnapshot,
+  FACILITIES,
+  type FacilityKind,
+  type Material,
+  must,
+  STARTING_LOCATION,
+  UNIT_PROFILES,
+  type UnitType,
+  type UnlockId,
+} from "@heat/engine";
 
 import { buildFacility } from "../src/build.js";
 import { configFromEnv, createDocumentClient, type Tables } from "../src/db/client.js";
@@ -44,6 +55,19 @@ export const whole = <Item extends object>(entity: string, item: Item) => ({ ...
 
 export async function storedItem(db: DynamoDBDocumentClient, table: string, key: { PK: string; SK: string }) {
   return (await db.send(new GetCommand({ TableName: table, Key: key, ConsistentRead: true }))).Item;
+}
+
+/** The player's ledger entries as stored, read past the repository: every one, or those whose sort key starts with the prefix, as a build's `LEDGER#build-`. */
+export async function ledgerItems(db: DynamoDBDocumentClient, table: string, p: string, prefix = "LEDGER#"): Promise<Record<string, unknown>[]> {
+  const r = await db.send(
+    new QueryCommand({
+      TableName: table,
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :sk)",
+      ExpressionAttributeValues: { ":pk": `PLAYER#${p}`, ":sk": prefix },
+      ConsistentRead: true,
+    }),
+  );
+  return r.Items ?? [];
 }
 
 /** A feed item as settlement writes it (decision 0050), settled at the given time: a lone villager home from the wolves, unless overridden. */
@@ -142,6 +166,31 @@ export async function putHeroes(db: DynamoDBDocumentClient, tables: Tables, p: s
 export async function opened(repo: Repository, p: string, version: string, jobId: string): Promise<AdventureRecord> {
   const villager = await recruitHero(repo, p, STARTING_LOCATION, "villager", randomUUID());
   return startAdventure(repo, p, version, randomUUID(), STARTING_LOCATION, jobId, [villager.id]);
+}
+
+/** These heroes' snapshot on a job, each at level 1 with its unit type's stats, as a start of the content writes it. */
+const snapshotOf = (heroes: readonly Pick<Hero, "id" | "unitType" | "name" | "spriteSet">[], jobId: string, version: string): AdventureSnapshot => ({
+  version,
+  jobId,
+  heroes: heroes.map((h) => ({ heroId: h.id, unitType: h.unitType, name: h.name, spriteSet: h.spriteSet, level: 1, stats: must(UNIT_PROFILES[h.unitType], `the ${h.unitType}'s profile`).stats })),
+});
+
+/**
+ * An adventure open on a job that is the test's own, for these heroes at a
+ * location, on the seed given or a fresh one. `startAdventure` takes only the
+ * content's jobs, so this writes the start past it, with the snapshot it
+ * would have written; the test settles it with the content that holds the job.
+ */
+export function startOwnJob(
+  repo: Repository,
+  p: string,
+  location: string,
+  jobId: string,
+  heroes: readonly Pick<Hero, "id" | "unitType" | "name" | "spriteSet">[],
+  seed: string = randomUUID(),
+  version: string = VERSION,
+): Promise<AdventureRecord> {
+  return repo.startAdventure(p, { adventureId: randomUUID(), seed, location, jobId, snapshot: snapshotOf(heroes, jobId, version), version, startedAt: new Date().toISOString() });
 }
 
 /** Living heroes of the given unit types at a location, with their sightings, and a level-1 camp there that counts them. */

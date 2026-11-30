@@ -7,6 +7,7 @@ import {
   AdventureEngine,
   type AdventureEvent,
   type AdventureLogEntry,
+  BEAT,
   type Job,
   JOBS,
   levelForXp,
@@ -15,7 +16,7 @@ import {
   RESOURCE_NODES,
   UNLOCK_IDS,
 } from "../../src/index.js";
-import { contentWithJob, enemiesXp, haul, hero, ofKind, rewardOf, snapshot, TIMBER, WOLVES } from "./helpers.js";
+import { contentWithJob, enemiesXp, haul, hero, ofKind, rewardOf, snapshot, TIMBER, TREES_THEN_WOLF_CONTENT, TREES_THEN_WOLF_JOB, TWO_WOLVES_CONTENT, TWO_WOLVES_JOB, WOLVES } from "./helpers.js";
 
 const retreatAt = (acceptedAtSimTime: number): AdventureLogEntry => ({ kind: "party", acceptedAtSimTime, order: "retreat" });
 const pressOnAt = (acceptedAtSimTime: number): AdventureLogEntry => ({ kind: "party", acceptedAtSimTime, order: "press-on" });
@@ -28,9 +29,37 @@ const WOLF_XP = MONSTERS.wolf.xp;
 const TREE_XP = RESOURCE_NODES.tree.xp;
 
 describe("A job run to the end", () => {
-  it("runs the wolves job's stages in order on one clock and pays the job's reward, and to each hero the wolves' XP and the bonus", () => {
-    const { timeline, result } = replay(snapshot(WOLVES, pair), "a", []);
+  it("runs the wolves job's stages in order on one clock, a beat between each fight, and pays the job's reward, and to each hero the wolves' XP and the bonus", () => {
+    const trio = [hero("fighter-1", "fighter"), hero("villager-1", "villager"), hero("villager-2", "villager")];
+    const { timeline, result } = replay(snapshot(WOLVES, trio), "a", []);
     expect(result.outcome).toBe("complete");
+    expect(result.stages.map((s) => [s.kind, s.ended])).toEqual([
+      ["fight", "win"],
+      ["beat", "done"],
+      ["fight", "win"],
+      ["beat", "done"],
+      ["fight", "win"],
+      ["arrive", "done"],
+    ]);
+    // Each stage begins where the last ended, and a beat lasts its length.
+    result.stages.slice(1).forEach((s, i) => { expect(s.startedAtMs).toBe(result.stages[i]?.endedAtMs); });
+    for (const beat of result.stages.filter((s) => s.kind === "beat")) expect(beat.endedAtMs - beat.startedAtMs).toBe(BEAT.lengthMs);
+    expect(result.reachedStage).toBe(5);
+    expect(result.rewards).toEqual(JOBS[WOLVES].pay);
+    // Each survivor earns the four wolves' XP in full, not a share of it, and the bonus for arriving.
+    const earned = 4 * WOLF_XP + JOBS[WOLVES].bonusXp;
+    expect(earned).toBe(30);
+    expect(result.xp).toEqual(trio.map((h) => ({ heroId: h.heroId, xp: earned })));
+    expect(result.dead).toEqual([]);
+    expect(levelForXp(earned)).toBe(3);
+
+    const times = timeline.events.map((e) => e.timestamp);
+    expect(times).toEqual([...times].sort((x, y) => x - y));
+    expect(ofKind(timeline.events, "battle-start")[0]?.timestamp).toBe(0);
+  });
+
+  it("runs a travel as a fixed length in which nothing happens, before the fight", () => {
+    const { timeline, result } = replay(snapshot(TWO_WOLVES_JOB.id, pair), "a", [], TWO_WOLVES_CONTENT);
     expect(result.stages.map((s) => [s.kind, s.ended])).toEqual([
       ["travel", "done"],
       ["fight", "win"],
@@ -38,35 +67,21 @@ describe("A job run to the end", () => {
     ]);
     expect(result.stages[0]?.endedAtMs).toBe(4000);
     expect(result.stages[1]?.startedAtMs).toBe(4000);
-    expect(result.reachedStage).toBe(2);
-    expect(result.rewards).toEqual(JOBS[WOLVES].pay);
-    // Each survivor earns both wolves' XP in full, not a share of it, and the bonus for arriving.
-    const earned = 2 * WOLF_XP + JOBS[WOLVES].bonusXp;
-    expect(earned).toBe(20);
-    expect(result.xp).toEqual([
-      { heroId: "fighter-1", xp: earned },
-      { heroId: "villager-1", xp: earned },
-    ]);
-    expect(result.dead).toEqual([]);
-    expect(levelForXp(earned)).toBe(2);
-
-    const times = timeline.events.map((e) => e.timestamp);
-    expect(times).toEqual([...times].sort((x, y) => x - y));
     expect(ofKind(timeline.events, "battle-start")[0]?.timestamp).toBe(4000);
     expect(timeline.events.at(-1)).toEqual({ kind: "adventure-end", timestamp: result.endedAtMs, outcome: "complete" });
   });
 
   it("gathers until every node is down, carries what dropped through the fight and pays it with the job's pay", () => {
-    const { timeline, result } = replay(snapshot(TIMBER, villagers), "a", []);
+    const { timeline, result } = replay(snapshot(TREES_THEN_WOLF_JOB.id, villagers), "a", [], TREES_THEN_WOLF_CONTENT);
     expect(result.outcome).toBe("complete");
     expect(result.stages.map((s) => s.ended)).toEqual(["done", "win", "win", "done"]);
     // Two trees, each dropping at woodcutting 1, a villager's level.
     const timber = rewardOf(result, "timber");
     expect(timber).toBeGreaterThanOrEqual(haul("tree", 1, 2).min);
     expect(timber).toBeLessThanOrEqual(haul("tree", 1, 2).max);
-    expect(result.rewards).toEqual([{ material: "timber", amount: timber }, ...JOBS[TIMBER].pay]);
+    expect(result.rewards).toEqual([{ material: "timber", amount: timber }, ...TREES_THEN_WOLF_JOB.pay]);
     expect(result.xp.map((x) => x.xp)).toEqual([15, 15]);
-    expect(enemiesXp(JOBS[TIMBER]) + JOBS[TIMBER].bonusXp).toBe(15);
+    expect(enemiesXp(TREES_THEN_WOLF_JOB) + TREES_THEN_WOLF_JOB.bonusXp).toBe(15);
 
     // The gather ends on the last tree, not on a load.
     const trees = ofKind(timeline.events, "unit-down").filter((e) => e.unitId.includes("tree"));
@@ -132,7 +147,7 @@ describe("A job run to the end", () => {
 
   it("leaves a fallen hero out of later stages, lists it dead and gives XP only to the survivors", () => {
     const party = [hero("fighter-1", "fighter", { maxHealth: 5 }), hero("villager-1", "villager"), hero("villager-2", "villager")];
-    const job: Job = { ...JOBS[WOLVES], id: "wolves-then-woods", stages: [...JOBS[WOLVES].stages.slice(0, 2), { kind: "travel", lengthMs: 1000 }, { kind: "gather", opponents: [{ type: "tree", count: 1 }], timeLimitMs: 60_000 }, { kind: "arrive" }] };
+    const job: Job = { ...TWO_WOLVES_JOB, id: "wolves-then-woods", stages: [...TWO_WOLVES_JOB.stages.slice(0, 2), { kind: "travel", lengthMs: 1000 }, { kind: "gather", opponents: [{ type: "tree", count: 1 }], timeLimitMs: 60_000 }, { kind: "arrive" }] };
     const { timeline, result } = replay(snapshot(job.id, party), "a", [], contentWithJob(job));
     expect(result.outcome).toBe("complete");
     expect(result.dead).toEqual(["fighter-1"]);
@@ -145,8 +160,8 @@ describe("A job run to the end", () => {
 });
 
 describe("Retreat", () => {
-  it("is attempted every so often in a fight with a rising chance, and loses the wolves job's pay and its bonus", () => {
-    const { timeline, result } = replay(snapshot(WOLVES, pair), "a", [retreatAt(5000)]);
+  it("is attempted every so often in a fight with a rising chance, and loses the job's pay and its bonus", () => {
+    const { timeline, result } = replay(snapshot(TWO_WOLVES_JOB.id, pair), "a", [retreatAt(5000)], TWO_WOLVES_CONTENT);
     const attempts = ofKind(timeline.events, "retreat-attempt");
     const { intervalMs, firstChancePercent, risePercent } = ADVENTURE_CONTENT.retreat;
     expect(attempts.length).toBeGreaterThan(0);
@@ -170,8 +185,8 @@ describe("Retreat", () => {
   });
 
   it("succeeds for certain once the chance reaches 100", () => {
-    const content = { ...ADVENTURE_CONTENT, retreat: { intervalMs: 500, firstChancePercent: 0, risePercent: 50 } };
-    const { timeline } = replay(snapshot(WOLVES, pair), "a", [retreatAt(4500)], content);
+    const content = { ...TWO_WOLVES_CONTENT, retreat: { intervalMs: 500, firstChancePercent: 0, risePercent: 50 } };
+    const { timeline } = replay(snapshot(TWO_WOLVES_JOB.id, pair), "a", [retreatAt(4500)], content);
     const attempts = ofKind(timeline.events, "retreat-attempt");
     expect(attempts.map((a) => a.chancePercent)).toEqual([0, 50, 100].slice(0, attempts.length));
     expect(attempts[0]?.succeeded).toBe(false);
@@ -179,17 +194,51 @@ describe("Retreat", () => {
   });
 
   it("is certain when a stage completes with it selected, with no roll", () => {
-    const { timeline, result } = replay(snapshot(WOLVES, pair), "a", [retreatAt(1000)]);
+    const { timeline, result } = replay(snapshot(TWO_WOLVES_JOB.id, pair), "a", [retreatAt(1000)], TWO_WOLVES_CONTENT);
     expect(ofKind(timeline.events, "retreat-attempt")).toEqual([]);
     expect(result.outcome).toBe("retreat");
     expect(result.stages).toEqual([{ stage: 0, kind: "travel", ended: "done", startedAtMs: 0, endedAtMs: 4000 }]);
     expect(result.reachedStage).toBe(0);
   });
 
+  it("ordered in a beat is taken up at the beat's end and is certain, with no roll, and keeps the first fight's XP (decision 0069)", () => {
+    const lone = [hero("villager-1", "villager")];
+    const firstFight = replay(snapshot(WOLVES, lone), "a", []).result.stages[0];
+    expect(firstFight).toMatchObject({ kind: "fight", ended: "win" });
+    const inTheBeat = (firstFight?.endedAtMs ?? 0) + 1;
+    const { timeline, result } = replay(snapshot(WOLVES, lone), "a", [retreatAt(inTheBeat)]);
+    expect(ofKind(timeline.events, "retreat-attempt")).toEqual([]);
+    expect(result.outcome).toBe("retreat");
+    expect(result.stages.map((s) => [s.kind, s.ended])).toEqual([["fight", "win"], ["beat", "done"]]);
+    const beatEnd = (firstFight?.endedAtMs ?? 0) + BEAT.lengthMs;
+    expect(ofKind(timeline.events, "order")).toEqual([{ kind: "order", timestamp: beatEnd, order: "retreat" }]);
+    expect(timeline.overrideLog).toEqual([retreatAt(beatEnd)]);
+    expect(result.endedAtMs).toBe(beatEnd);
+    expect(result.rewards).toEqual([]);
+    expect(result.xp).toEqual([{ heroId: "villager-1", xp: WOLF_XP }]);
+    expect(result.dead).toEqual([]);
+  });
+
+  it("ordered by a live run when the beat begins, after the last blow, gives the timeline and the result the replay of its log gives", () => {
+    const lone = [hero("villager-1", "villager")];
+    for (const seed of ["a", "b", "c"]) {
+      const engine = new AdventureEngine(snapshot(WOLVES, lone), seed);
+      while (!engine.isComplete()) {
+        const events = engine.step();
+        if (events.some((e) => e.kind === "stage-start" && e.stageKind === "beat")) engine.submitOrder("retreat");
+      }
+      const live = engine.getTimeline();
+      const replayed = replay(snapshot(WOLVES, lone), seed, live.overrideLog);
+      expect(replayed.timeline, seed).toEqual(live);
+      expect(replayed.result, seed).toEqual(engine.getResult());
+      expect(engine.getResult().outcome, seed).toBe("retreat");
+    }
+  });
+
   it("from the lumber run keeps the drops and the enemies' XP, and loses the pay and the bonus (decision 0058)", () => {
-    const whole = replay(snapshot(TIMBER, villagers), "a", []).result;
+    const whole = replay(snapshot(TREES_THEN_WOLF_JOB.id, villagers), "a", [], TREES_THEN_WOLF_CONTENT).result;
     const gatherEnd = whole.stages[1]?.endedAtMs ?? 0;
-    const { timeline, result } = replay(snapshot(TIMBER, villagers), "a", [retreatAt(gatherEnd + 1)]);
+    const { timeline, result } = replay(snapshot(TREES_THEN_WOLF_JOB.id, villagers), "a", [retreatAt(gatherEnd + 1)], TREES_THEN_WOLF_CONTENT);
     expect(result.outcome).toBe("retreat");
     expect(result.stages.at(-1)?.kind).toBe("fight");
     // The trees' drops, the same as the whole run's on this seed, and no cloth.
@@ -201,10 +250,10 @@ describe("Retreat", () => {
   });
 
   it("ordered among the trees is certain when the last of them falls, and the party leaves with their timber and their XP", () => {
-    const whole = replay(snapshot(TIMBER, villagers), "a", []).result;
+    const whole = replay(snapshot(TREES_THEN_WOLF_JOB.id, villagers), "a", [], TREES_THEN_WOLF_CONTENT).result;
     // Past the last attempt that could fail, so the retreat is the one a completed stage makes certain.
     const order = (whole.stages[1]?.endedAtMs ?? 0) - 100;
-    const { result } = replay(snapshot(TIMBER, villagers), "a", [retreatAt(order)]);
+    const { result } = replay(snapshot(TREES_THEN_WOLF_JOB.id, villagers), "a", [retreatAt(order)], TREES_THEN_WOLF_CONTENT);
     expect(result.outcome).toBe("retreat");
     expect(result.stages.at(-1)).toMatchObject({ kind: "gather", ended: "win" });
     expect(result.rewards).toEqual([{ material: "timber", amount: rewardOf(whole, "timber") }]);
@@ -212,15 +261,15 @@ describe("Retreat", () => {
   });
 
   it("is called off by press on", () => {
-    const { timeline, result } = replay(snapshot(WOLVES, pair), "a", [retreatAt(5000), pressOnAt(6000)]);
+    const { timeline, result } = replay(snapshot(TWO_WOLVES_JOB.id, pair), "a", [retreatAt(5000), pressOnAt(6000)], TWO_WOLVES_CONTENT);
     expect(ofKind(timeline.events, "retreat-attempt")).toEqual([]);
     expect(result.outcome).toBe("complete");
     expect(timeline.overrideLog.map((e) => e.kind === "party" && e.order)).toEqual(["retreat", "press-on"]);
   });
 
   it("logs only an order that changes the selection", () => {
-    expect(replay(snapshot(WOLVES, pair), "a", [pressOnAt(1000)]).timeline.overrideLog).toEqual([]);
-    const { timeline } = replay(snapshot(WOLVES, pair), "a", [retreatAt(5000), retreatAt(5500)]);
+    expect(replay(snapshot(TWO_WOLVES_JOB.id, pair), "a", [pressOnAt(1000)], TWO_WOLVES_CONTENT).timeline.overrideLog).toEqual([]);
+    const { timeline } = replay(snapshot(TWO_WOLVES_JOB.id, pair), "a", [retreatAt(5000), retreatAt(5500)], TWO_WOLVES_CONTENT);
     expect(timeline.overrideLog).toHaveLength(1);
     expect(ofKind(timeline.events, "order")).toHaveLength(1);
   });
@@ -231,7 +280,7 @@ const LIMIT_MS = 12_000;
 
 describe("A stage's time limit", () => {
   it("ends the adventure as a retreat, which keeps what had dropped and the XP of what had fallen, and nothing for the tree still standing", () => {
-    const timber = JOBS[TIMBER];
+    const timber = TREES_THEN_WOLF_JOB;
     const job: Job = {
       ...timber,
       id: "short-woods",
@@ -250,7 +299,7 @@ describe("A stage's time limit", () => {
   });
 
   it("reached before anything falls leaves the party with nothing: no hit gathers", () => {
-    const timber = JOBS[TIMBER];
+    const timber = TREES_THEN_WOLF_JOB;
     const job: Job = { ...timber, id: "shorter-woods", stages: timber.stages.map((s) => (s.kind === "gather" ? { ...s, timeLimitMs: 3000 } : s)) };
     const { result } = replay(snapshot(job.id, villagers), "a", [], contentWithJob(job));
     expect(result.outcome).toBe("retreat");
@@ -317,8 +366,8 @@ describe("The unlocks a run earned", () => {
   });
 
   it("are none for a job that grants none, arrived or not", () => {
-    expect(replay(snapshot(WOLVES, pair), "a", []).result).toMatchObject({ outcome: "complete", unlocks: [] });
-    expect(replay(snapshot(WOLVES, pair), "a", [retreatAt(1000)]).result).toMatchObject({ outcome: "retreat", unlocks: [] });
+    expect(replay(snapshot(TWO_WOLVES_JOB.id, pair), "a", [], TWO_WOLVES_CONTENT).result).toMatchObject({ outcome: "complete", unlocks: [] });
+    expect(replay(snapshot(TWO_WOLVES_JOB.id, pair), "a", [retreatAt(1000)], TWO_WOLVES_CONTENT).result).toMatchObject({ outcome: "retreat", unlocks: [] });
   });
 
   it("are a list of the result's own: changing it does not change the job", () => {

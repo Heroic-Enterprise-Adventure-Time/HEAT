@@ -64,9 +64,12 @@ updates:
     # The workflows, and the composite actions they share. GitHub documents
     # that an update to a locked workflow regenerates its entries in
     # .github/workflows/actions.lock in the same pull request (decision
-    # 0047). Whether an update to a composite action under .github/actions
-    # does too is not documented; "Build and test" refuses the pull request
-    # if it does not, and the lockfile is regenerated on its branch.
+    # 0047). A composite action under .github/actions is not updated with
+    # them: PR-468 raised configure-aws-credentials to v6.3.1 in every
+    # workflow and left stack-report at v6.3.0, and "Build and test" passed,
+    # because the old entry still verifies. So each github-actions pull
+    # request is searched for the old release under .github/actions, which
+    # is raised and relocked on its branch (Issue-245).
     directories:
       - /
       - /.github/actions/*

@@ -44,6 +44,10 @@ module "environment" {
   functions = jsondecode(file("${path.module}/../../../manifest.json")).functions
   dist_dir  = "${path.module}/../../../dist"
 
+  # No playtest function, route or role: a grant of resources is a sandbox
+  # stack's alone (decision 0067), and prod's records are players'.
+  sandbox_only_functions = false
+
   user_pool_id = module.base.user_pool_id
   # null: the browser client is the authorizer's only audience, and the
   # parameter app_client_id is not written.

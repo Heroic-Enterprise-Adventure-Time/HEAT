@@ -15,11 +15,13 @@ variable "name_prefix" {
 }
 
 variable "functions" {
-  description = "The functions of manifest.json, keyed by name: the exported handler, memory, timeout and HTTP routes, each route integrated with the function's live alias or the alias it names. The root passes jsondecode(file(manifest.json)).functions; nothing declares a function or route anywhere else (docs/standards/typescript.md, rule 4)."
+  description = "The functions of manifest.json, keyed by name: the exported handler, memory, timeout, whether only a sandbox stack deploys it, what its role may reach (access: hub, grant or migrate; docs/standards/typescript.md, rule 35), and HTTP routes, each route integrated with the function's live alias or the alias it names. The root passes jsondecode(file(manifest.json)).functions; nothing declares a function or route anywhere else (docs/standards/typescript.md, rule 4). A function marked sandboxOnly is left out unless sandbox_only_functions is true."
   type = map(object({
     export         = string
     memoryMb       = number
     timeoutSeconds = number
+    sandboxOnly    = optional(bool, false)
+    access         = string
     http = list(object({
       method = string
       path   = string
@@ -30,6 +32,28 @@ variable "functions" {
   validation {
     condition     = alltrue(flatten([for fn in var.functions : [for route in fn.http : contains(["live", "previous"], route.alias)]]))
     error_message = "a route's alias must be live or previous."
+  }
+
+  validation {
+    condition     = alltrue([for fn in var.functions : contains(["hub", "grant", "migrate"], fn.access)])
+    error_message = "a function's access must be hub, grant or migrate."
+  }
+
+  # The grant writes into a camp outside the hub, which only a sandbox stack
+  # may have (decision 0067).
+  validation {
+    condition     = alltrue([for fn in var.functions : fn.access != "grant" || fn.sandboxOnly])
+    error_message = "a function whose access is grant must be sandboxOnly."
+  }
+}
+
+variable "sandbox_only_functions" {
+  description = "Whether the functions manifest.json marks sandboxOnly are deployed, with their routes and roles (decision 0067): true in the sandbox root alone, so that a sandbox stack has the playtest function's grant and dev and prod have no function, route or permission of it, whatever a client sends. Refused for any stack whose name_prefix is not a sandbox stack's, heat-sb<issue>."
+  type        = bool
+
+  validation {
+    condition     = !var.sandbox_only_functions || can(regex("^heat-sb[0-9]+$", var.name_prefix))
+    error_message = "sandbox_only_functions is for a sandbox stack alone: name_prefix must be heat-sb<issue>."
   }
 }
 

@@ -7,7 +7,6 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   ADVENTURE_CONTENT,
   type AdventureContent,
-  type AdventureSnapshot,
   type Job,
   JOBS,
   jobsPostedBy,
@@ -16,7 +15,6 @@ import {
   must,
   replay,
   STARTING_LOCATION,
-  UNIT_PROFILES,
   type UnitType,
   UNLOCK_IDS,
 } from "@heat/engine";
@@ -30,7 +28,7 @@ import { schema } from "../src/schema/schema.js";
 import { startAdventure } from "../src/start.js";
 import { type OverrideInput, submitAdventure } from "../src/submit.js";
 import { MemoryTimelines } from "../src/timelines.js";
-import { balances, build, connected, player, putParty, putUnlock, stock, storedItem } from "./data.js";
+import { balances, build, connected, player, putParty, putUnlock, startOwnJob, stock, storedItem } from "./data.js";
 import { locationKeys, playerKeys } from "./keys.js";
 import { cancelled, everyInterleaving, type Race, winnerBefore } from "./race.js";
 import { BAD_USER_INPUT, refusal } from "./refusal.js";
@@ -47,7 +45,8 @@ import { VERSION as version } from "./versions.js";
  * and nothing is free.
  *
  * The rule is tested apart from the one job of the content that grants an
- * unlock: settlement is given the wolves job with a grant, started through
+ * unlock: settlement is given a job of two wolves with a grant, the wolves
+ * job as it was before decision 0069, which a lone fighter completes, started through
  * the repository, since the verb starts only the content's jobs, and
  * submitted with the content that has it (graphql.md, rule 27). The content's
  * own job, the caravan hub's "Scout the road to Highcrag" (Issue-352), is
@@ -72,14 +71,14 @@ const crag = must(jobsPostedBy(highcrag.id, "job-board")[0], "Highcrag's board j
 const scoutTheRoad = must(Object.values(JOBS).find((job) => job.grants?.includes(road)), "the job that grants the road");
 const hub = must(scoutTheRoad.facility, "the facility that posts it");
 
-const scouting: Job = { ...JOBS["wolves-on-the-mill-road"], id: "wolves-that-open-the-road", grants: [road] };
+// The wolves job's pay and bonus on its shape before decision 0069, a travel and two wolves, so that a party of one completes it.
+const scouting: Job = {
+  ...JOBS["wolves-on-the-mill-road"],
+  id: "wolves-that-open-the-road",
+  stages: [{ kind: "travel", lengthMs: 4000 }, { kind: "fight", opponents: [{ type: "wolf", count: 2 }], timeLimitMs: 60_000 }, { kind: "arrive" }],
+  grants: [road],
+};
 const content: AdventureContent = { ...ADVENTURE_CONTENT, jobs: { ...ADVENTURE_CONTENT.jobs, [scouting.id]: scouting } };
-
-const snapshotOf = (heroes: readonly { id: string; unitType: UnitType; name: string; spriteSet: string }[], jobId = scouting.id): AdventureSnapshot => ({
-  version,
-  jobId,
-  heroes: heroes.map((h) => ({ heroId: h.id, unitType: h.unitType, name: h.name, spriteSet: h.spriteSet, level: 1, stats: must(UNIT_PROFILES[h.unitType], `the ${h.unitType}'s profile`).stats })),
-});
 
 /**
  * A seed on which a party of these unit types ends a job this way, every hero
@@ -90,11 +89,7 @@ const seedFor = (unitTypes: readonly UnitType[], outcome: "complete" | "defeat",
   seedWhere(jobId, unitTypes, (result) => result.outcome === outcome && (outcome === "defeat" || result.dead.length === 0), content);
 
 /** Opens the scouting job for the party, on the seed given. */
-function startScouting(p: string, heroes: Hero[], seed: string): Promise<AdventureRecord> {
-  return repo.startAdventure(p, {
-    adventureId: randomUUID(), seed, location: home, jobId: scouting.id, snapshot: snapshotOf(heroes), version, startedAt: new Date().toISOString(),
-  });
-}
+const startScouting = (p: string, heroes: Hero[], seed: string): Promise<AdventureRecord> => startOwnJob(repo, p, home, scouting.id, heroes, seed);
 
 const submit = (r: Repository, p: string, adventureId: string, now: Date, timelines = new MemoryTimelines(), overrides: OverrideInput[] = []) =>
   submitAdventure(r, timelines, p, version, adventureId, overrides, now, content);
@@ -218,8 +213,7 @@ describe("an unlock a run earned", () => {
     expect(JOBS["wolves-on-the-mill-road"].grants).toBeUndefined();
     const p = player();
     const heroes = await putParty(db, tables, p, PAIR, home);
-    // The scouting job is the wolves job with a grant, so a seed that completes the one completes the other.
-    const started = await startAdventure(repo, p, version, randomUUID(), home, "wolves-on-the-mill-road", heroes.map((h) => h.id), undefined, undefined, () => seedFor(PAIR, "complete"));
+    const started = await startAdventure(repo, p, version, randomUUID(), home, "wolves-on-the-mill-road", heroes.map((h) => h.id), undefined, undefined, () => seedFor(PAIR, "complete", "wolves-on-the-mill-road"));
     const settled = await submitAdventure(repo, new MemoryTimelines(), p, version, started.adventureId, []);
     expect(settled.result).toMatchObject({ outcome: "complete", unlocks: [] });
     expect(await repo.unlocks(p)).toEqual([]);

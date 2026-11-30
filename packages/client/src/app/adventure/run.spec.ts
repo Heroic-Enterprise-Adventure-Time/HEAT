@@ -15,10 +15,10 @@ export const SNAPSHOT: AdventureSnapshot = {
   ],
 };
 
-/** Plays a run in 16 ms frames from where it is, with a forced chop at 6 s and a retreat ordered at 20 s, as a player would. */
+/** Plays a run in 16 ms frames from where it is, with a forced chop at 12 s, in the second gather once the villager has stepped up, and a retreat ordered at 20 s, as a player would. */
 function playLive(run: AdventureRun, until = Infinity): void {
   for (let t = run.simTime + 16; !run.complete && t <= until; t += 16) {
-    if (t === 6000) run.force('h2', 'chop');
+    if (t === 12_000) run.force('h2', 'chop');
     if (t === 20_000) run.orderParty('retreat');
     run.advanceTo(t);
   }
@@ -38,7 +38,7 @@ describe('AdventureRun', () => {
 
   it('resumes from a saved log at the saved time and plays on to the same end', () => {
     const first = new AdventureRun(SNAPSHOT, 'seed-2');
-    playLive(first, 12_000);
+    playLive(first, 15_000);
     const saved = { log: [...first.log], simTime: first.simTime };
 
     const resumed = new AdventureRun(SNAPSHOT, 'seed-2', saved);
@@ -84,13 +84,16 @@ describe('AdventureRun', () => {
 
   it('stops at an entry, with the clock at its time, and goes on from there', () => {
     const run = new AdventureRun(SNAPSHOT, 'seed-4');
-    expect(run.events.map((e) => e.kind)).toEqual(['adventure-start', 'stage-start']);
+    // The timber job opens with a gather, so the run starts at its entry, the battle begun (decision 0069).
+    expect(run.events.map((e) => e.kind)).toEqual(['adventure-start', 'stage-start', 'battle-start']);
+    // The next entry is the second gather's, after the first gather and the beat.
+    const second = must(replay(SNAPSHOT, 'seed-4', []).result.stages[2], 'the second gather').startedAtMs;
     const events = run.advanceTo(60_000);
     expect(events.at(-1)?.kind).toBe('battle-start');
     expect(events.some(isEntry)).toBe(true);
-    expect(run.simTime).toBe(4000);
-    expect(run.advanceTo(5000).some(isEntry)).toBe(false);
-    expect(run.simTime).toBe(5000);
+    expect(run.simTime).toBe(second);
+    expect(run.advanceTo(second + 1000).some(isEntry)).toBe(false);
+    expect(run.simTime).toBe(second + 1000);
   });
 });
 
