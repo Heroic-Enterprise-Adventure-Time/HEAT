@@ -1,0 +1,108 @@
+# 0070: Crafting: recipes at a facility, a mini game the hub replays, and items a party takes on an adventure
+
+- **Status:** Decided; not built: Issue-489 makes the forge's art; Issue-490 builds the forge, the recipe, the crafting traits and the craft's transaction; Issue-491 the smelting mini game and the bonus; Issue-492 the blacksmith's, the blacksmith and the copper sword; Issue-493 the item on an adventure and the job's cap on items
+- **Date:** 2026-11-30
+- **Settles:** Issue-467. The owner raised crafting on 2026-11-29: facilities that craft, intermediates held as resources, usable items that are a one-time bonus on an adventure, a mini game for each kind of craft with a variable result, heroes who carry crafting traits, and recipes gated by a facility and a discovery. It replaces two items of `docs/design/game.md`, "Heroes", that no record decided: weapons as a hero's equipment that lasts a number of fights, and consumables carried in a pack.
+
+## Decision
+
+### Recipes and what is made
+
+- **A recipe is content.** It names the facility and the level that offer it, what it takes, what it makes, the crafting trait and the level it needs, and the mini game of its kind of craft. A facility now posts jobs, offers recipes, or both. The forge is the first that offers recipes, and it posts no job.
+- **Everything made is a resource.** An ingot and a sword are each one more resource: one count per camp, capped by the warehouse, debited, credited and carried by caravan as copper ore is (`docs/design/game.md`, "Resources"). Nothing made has stats of its own in the data: one copper sword is every copper sword, its numbers in the content.
+- **An item is a resource the content gives an effect** ("Items on an adventure" below). The effect is all that sets a sword apart from an ingot.
+- **A recipe may need an unlock, and the first ones need none.** A discovery is an unlock (decision 0059). Today an unlock is earned only by a job's arrival, so a recipe discovered by bringing home a resource, or by defeating an enemy with a trait standing, waits for the engine to gain that way of earning one. It is not among this record's build issues.
+
+### Crafting traits and the hero who crafts
+
+- **A crafting trait is the unit type's, as a gathering trait is** (decision 0058): named for the craft, `smelting` and `smithing`, with a level from 1, in the unit type's one list of traits. The miner carries smelting 1; the blacksmith, a new unit type, smelting 2 and smithing 2 (the owner's example).
+- **A craft names its hero.** The hero is the player's, at that camp, alive and on no adventure, and carries the recipe's trait at its level or above. Crafting does not mark the hero, takes no time (decision 0002) and gives no XP. Naming the hero is what a later cost per hero would attach to; nothing is built toward energy (Issue-337).
+
+### The craft
+
+- **One request, one transaction.** The `craft` mutation carries a request id, the camp, the recipe, the hero, a count and the mini game's input log. Its transaction debits each input, count times, on the condition that the balance covers it; credits the output on the condition that the balance and the warehouse's level are those read; and writes a record of the craft under the request id, once. A repeat of the request answers that record, so a retry crafts nothing more and rolls nothing again.
+- **One play crafts a batch.** The count is what the player asks for, up to what the camp holds and the warehouse has room for, so twenty ingots is one game and not twenty.
+- **A craft that does not fit is refused.** Where the standard output would pass the warehouse's cap, the craft is refused and says the room. A drop over the cap is lost because the job did not say what it drops; a craft hides nothing. What a bonus adds stops at the cap, and the result says what was lost.
+- **A recipe does not take what it makes,** because a DynamoDB transaction touches an item once (decision 0059, "Facts checked"). The content's test refuses such a recipe.
+
+### The mini game
+
+- **Each kind of craft has one, and it is deterministic.** Its core is in the engine package, stepped in fixed ticks with no clock of its own: a seed and an input log give a score, and the content's thresholds turn the score into a tier, standard, good or perfect. The seed is the craft's request id.
+- **The hub replays the log and trusts nothing else.** The browser sends what the player did, not how well it went. The hub replays the log with the same seed to a tier. A log is bounded in length and refused beyond it.
+- **The tier buys odds, and the hub rolls.** A recipe has a row for each level of its trait, as a drop has (decision 0058), and a row gives each tier a chance. The hub rolls once for each unit crafted, with its own randomness, as it draws a recruit's name. For a resource a roll won adds one more of it. For an item a roll won makes that unit the recipe's upgraded output. The record of the craft keeps the tier and what the rolls did.
+- **No play is the standard tier.** An empty log crafts at standard, so a player who cannot or will not play still crafts, and the stack test and the smoke test craft as they submit an adventure, with an empty log.
+- **What the replay proves.** It proves the tier is reachable under the rules with that seed. It does not prove a person played: the seed is the browser's own, and a modified client can work out a perfect log. So the perfect tier's chance is one we are content for every player to have, and the trait's level, which is the hub's own data, carries more of the reward than the play.
+- **Working assumption, the smelting game,** agreed with the owner: one button, held and released to keep the heat inside a band for about fifteen seconds, by mouse, touch or key. The heat rises while the button is held and falls while it is not, the band drifts by the seed, and the score is the share of ticks inside the band. The smithing game is agreed when Issue-492 starts.
+
+### Items on an adventure
+
+- **An item serves the whole party** (the owner, 2026-11-30). Nothing is equipped and no hero holds one. An item's effect says what it adds and to which of the party's actions, by the ability's tag: a copper sword adds 1 to the damage of every melee attack the party makes.
+- **The effect is a whole number, not a share.** A hero's damage is 4 to 7 and the battle subtracts it whole, so a tenth of it is nothing. The owner's example of 10% and 40% becomes +1 for the standard sword and more for a better one.
+- **The battle adds it where the tagged ability lands.** The snapshot names the items the party took. A hero's strike deals its damage and the party's bonus for `melee-attack`; a chop, a mine and a shot carry other tags and take none, and a monster's attacks take none. Adding the bonus to a hero's damage in the snapshot would have left the battle unchanged, and would have made a villager chop faster for carrying a sword.
+- **Taken at the start, used up by the run.** The player picks the items on the job's page from the camp's stock. The start's transaction debits them as it debits a caravan's cargo. They are used up however the run ends, an arrival, a retreat or a party all down; a discard returns them to the camp up to its cap, as it returns a cargo (decision 0059).
+- **A result says what the party took.** A result and a replay are public, and the bonus is in every blow of the replay, so the items are said as the drops are.
+- **The cap on items is a mechanic of its own** (the owner, 2026-11-30). A job says how many items its party may take, and a level of a facility at the camp may add to that, so where the cap allows more than one, effects add. At first every job says 1 and no facility adds.
+- **Decided (direction): a job says how large its party may be,** as it says its cap on items (the owner, 2026-11-30). Today every job takes one to four. The owner's example is the scheduled event of step 5, one hero and one item. It is built with the first job that says fewer than four, and designed with that event (Issue-469).
+- **Later, a kind of effect used through an override,** such as a heal: the same resource, the same pick and the same debit, with an effect the player spends during the run. This is where the consumables of `docs/design/game.md`, "Heroes", went.
+
+### What it replaces
+
+- **A weapon is not a hero's equipment.** `docs/design/game.md`, "Heroes", had each unit type use one weapon kind, crafted, lasting a number of fights, with unarmed numbers when it broke. None of it was built. A sword is now an item the party takes. The weapon a unit is drawn with stays its unit type's (`docs/design/battle.md`).
+- **A consumable is an item.** The pack chosen at the start is the pick of items, within the job's cap.
+
+### Open
+
+- Whether a party may take two of the same item where a cap allows two: settled in Issue-493, or when the first cap above 1 exists.
+- Which facility's level raises the cap, and whether a job such as the scheduled event takes that addition.
+- A craft by more than one hero. No first recipe needs it.
+- What earns a discovery, beyond a job's arrival.
+
+### The first numbers
+
+Working assumptions, the content's, each checked by the issue that builds it.
+
+| What | Costs or takes | Gives or needs |
+| --- | --- | --- |
+| The forge, Millbrook, level 1 | 60 pine logs, 40 copper ore | "Smelt copper" |
+| Smelt copper | 5 copper ore | 1 copper ingot; smelting 1 |
+| The blacksmith's, Millbrook, level 1 | 80 pine logs, 10 copper ingots; the forge at level 1 | "Forge a copper sword" |
+| A blacksmith | 10 copper ingots, 20 pine logs | smelting 2, smithing 2; fights as a villager |
+| Forge a copper sword | 5 copper ingots, 10 pine logs | 1 copper sword, or a fine one on a roll won; smithing 1 |
+| A copper sword, a fine copper sword | | +1 and +2 to the party's melee damage |
+
+| The chance of a roll won, in 100 | Standard | Good | Perfect |
+| --- | --- | --- | --- |
+| Smelting 1 | 0 | 10 | 20 |
+| Smelting 2 | 10 | 20 | 35 |
+| Smithing 1 | 0 | 5 | 10 |
+| Smithing 2 | 5 | 15 | 25 |
+
+Copper ingots pay for nothing until Issue-492, as hide paid for nothing at first (decision 0058), which the owner accepted.
+
+## Considered and not chosen
+
+- **A bonus as a percentage,** the owner's first example. It rounds to nothing on a damage of 6. Multiplying every stat by ten to make room would move every measured table of decisions 0031 to 0069 and every stored replay, for a bonus a whole number already states.
+- **One item for each hero,** the agent's first recommendation, which made stacking impossible by giving each hero one slot. The owner chose the party's item and a cap that the job and the camp's buildings set, because how many items a run may take is meant to vary and to be worth building toward.
+- **The browser reports its tier,** with no core in the engine and no replay. It saves a deterministic core for each mini game. It makes the best result one edited field in a request, where the replay makes it a program that plays the game, and it would be the one place the hub takes the browser's word for an outcome (decision 0001). Offered as the shortcut and not taken.
+- **A seed the hub issues in a request before the play,** as an adventure's is. A second request and a record of a craft in flight, and it proves nothing more: the client holds the seed either way (`docs/architecture/adventure-loop.md`, "What verification proves").
+- **Skill that buys a certainty,** a perfect play always giving the extra ingot. Then a modified client always has it, and the honest player is the one who goes without.
+- **A craft that takes time.** Decision 0002: nothing gates on the clock.
+- **A made thing as a kind of its own, beside resources.** A second model of holding, cap, ledger and cargo for a count that behaves as a resource does.
+- **A craft whose output over the cap is lost,** as a drop's is. A click that destroys what the player just paid for, where the page could have said no.
+- **Crafting first and the mini games later, as a second project.** The owner's call of 2026-11-29 is that they are built together, each piece a whole slice. Issue-490 and Issue-491 are one after the other for the size of a pull request, and the forge is not finished until both are merged.
+
+## Facts checked
+
+- `packages/engine/src/content.ts`, `UNIT_PROFILES`, read 2026-11-30: damage is 4 for the villager, the miner and the lumberjack, 6 for the fighter and the ranger, 7 for the knight. Strike and its kin carry the tag `melee-attack`, shoot `ranged-attack`, chop and mine `gather`.
+- `packages/engine/src/battle/engine.ts`, read 2026-11-30: a damage or gather effect subtracts `state.stats.damage` whole. Nothing multiplies or modifies a stat.
+- `packages/hub/src/start.ts`, `snapshotHero`, read 2026-11-30: a hero's stats in the snapshot are its unit type's, copied.
+- Read by a search of the code in this session, 2026-11-30, and not each opened again: no transaction of `packages/hub/src/db/repository.ts` both debits and credits a holding, and its `debited` and `cappedCredits` are private to it; an unlock is earned only on arrival, from the job's `grants` (`packages/engine/src/adventure/engine.ts`); the hub's own draws are `packages/hub/src/random.ts`, used by the recruit; a sandbox grant is written once under `GRANT#<requestId>` (decision 0067), the shape the craft's record takes; `scripts/e2e.mjs` submits every adventure with an empty log; `MAX_PARTY` is 4 and no job says a party's size.
+- Not checked: what +1 damage does to how many blows each enemy takes, which Issue-493 measures over seeds; what a replay of a mini game costs inside a request; how a browser on another version of the engine is turned away from a craft, which Issue-491 checks against decision 0030; the PixelLab balance for the art.
+
+## Where it is described
+
+- `docs/design/game.md`: "Heroes", the items and what they replaced; "Resources", what is made and where; "Crafting".
+- `docs/design/battle.md`: the weapon a unit is drawn with.
+- `docs/architecture/camps.md`: the craft's record and its transaction, designed.
+- `docs/architecture/adventure-loop.md`: "What verification proves", the mini game.
+- `docs/architecture/overview.md`: the build order.
