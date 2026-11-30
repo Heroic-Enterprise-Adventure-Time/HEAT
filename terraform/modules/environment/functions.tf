@@ -18,6 +18,19 @@ locals {
   # expression, because an alarm reads it (alarms.tf; terraform.md, rule 19).
   service_names = { for name, _ in local.functions : name => "heat-${name}" }
 
+  # What each function's role may do to the tables (the statements below):
+  # the hub's item reads and writes on both, the playtest function's grant on
+  # the player table alone (decision 0067), and the migrate function's, which
+  # adds Scan and has no replay bucket and no index (decision 0068). The
+  # migrate function is named here, by its key in the manifest, because it is
+  # the one function whose access is its own.
+  access = { for name, fn in local.functions : name => fn.sandboxOnly ? "grant" : name == "migrate" ? "migrate" : "hub" }
+  access_description = {
+    hub     = "Its log group, the two tables, the replay bucket's objects, and X-Ray."
+    grant   = "Its log group, the player table's items, and X-Ray."
+    migrate = "Its log group, the two tables' items including Scan, and X-Ray; no replay bucket."
+  }
+
   # The AWS Lambda Layer for OpenTelemetry, which AWS recommends in place of
   # the X-Ray SDK ("Migrating from X-Ray instrumentation to OpenTelemetry
   # instrumentation", X-Ray developer guide, read 2026-11-17; decision 0055). The
@@ -64,7 +77,7 @@ resource "aws_iam_role" "function" {
   for_each = local.functions
 
   name                 = "${var.name_prefix}-${each.key}"
-  description          = "Execution role of the ${each.key} function of ${var.name_prefix}. ${each.value.sandboxOnly ? "Its log group, the player table's items, and X-Ray." : "Its log group, the two tables, the replay bucket's objects, and X-Ray."}"
+  description          = "Execution role of the ${each.key} function of ${var.name_prefix}. ${local.access_description[local.access[each.key]]}"
   assume_role_policy   = data.aws_iam_policy_document.function_trust.json
   permissions_boundary = var.permissions_boundary_arn
 }
@@ -78,7 +91,11 @@ resource "aws_iam_role" "function" {
 # reads and writes, and nothing of the location table, its index or the
 # replay bucket. TransactWriteItems is authorized per item, by the action of
 # each write in it (DynamoDB developer guide, "Using IAM with DynamoDB
-# transactions", read 2026-11-29).
+# transactions", read 2026-11-29). The migrate function (decision 0068)
+# reads and writes the items of both tables as stored, and scans them, which
+# no other role may: no BatchGetItem or BatchWriteItem, which no migration
+# needs, nothing of the index, and nothing of the replay bucket, because a
+# timeline is never migrated (decision 0051).
 data "aws_iam_policy_document" "function" {
   for_each = local.functions
 
@@ -95,7 +112,7 @@ data "aws_iam_policy_document" "function" {
   }
 
   dynamic "statement" {
-    for_each = each.value.sandboxOnly ? [] : ["the hub's"]
+    for_each = local.access[each.key] == "hub" ? ["the hub's"] : []
 
     content {
       sid    = "ReadAndWriteTheTables"
@@ -120,7 +137,31 @@ data "aws_iam_policy_document" "function" {
   }
 
   dynamic "statement" {
-    for_each = each.value.sandboxOnly ? ["the grant's"] : []
+    for_each = local.access[each.key] == "migrate" ? ["the migrations'"] : []
+
+    content {
+      sid    = "MigrateTheTables"
+      effect = "Allow"
+
+      actions = [
+        "dynamodb:Scan",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:ConditionCheckItem",
+      ]
+
+      resources = [
+        aws_dynamodb_table.player.arn,
+        aws_dynamodb_table.location.arn,
+      ]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = local.access[each.key] == "grant" ? ["the grant's"] : []
 
     content {
       sid    = "ReadAndWriteThePlayerTable"
@@ -144,7 +185,7 @@ data "aws_iam_policy_document" "function" {
   # (AWS's service reference for DynamoDB, v1/dynamodb/dynamodb.json, read
   # 2026-11-11).
   dynamic "statement" {
-    for_each = each.value.sandboxOnly ? [] : ["the hub's"]
+    for_each = local.access[each.key] == "hub" ? ["the hub's"] : []
 
     content {
       sid    = "QueryTheReplaysIndex"
@@ -161,7 +202,7 @@ data "aws_iam_policy_document" "function" {
   # "How to prevent object overwrites with conditional writes", read
   # 2026-10-22). Without s3:ListBucket a missing key answers 403, not 404.
   dynamic "statement" {
-    for_each = each.value.sandboxOnly ? [] : ["the hub's"]
+    for_each = local.access[each.key] == "hub" ? ["the hub's"] : []
 
     content {
       sid    = "PutAndGetTimelines"
