@@ -2,13 +2,13 @@ import { isEqual } from "es-toolkit";
 import { describe, expect, it } from "vitest";
 
 import { type AdventureResult, FACILITIES, JOBS, jobsPostedBy, largestStages, location, MONSTERS, must, type SnapshotHero, STARTING_LOCATION } from "../../src/index.js";
-import { battleStage, CARAVAN, CARAVAN_BACK, enemiesXp, HIGHCRAG, named, party, played, RECRUITED_TYPES, ROAD, SEEDS, STAND, villagers, WOLVES } from "./helpers.js";
+import { battleStage, CARAVAN, CARAVAN_BACK, enemiesXp, HIGHCRAG, named, party, played, RECRUITED_TYPES, ROAD, SEEDS, STAND, villagers } from "./helpers.js";
 
 // "Scout the road to Highcrag" (Issue-352, decision 0059): the caravan hub's
 // first job, the first that grants an unlock, and the bandit's first job. A
 // plain job with no cart: travel, two bandits, arrive. It is a step past the
-// wolves job, so this file says which parties open the road, which lose a
-// hero doing it, and which do not come back.
+// wolves job's last fight, so this file says which parties open the road,
+// which lose a hero doing it, and which do not come back.
 
 const road = JOBS[ROAD];
 const fight = battleStage(road, "fight");
@@ -38,7 +38,7 @@ const FALL = [...LONE, PARTIES.twoVillagers, PARTIES.rangerAndVillager];
 const SAFE = [PARTIES.twoFighters, PARTIES.fighterRangerAndVillager, PARTIES.fighterAndThreeVillagers];
 
 
-/** The run arrived: the road is open, nothing came home, and each survivor has the wolves job's 20 XP. */
+/** The run arrived: the road is open, nothing came home, and each survivor has its 20 XP. */
 function expectOpened(result: AdventureResult, seed: string): void {
   expect(result.outcome, seed).toBe("complete");
   expect(result.unlocks, seed).toEqual([UNLOCK]);
@@ -67,12 +67,12 @@ describe("Scout the road to Highcrag", () => {
     expect(withBandits.map((job) => job.id)).toEqual([ROAD, CARAVAN, CARAVAN_BACK, STAND]);
   });
 
-  it("has no pay, and a bonus that brings its XP to the wolves job's 20", () => {
+  it("has no pay, and a bonus that brings its XP to the wolves job's first 20", () => {
     expect(road.pay).toEqual([]);
     expect(road.bonusXp).toBe(8);
     expect(enemiesXp(road)).toBe(2 * MONSTERS.bandit.xp);
+    // The wolves job's first 20, its two wolves and its bonus (decision 0069).
     expect(enemiesXp(road) + road.bonusXp).toBe(20);
-    expect(enemiesXp(road) + road.bonusXp).toBe(enemiesXp(JOBS[WOLVES]) + JOBS[WOLVES].bonusXp);
   });
 
   it("grants the unlock Highcrag needs, and is the only job that grants any", () => {

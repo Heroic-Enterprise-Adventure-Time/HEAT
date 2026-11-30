@@ -7,6 +7,7 @@ import {
   countRange,
   type ExpandedStage,
   expandStages,
+  isPassage,
   type Job,
   JOBS,
   largestStages,
@@ -56,7 +57,7 @@ describe("A job's stages, expanded from the seed", () => {
         expect(stages.map((s) => s.kind), `${job.id} ${seed}`).toEqual(job.stages.map((s) => s.kind));
         stages.forEach((stage, i) => {
           const written = job.stages[i];
-          if (stage.kind === "travel" || stage.kind === "arrive") expect(stage, `${job.id} ${seed}`).toEqual(written);
+          if (isPassage(stage) || stage.kind === "arrive") expect(stage, `${job.id} ${seed}`).toEqual(written);
           else expect(stage.timeLimitMs, `${job.id} ${seed}`).toBe(written && "timeLimitMs" in written ? written.timeLimitMs : undefined);
         });
       }

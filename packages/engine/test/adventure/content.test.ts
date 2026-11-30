@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import {
   alwaysAppears,
   BATTLE_CONTENT,
+  BEAT,
   countRange,
+  isPassage,
   isResourceType,
   JOB_WAREHOUSE_LEVEL,
   type JobId,
@@ -31,7 +33,7 @@ describe("The adventure's content", () => {
       expect(job.stages.at(-1)?.kind).toBe("arrive");
       expect(job.stages.filter((s) => s.kind === "arrive")).toHaveLength(1);
       for (const stage of job.stages) {
-        if (stage.kind === "travel") expect(stage.lengthMs).toBeGreaterThan(0);
+        if (isPassage(stage)) expect(stage.lengthMs).toBeGreaterThan(0);
         if (stage.kind === "fight" || stage.kind === "gather") {
           expect(stage.timeLimitMs).toBeGreaterThan(0);
           expect(stage.opponents.length).toBeGreaterThan(0);
@@ -60,16 +62,34 @@ describe("The adventure's content", () => {
     }
   });
 
-  it("has Millbrook's three jobs as the design describes them", () => {
+  it("puts a beat only between two fights or gathers, where a retreat is the player's choice, and gives every beat one length (decision 0069)", () => {
+    const battle = (kind: string | undefined) => kind === "fight" || kind === "gather";
+    for (const [id, job] of Object.entries(JOBS)) {
+      job.stages.forEach((stage, i) => {
+        if (stage.kind !== "beat") return;
+        expect(battle(job.stages[i - 1]?.kind) && battle(job.stages[i + 1]?.kind), `${id} stage ${String(i)}`).toBe(true);
+        expect(stage).toEqual(BEAT);
+      });
+    }
+  });
+
+  it("has Millbrook's three jobs as the design describes them, the wolves job three fights that grow harder with a beat between each", () => {
     expect(JOBS[STICKS].stages.map((s) => s.kind)).toEqual(["travel", "gather", "arrive"]);
     expect(JOBS[STICKS].pay).toEqual([]);
-    expect(JOBS[WOLVES].stages.map((s) => s.kind)).toEqual(["travel", "fight", "arrive"]);
+    expect(JOBS[WOLVES].stages).toEqual([
+      { kind: "fight", opponents: [{ type: "wolf", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "fight", opponents: [{ type: "wolf", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "fight", opponents: [{ type: "wolf", count: 2 }], timeLimitMs: 60_000 },
+      { kind: "arrive" },
+    ]);
     expect(JOBS[WOLVES].pay).toEqual([{ material: "cloth", amount: 10 }]);
     expect(JOBS[TIMBER].stages.map((s) => s.kind)).toEqual(["travel", "gather", "fight", "arrive"]);
     expect(JOBS[TIMBER].pay).toEqual([{ material: "cloth", amount: 3 }]);
   });
 
-  it("gives each job its bonus, and with the enemies that always appear the XP it is meant to give: what the first five gave before the enemies had any (decision 0058), the ore job's 15 for the lumber camp's, for Highcrag's and for the quarry face, and the wolves job's 20 for the road's, for both caravans and for the quarry's goblins, and 30 for each second level's job", () => {
+  it("gives each job its bonus, and with the enemies that always appear the XP it is meant to give: what the first five gave before the enemies had any (decision 0058), the ore job's 15 for the lumber camp's, for Highcrag's and for the quarry face, the wolves job's first 20 for the road's, for both caravans and for the quarry's goblins, 30 for the wolves job since its four wolves (decision 0069), and 30 for each second level's job", () => {
     expect(mapValues(JOBS, (job) => job.bonusXp)).toEqual({
       [STICKS]: 2,
       [TIMBER]: 4,
@@ -89,7 +109,7 @@ describe("The adventure's content", () => {
     expect(mapValues(JOBS, (job) => enemiesXp(job) + job.bonusXp)).toEqual({
       [STICKS]: 5,
       [TIMBER]: 15,
-      [WOLVES]: 20,
+      [WOLVES]: 30,
       [ORE]: 15,
       [GOBLINS]: 25,
       [LUMBER]: 15,

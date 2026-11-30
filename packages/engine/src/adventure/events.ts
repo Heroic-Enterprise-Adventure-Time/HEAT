@@ -13,7 +13,7 @@ import type { StageKind } from "./job.js";
 import type { AdventureLogEntry, PartyOrder } from "./override.js";
 import type { SnapshotHero } from "./snapshot.js";
 
-/** How a stage ended. `done` for travel and arrive; the rest are a battle's. The list declares the union (typescript.md, rule 18). */
+/** How a stage ended. `done` for travel, a beat and arrive; the rest are a battle's. The list declares the union (typescript.md, rule 18). */
 export const STAGE_ENDINGS = ["done", "win", "loss", "timeout", "retreat"] as const;
 export type StageEnding = (typeof STAGE_ENDINGS)[number];
 
