@@ -1,6 +1,6 @@
 # 0047: Every action runs at the commit a workflow lockfile records, and the composite actions are referenced as `$/`
 
-- **Status:** Decided
+- **Status:** Decided; corrected by Issue-245 on 2026-11-29, from PR-468: under "What it leaves open", the clause that "Build and test" refuses such a pull request if it does not is wrong. Dependabot raised `aws-actions/configure-aws-credentials` to v6.3.1 in every workflow and left `.github/actions/stack-report` at v6.3.0, and the verify step passed, because the lockfile's v6.3.0 entry still verifies upstream. What is true now is the comment on the `github-actions` entry of `.github/dependabot.yml`.
 - **Date:** 2026-11-08
 - **Settles:** Issue-241, deferred by 0046: every `uses:` named a tag, and a tag moved upstream would run under the apply role with the environment's secrets.
 - **Amends:** 0046, "Deferred: the actions are pinned by tag, not by commit".
