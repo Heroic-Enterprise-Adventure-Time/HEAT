@@ -105,7 +105,7 @@ export type RetireHeroInput = {
   readonly heroId: string | number;
 };
 
-/** How a stage ended, the engine's `StageEnding`: DONE for travel and arrive; the rest are a battle's. */
+/** How a stage ended, the engine's `StageEnding`: DONE for travel, a beat and arrive; the rest are a battle's. */
 export type StageEnding =
   | 'DONE'
   | 'LOSS'
@@ -116,6 +116,7 @@ export type StageEnding =
 /** What a stage of a job is, the engine's `StageKind`. */
 export type StageKind =
   | 'ARRIVE'
+  | 'BEAT'
   | 'FIGHT'
   | 'GATHER'
   | 'TRAVEL';
