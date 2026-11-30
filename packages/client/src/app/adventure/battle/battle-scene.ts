@@ -60,7 +60,7 @@ import { BAR_BELOW, BAR_HEIGHT, BAR_ROLES, BAR_WIDTH, barFill } from './health-b
  * beat between fights (decision 0069); at a
  * fight or a gather the other side rushes on from the right as the road
  * scrolls with it, and only then does the clock run (the owner's call on
- * Issue-15). What is left of a stage scrolls away on the next travel.
+ * Issue-15). What is left of a stage scrolls away on the next beat or travel.
  * Everything it animates plays on the presentation clock, the wall clock
  * times the speed, and nothing a unit is doing stops when the adventure's
  * clock does: the scene says how long that clock should wait for what an

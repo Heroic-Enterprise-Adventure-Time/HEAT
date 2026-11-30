@@ -108,7 +108,7 @@ describe("A job's stages, expanded from the seed", () => {
       forced.step();
     }
     const against = (events: Parameters<typeof ofKind>[0]) => ofKind(events, "battle-start")[0]?.participants.filter((p) => p.side === "opponents").map((p) => p.unitId);
-    expect(against(lone.events)).toEqual(["s1-tree-1", "s1-wolf-1"]);
+    expect(against(lone.events)).toEqual(["s0-tree-1", "s0-wolf-1"]);
     expect(against(three.events)).toEqual(against(lone.events));
     expect(against(forced.getTimeline().events)).toEqual(against(lone.events));
   });

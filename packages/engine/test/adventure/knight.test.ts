@@ -54,7 +54,7 @@ describe("Caravan to Millbrook", () => {
     expect(back.grants).toBeUndefined();
   });
 
-  for (const heroes of [PARTIES.minerAndKnight, PARTIES.twoFighters, PARTIES.knightAndTwoMiners]) {
+  for (const heroes of [PARTIES.twoFighters, PARTIES.knightAndTwoMiners]) {
     it(`is delivered by ${named(heroes)} on every one of ${SEEDS} seeds, with nobody lost`, () => {
       for (const { seed, result } of played(CARAVAN_BACK, heroes)) {
         expect(result.delivered, seed).toBe(true);
@@ -62,6 +62,17 @@ describe("Caravan to Millbrook", () => {
       }
     });
   }
+
+  it(`is delivered by a miner and a knight on every one of ${SEEDS} seeds, losing the miner on fewer than one in a hundred`, () => {
+    const runs = played(CARAVAN_BACK, PARTIES.minerAndKnight);
+    for (const { seed, result } of runs) {
+      expect(result.delivered, seed).toBe(true);
+      expect(result.dead.filter((id) => id !== "miner-1"), seed).toEqual([]);
+    }
+    const lost = runs.filter((r) => r.result.dead.length > 0).length;
+    expect(lost).toBeGreaterThan(0);
+    expect(lost).toBeLessThan(SEEDS / 100);
+  });
 
   it(`is delivered by a miner and a fighter on every one of ${SEEDS} seeds`, () => {
     for (const { seed, result } of played(CARAVAN_BACK, PARTIES.minerAndFighter)) expect(result.delivered, seed).toBe(true);

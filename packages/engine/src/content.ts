@@ -762,9 +762,12 @@ export const BEAT = { kind: "beat", lengthMs: 3000 } as const satisfies Stage;
  * (decision 0058). Each job's bonus XP is what brings its XP, with the
  * enemies that always appear, to what decision 0030 gave it: 5, 15, 20, 15
  * and 25; the lumber camp's job and Highcrag's, written since, give the ore
- * job's 15, and the caravan hub's scouting job the wolves job's first 20. The
- * wolves job kept its bonus when it grew to three fights (decision 0069), so
- * its four wolves bring it to 30. A job's
+ * job's 15, and the caravan hub's scouting job the wolves job's first 20.
+ * Every job converted to decision 0069's shape kept its bonus, so a job that
+ * gained an enemy gained that enemy's XP: the wolves job's four wolves bring
+ * it to 30, the old workings' third goblin to 30, the road's wolf to 25, as a
+ * caravan's least roll, the quarry's second goblin to 25, and the second
+ * levels' third goblin and wolf to 35 (Issue-475). A job's
  * description is all the page tells of it beside its pay and its bonus, so it
  * says what its author chooses to tell. A job may grant unlocks on arrival
  * (decision 0059): the scouting job grants the first, the road to Highcrag.
@@ -785,28 +788,34 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
   // that varies (Issue-341): the villager strikes the wolf first, since a node
   // is worked only when no monster is in reach, and beats it with a little
   // health left on every seed tried. It is 5 more XP, and a hide to a party
-  // that brought a skinner. The description does not say so.
+  // that brought a skinner. The description does not say so. It opens on its
+  // tree, with no travel, since Issue-475: the owner's call kept it no longer
+  // and no harder, and dropped only the four seconds in which nothing happens.
   "pick-up-sticks": {
     id: "pick-up-sticks",
     name: "Pick up sticks",
     description: "One old tree by the village green needs felling. Bring a hero who can cut wood and the timber is yours.",
     location: "millbrook",
     stages: [
-      { kind: "travel", lengthMs: 4000 },
       { kind: "gather", opponents: [{ type: "tree", count: 1 }, { type: "wolf", count: 1, chancePercent: 10 }], timeLimitMs: 60_000 },
       { kind: "arrive" },
     ],
     pay: [],
     bonusXp: 2,
   },
+  // Decision 0069's shape since Issue-475: a tree, a beat, a tree, a beat and
+  // the wolf, the trees and the wolf the job always had, so one run at its
+  // worst roll still pays for the mine (decision 0031).
   "timber-from-the-near-woods": {
     id: "timber-from-the-near-woods",
     name: "Timber from the near woods",
     description: "Two trees in the near woods are marked for felling. Bring the wood home; a wolf has been seen on the path.",
     location: "millbrook",
     stages: [
-      { kind: "travel", lengthMs: 4000 },
-      { kind: "gather", opponents: [{ type: "tree", count: 2 }], timeLimitMs: 90_000 },
+      { kind: "gather", opponents: [{ type: "tree", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "tree", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
       { kind: "fight", opponents: [{ type: "wolf", count: 1 }], timeLimitMs: 60_000 },
       { kind: "arrive" },
     ],
@@ -837,7 +846,8 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     bonusXp: 10,
   },
   // The mine's first job, which pays for a fighter (decision 0031). It
-  // mirrors the timber job; a lone villager completes it on every seed tried.
+  // mirrors the timber job, a vein, a beat, a vein, a beat and the wolf since
+  // Issue-475; a lone villager completes it on every seed tried.
   "ore-from-the-hill": {
     id: "ore-from-the-hill",
     name: "Ore from the hill",
@@ -845,8 +855,10 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     location: "millbrook",
     facility: "mine",
     stages: [
-      { kind: "travel", lengthMs: 4000 },
-      { kind: "gather", opponents: [{ type: "ore-vein", count: 2 }], timeLimitMs: 90_000 },
+      { kind: "gather", opponents: [{ type: "ore-vein", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "ore-vein", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
       { kind: "fight", opponents: [{ type: "wolf", count: 1 }], timeLimitMs: 60_000 },
       { kind: "arrive" },
     ],
@@ -855,8 +867,10 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
   },
   // The first mixed stage (Issue-286, decision 0052): the veins hold the
   // front line and the goblins throw from behind them, out of melee's reach
-  // until the veins fall. Villagers alone need four and usually lose one; a
-  // ranger with two villagers clears it with no death.
+  // until the veins fall. Since Issue-475, a vein and a goblin, a beat, and two
+  // veins and two goblins. Villagers alone need four and lose one on about
+  // half the runs; a ranger with a fighter and a villager clears it with no
+  // death, and a ranger with two villagers loses a villager on a few.
   "goblins-in-the-old-workings": {
     id: "goblins-in-the-old-workings",
     name: "Goblins in the old workings",
@@ -864,8 +878,9 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     location: "millbrook",
     facility: "mine",
     stages: [
-      { kind: "travel", lengthMs: 4000 },
-      { kind: "gather", opponents: [{ type: "ore-vein", count: 3 }, { type: "goblin-rock-thrower", count: 2 }], timeLimitMs: 120_000 },
+      { kind: "gather", opponents: [{ type: "ore-vein", count: 1 }, { type: "goblin-rock-thrower", count: 1 }], timeLimitMs: 90_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "ore-vein", count: 2 }, { type: "goblin-rock-thrower", count: 2 }], timeLimitMs: 120_000 },
       { kind: "arrive" },
     ],
     pay: [],
@@ -873,11 +888,13 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
   },
   // The lumber camp's first job (Issue-291), and the first written for
   // decision 0058's shape, not converted to it: three trees or four, and on
-  // half its runs a wolf or two among them. The puzzle is the owner's, a
-  // woodcutter for the trees and a skinner for the wolves that may appear, in
-  // a party that survives them: two wolves come on one run in four, and then
-  // a lone villager, lumberjack, miner or ranger always falls and a lone
-  // fighter on about half; a fighter beside the cutter makes it safe. It brings
+  // half its runs a wolf or two among the last of them. Since Issue-475 a
+  // tree, a beat, a tree or two, a beat, and the last tree with the wolves
+  // that may come. The puzzle is the owner's, a woodcutter for the trees and
+  // a skinner for the wolves that may appear, in a party that survives them:
+  // two wolves come on one run in four, and then a lone villager, lumberjack,
+  // miner or ranger always falls and a lone fighter on about half; a fighter
+  // beside the cutter makes it safe. It brings
   // home clearly more timber than the board's timber job, 90 to 144 for
   // villagers and 126 to 200 for a lumberjack, which a level-1 warehouse
   // cannot hold (`JOB_WAREHOUSE_LEVEL`). Its XP is 15 at its least roll, as
@@ -890,12 +907,11 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     location: "millbrook",
     facility: "lumber-camp",
     stages: [
-      { kind: "travel", lengthMs: 4000 },
-      {
-        kind: "gather",
-        opponents: [{ type: "tree", count: { min: 3, max: 4 } }, { type: "wolf", count: { min: 1, max: 2 }, chancePercent: 50 }],
-        timeLimitMs: 180_000,
-      },
+      { kind: "gather", opponents: [{ type: "tree", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "tree", count: { min: 1, max: 2 } }], timeLimitMs: 90_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "tree", count: 1 }, { type: "wolf", count: { min: 1, max: 2 }, chancePercent: 50 }], timeLimitMs: 90_000 },
       { kind: "arrive" },
     ],
     pay: [],
@@ -904,13 +920,14 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
   // The caravan hub's first job, and the first that grants an unlock
   // (Issue-352, decision 0059): a plain job with no cart, the road and two
   // bandits on it, and on arrival the road to Highcrag is the player's. It is
-  // the bandit's first job, and a step past the wolves job's last fight: no
-  // lone hero of a type Millbrook recruits comes through it, nor do two
-  // villagers; a fighter with a villager opens the road on every seed tried
-  // and loses one of the two on about one run in four; two fighters, a
-  // fighter with a ranger and a villager, and a fighter with three villagers
-  // open it with nobody lost. Its description says what it opens, and it
-  // stays listed once the road is open, a job like any other.
+  // the bandit's first job. Since Issue-475 a bandit, a beat, and a bandit
+  // with a wolf: no lone hero of a type Millbrook recruits comes through it,
+  // a lone fighter beating the first bandit and falling in the second fight,
+  // nor do two villagers; a fighter with a villager opens the road on every
+  // seed tried and loses one of the two on a few; two fighters, a fighter with
+  // a ranger and a villager, and a fighter with two villagers or three open
+  // it with nobody lost. Its description says what it opens, and it stays
+  // listed once the road is open, a job like any other.
   "scout-the-road-to-highcrag": {
     id: "scout-the-road-to-highcrag",
     name: "Scout the road to Highcrag",
@@ -918,8 +935,9 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     location: "millbrook",
     facility: "caravan-hub",
     stages: [
-      { kind: "travel", lengthMs: 4000 },
-      { kind: "fight", opponents: [{ type: "bandit", count: 2 }], timeLimitMs: 60_000 },
+      { kind: "fight", opponents: [{ type: "bandit", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "fight", opponents: [{ type: "bandit", count: 1 }, { type: "wolf", count: 1 }], timeLimitMs: 60_000 },
       { kind: "arrive" },
     ],
     pay: [],
@@ -928,11 +946,12 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
   },
   // The caravan hub's caravan (Issue-354, decision 0059): the first job that
   // delivers, so its party has the cart beside it in both fights, the cart's
-  // health carried between them. One bandit a fight, with a wolf on half the
-  // seeds; why not two bandits a fight is decision 0059, under Issue-353's
-  // amendment. No pay: the delivery is the reward, and the bonus brings the
-  // job's XP to the road job's 20. What the cart carries, and who stays, is
-  // the hub's; the engine knows none of it.
+  // health carried between them. One bandit a fight; why not two bandits a
+  // fight is decision 0059, under Issue-353's amendment. Since Issue-475 the
+  // first fight has a wolf on half the seeds, and the second, after a beat,
+  // always. No pay: the delivery is the reward, and the bonus brings the job's
+  // XP at its least roll to the road job's 25. What the cart carries, and who
+  // stays, is the hub's; the engine knows none of it.
   "caravan-to-highcrag": {
     id: "caravan-to-highcrag",
     name: "Caravan to Highcrag",
@@ -941,17 +960,17 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     facility: "caravan-hub",
     deliversTo: "highcrag",
     stages: [
-      { kind: "travel", lengthMs: 4000 },
       { kind: "fight", opponents: [{ type: "bandit", count: 1 }, { type: "wolf", count: 1, chancePercent: 50 }], timeLimitMs: 60_000 },
-      { kind: "travel", lengthMs: 4000 },
-      { kind: "fight", opponents: [{ type: "bandit", count: 1 }, { type: "wolf", count: 1, chancePercent: 50 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "fight", opponents: [{ type: "bandit", count: 1 }, { type: "wolf", count: 1 }], timeLimitMs: 60_000 },
       { kind: "arrive" },
     ],
     pay: [],
     bonusXp: 8,
   },
   // Highcrag's one board job (Issue-351, decision 0059): the mine's first
-  // job on another hill, two veins and then a wolf, for the parties Highcrag
+  // job on another hill, its stages since Issue-475 a vein, a beat, a vein, a
+  // beat and a wolf, for the parties Highcrag
   // can field. A lone miner completes it on every seed tried, with no death,
   // and brings home 56 to 64 ore, which pays for a fighter at its worst roll;
   // a fighter alone comes through it with no ore, having no trait to mine by.
@@ -961,8 +980,10 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     description: "Two veins run bare along the crag below the fort. Dig them out; a wolf comes down off the scree at dusk.",
     location: "highcrag",
     stages: [
-      { kind: "travel", lengthMs: 4000 },
-      { kind: "gather", opponents: [{ type: "ore-vein", count: 2 }], timeLimitMs: 90_000 },
+      { kind: "gather", opponents: [{ type: "ore-vein", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "ore-vein", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
       { kind: "fight", opponents: [{ type: "wolf", count: 1 }], timeLimitMs: 60_000 },
       { kind: "arrive" },
     ],
@@ -970,8 +991,9 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     bonusXp: 4,
   },
   // The quarry's first job (Issue-356): two outcrops or three, and a wolf on
-  // half the runs. Stone needs mining 2, so only a party with a miner brings
-  // any home.
+  // half the runs; since Issue-475 an outcrop, a beat, and the rest with the
+  // wolf that may come. Stone needs mining 2, so only a party with a miner
+  // brings any home.
   "stone-from-the-quarry-face": {
     id: "stone-from-the-quarry-face",
     name: "Stone from the quarry face",
@@ -979,20 +1001,18 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     location: "highcrag",
     facility: "quarry",
     stages: [
-      { kind: "travel", lengthMs: 4000 },
-      {
-        kind: "gather",
-        opponents: [{ type: "stone-outcrop", count: { min: 2, max: 3 } }, { type: "wolf", count: 1, chancePercent: 50 }],
-        timeLimitMs: 150_000,
-      },
+      { kind: "gather", opponents: [{ type: "stone-outcrop", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "stone-outcrop", count: { min: 1, max: 2 } }, { type: "wolf", count: 1, chancePercent: 50 }], timeLimitMs: 120_000 },
       { kind: "arrive" },
     ],
     pay: [],
     bonusXp: 9,
   },
-  // The quarry's second (Issue-356): three outcrops on the front line and a
-  // goblin throwing from behind them, out of melee's reach until they fall,
-  // as in the old workings.
+  // The quarry's second (Issue-356): outcrops on the front line and a goblin
+  // throwing from behind them, out of melee's reach until they fall, as in
+  // the old workings. Since Issue-475 an outcrop and a goblin, a beat, and two
+  // outcrops and another goblin.
   "goblins-in-the-quarry": {
     id: "goblins-in-the-quarry",
     name: "Goblins in the quarry",
@@ -1000,16 +1020,17 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     location: "highcrag",
     facility: "quarry",
     stages: [
-      { kind: "travel", lengthMs: 4000 },
-      { kind: "gather", opponents: [{ type: "stone-outcrop", count: 3 }, { type: "goblin-rock-thrower", count: 1 }], timeLimitMs: 150_000 },
+      { kind: "gather", opponents: [{ type: "stone-outcrop", count: 1 }, { type: "goblin-rock-thrower", count: 1 }], timeLimitMs: 90_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "stone-outcrop", count: 2 }, { type: "goblin-rock-thrower", count: 1 }], timeLimitMs: 120_000 },
       { kind: "arrive" },
     ],
     pay: [],
     bonusXp: 6,
   },
   // Highcrag's caravan hub's route back (Issue-356, decision 0059): the road
-  // of "Caravan to Highcrag" the other way, the same two fights with the
-  // cart's health carried between them, no pay, and the same bonus.
+  // of "Caravan to Highcrag" the other way, the same stages with the cart's
+  // health carried between its fights, no pay, and the same bonus.
   "caravan-to-millbrook": {
     id: "caravan-to-millbrook",
     name: "Caravan to Millbrook",
@@ -1018,20 +1039,20 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     facility: "caravan-hub",
     deliversTo: "millbrook",
     stages: [
-      { kind: "travel", lengthMs: 4000 },
       { kind: "fight", opponents: [{ type: "bandit", count: 1 }, { type: "wolf", count: 1, chancePercent: 50 }], timeLimitMs: 60_000 },
-      { kind: "travel", lengthMs: 4000 },
-      { kind: "fight", opponents: [{ type: "bandit", count: 1 }, { type: "wolf", count: 1, chancePercent: 50 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "fight", opponents: [{ type: "bandit", count: 1 }, { type: "wolf", count: 1 }], timeLimitMs: 60_000 },
       { kind: "arrive" },
     ],
     pay: [],
     bonusXp: 8,
   },
   // The mine's second level's job (Issue-357): the old workings' puzzle,
-  // deeper, four veins or five with two goblins throwing from behind them.
-  // A miner with a fighter or a knight never completes it, and a ranger
-  // beside a miner and a fighter clears it with no death. Its XP is 30 at its
-  // least roll, past every first level's job.
+  // deeper, four veins or five with goblins throwing from behind them; since
+  // Issue-475 two veins and a goblin, a beat, and two veins or three with two
+  // goblins. A miner with a fighter or a knight never completes it, and a
+  // ranger beside a miner and a fighter clears it with no death. Its XP is 35
+  // at its least roll, past every first level's job.
   "the-deep-seam": {
     id: "the-deep-seam",
     name: "The deep seam",
@@ -1040,18 +1061,20 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     facility: "mine",
     facilityLevel: 2,
     stages: [
-      { kind: "travel", lengthMs: 4000 },
-      { kind: "gather", opponents: [{ type: "ore-vein", count: { min: 4, max: 5 } }, { type: "goblin-rock-thrower", count: 2 }], timeLimitMs: 180_000 },
+      { kind: "gather", opponents: [{ type: "ore-vein", count: 2 }, { type: "goblin-rock-thrower", count: 1 }], timeLimitMs: 90_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "ore-vein", count: { min: 2, max: 3 } }, { type: "goblin-rock-thrower", count: 2 }], timeLimitMs: 180_000 },
       { kind: "arrive" },
     ],
     pay: [],
     bonusXp: 8,
   },
-  // The lumber camp's second level's job (Issue-357): four trees, and two
-  // bandits come for the timber, who strike the weakest hero first. Every
-  // lone hero Millbrook recruits falls, a lumberjack with a fighter completes
-  // it and loses one on some runs, and a third hero makes it safe. Its XP is
-  // 30, as the deep seam's.
+  // The lumber camp's second level's job (Issue-357): four trees, and bandits
+  // come for the timber, who strike the weakest hero first; since Issue-475
+  // two trees and a bandit, a beat, and two trees with a bandit and a wolf.
+  // Every lone hero Millbrook recruits falls, a lumberjack with a fighter
+  // completes it and loses one on some runs, and a third hero makes it safe.
+  // Its XP is 35, as the deep seam's.
   "the-old-growth-stand": {
     id: "the-old-growth-stand",
     name: "The old-growth stand",
@@ -1060,8 +1083,9 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     facility: "lumber-camp",
     facilityLevel: 2,
     stages: [
-      { kind: "travel", lengthMs: 4000 },
-      { kind: "gather", opponents: [{ type: "tree", count: 4 }, { type: "bandit", count: 2 }], timeLimitMs: 180_000 },
+      { kind: "gather", opponents: [{ type: "tree", count: 2 }, { type: "bandit", count: 1 }], timeLimitMs: 90_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "tree", count: 2 }, { type: "bandit", count: 1 }, { type: "wolf", count: 1 }], timeLimitMs: 180_000 },
       { kind: "arrive" },
     ],
     pay: [],

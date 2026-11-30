@@ -113,8 +113,8 @@ export function named(heroes: readonly SnapshotHero[]): string {
   return heroes.map((h) => h.unitType).join(", ");
 }
 
-/** A job's fight or gather, where the test expects it among the job's stages: second, after the travel, unless told otherwise. */
-export function battleStage(job: Job, kind: "fight" | "gather", index = 1) {
+/** A job's fight or gather, where the test expects it among the job's stages: first, since no job opens with a travel, unless told otherwise. */
+export function battleStage(job: Job, kind: "fight" | "gather", index = 0) {
   const stage = job.stages[index];
   if (stage?.kind !== kind) throw new Error(`${job.name} has no ${kind} at stage ${index}`);
   return stage;
@@ -128,9 +128,37 @@ export function ofKind<K extends AdventureEvent["kind"]>(events: readonly Advent
 export const SEEDS = 500;
 export const seeds = range(SEEDS).map((i) => `seed-${i}`);
 
-/** The job played by this party on every seed with nothing overridden: each seed and its result. */
-export function played(jobId: string, heroes: readonly SnapshotHero[], content: AdventureContent = ADVENTURE_CONTENT): { readonly seed: string; readonly result: AdventureResult }[] {
-  return seeds.map((seed) => ({ seed, result: replay(snapshot(jobId, heroes), seed, [], content).result }));
+/** A job's runs on every seed: each seed and its result. */
+export type Runs = readonly { readonly seed: string; readonly result: AdventureResult }[];
+
+/**
+ * What `played` has played, by content and then by job and party (Issue-482).
+ * The content is the outer key, by identity, so that a test that passes its
+ * own content never reads another content's results; the party is keyed by
+ * every field of every hero, stats included, so that two parties of the same
+ * types and other stats are told apart.
+ */
+const playedRuns = new WeakMap<AdventureContent, Map<string, Runs>>();
+
+/**
+ * The job played by this party on every seed with nothing overridden: each
+ * seed and its result. A job, party and content played once are not played
+ * again in the same test file, so a test that reads what earlier tests played
+ * costs almost nothing (Issue-482). The runs are shared between callers and
+ * are read only.
+ */
+export function played(jobId: string, heroes: readonly SnapshotHero[], content: AdventureContent = ADVENTURE_CONTENT): Runs {
+  let byContent = playedRuns.get(content);
+  if (byContent === undefined) {
+    byContent = new Map();
+    playedRuns.set(content, byContent);
+  }
+  const key = JSON.stringify([jobId, heroes]);
+  const known = byContent.get(key);
+  if (known !== undefined) return known;
+  const runs = seeds.map((seed) => ({ seed, result: replay(snapshot(jobId, heroes), seed, [], content).result }));
+  byContent.set(key, runs);
+  return runs;
 }
 
 /**
@@ -203,3 +231,28 @@ export const TWO_WOLVES_JOB: Job = {
 
 /** The game's content with the tests' two wolves in it. */
 export const TWO_WOLVES_CONTENT = contentWithJob(TWO_WOLVES_JOB);
+
+/**
+ * The timber job as it was before Issue-475, kept as the tests' own: a
+ * travel, a gather of two trees, a fight of one wolf and the arrival. The
+ * engine's rules of a gather carried into a fight, of a retreat among nodes
+ * and of a gather's time limit are tested on it, apart from the content's
+ * job, which changed shape.
+ */
+export const TREES_THEN_WOLF_JOB: Job = {
+  id: "test-trees-then-wolf",
+  name: "Test trees then wolf",
+  description: "Two trees and a wolf the engine's tests meet.",
+  location: STARTING_LOCATION,
+  stages: [
+    { kind: "travel", lengthMs: 4000 },
+    { kind: "gather", opponents: [{ type: "tree", count: 2 }], timeLimitMs: 90_000 },
+    { kind: "fight", opponents: [{ type: "wolf", count: 1 }], timeLimitMs: 60_000 },
+    { kind: "arrive" },
+  ],
+  pay: [{ material: "cloth", amount: 3 }],
+  bonusXp: 4,
+};
+
+/** The game's content with the tests' trees and wolf in it. */
+export const TREES_THEN_WOLF_CONTENT = contentWithJob(TREES_THEN_WOLF_JOB);

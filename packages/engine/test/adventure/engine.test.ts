@@ -16,7 +16,7 @@ import {
   RESOURCE_NODES,
   UNLOCK_IDS,
 } from "../../src/index.js";
-import { contentWithJob, enemiesXp, haul, hero, ofKind, rewardOf, snapshot, TIMBER, TWO_WOLVES_CONTENT, TWO_WOLVES_JOB, WOLVES } from "./helpers.js";
+import { contentWithJob, enemiesXp, haul, hero, ofKind, rewardOf, snapshot, TIMBER, TREES_THEN_WOLF_CONTENT, TREES_THEN_WOLF_JOB, TWO_WOLVES_CONTENT, TWO_WOLVES_JOB, WOLVES } from "./helpers.js";
 
 const retreatAt = (acceptedAtSimTime: number): AdventureLogEntry => ({ kind: "party", acceptedAtSimTime, order: "retreat" });
 const pressOnAt = (acceptedAtSimTime: number): AdventureLogEntry => ({ kind: "party", acceptedAtSimTime, order: "press-on" });
@@ -72,16 +72,16 @@ describe("A job run to the end", () => {
   });
 
   it("gathers until every node is down, carries what dropped through the fight and pays it with the job's pay", () => {
-    const { timeline, result } = replay(snapshot(TIMBER, villagers), "a", []);
+    const { timeline, result } = replay(snapshot(TREES_THEN_WOLF_JOB.id, villagers), "a", [], TREES_THEN_WOLF_CONTENT);
     expect(result.outcome).toBe("complete");
     expect(result.stages.map((s) => s.ended)).toEqual(["done", "win", "win", "done"]);
     // Two trees, each dropping at woodcutting 1, a villager's level.
     const timber = rewardOf(result, "timber");
     expect(timber).toBeGreaterThanOrEqual(haul("tree", 1, 2).min);
     expect(timber).toBeLessThanOrEqual(haul("tree", 1, 2).max);
-    expect(result.rewards).toEqual([{ material: "timber", amount: timber }, ...JOBS[TIMBER].pay]);
+    expect(result.rewards).toEqual([{ material: "timber", amount: timber }, ...TREES_THEN_WOLF_JOB.pay]);
     expect(result.xp.map((x) => x.xp)).toEqual([15, 15]);
-    expect(enemiesXp(JOBS[TIMBER]) + JOBS[TIMBER].bonusXp).toBe(15);
+    expect(enemiesXp(TREES_THEN_WOLF_JOB) + TREES_THEN_WOLF_JOB.bonusXp).toBe(15);
 
     // The gather ends on the last tree, not on a load.
     const trees = ofKind(timeline.events, "unit-down").filter((e) => e.unitId.includes("tree"));
@@ -236,9 +236,9 @@ describe("Retreat", () => {
   });
 
   it("from the lumber run keeps the drops and the enemies' XP, and loses the pay and the bonus (decision 0058)", () => {
-    const whole = replay(snapshot(TIMBER, villagers), "a", []).result;
+    const whole = replay(snapshot(TREES_THEN_WOLF_JOB.id, villagers), "a", [], TREES_THEN_WOLF_CONTENT).result;
     const gatherEnd = whole.stages[1]?.endedAtMs ?? 0;
-    const { timeline, result } = replay(snapshot(TIMBER, villagers), "a", [retreatAt(gatherEnd + 1)]);
+    const { timeline, result } = replay(snapshot(TREES_THEN_WOLF_JOB.id, villagers), "a", [retreatAt(gatherEnd + 1)], TREES_THEN_WOLF_CONTENT);
     expect(result.outcome).toBe("retreat");
     expect(result.stages.at(-1)?.kind).toBe("fight");
     // The trees' drops, the same as the whole run's on this seed, and no cloth.
@@ -250,10 +250,10 @@ describe("Retreat", () => {
   });
 
   it("ordered among the trees is certain when the last of them falls, and the party leaves with their timber and their XP", () => {
-    const whole = replay(snapshot(TIMBER, villagers), "a", []).result;
+    const whole = replay(snapshot(TREES_THEN_WOLF_JOB.id, villagers), "a", [], TREES_THEN_WOLF_CONTENT).result;
     // Past the last attempt that could fail, so the retreat is the one a completed stage makes certain.
     const order = (whole.stages[1]?.endedAtMs ?? 0) - 100;
-    const { result } = replay(snapshot(TIMBER, villagers), "a", [retreatAt(order)]);
+    const { result } = replay(snapshot(TREES_THEN_WOLF_JOB.id, villagers), "a", [retreatAt(order)], TREES_THEN_WOLF_CONTENT);
     expect(result.outcome).toBe("retreat");
     expect(result.stages.at(-1)).toMatchObject({ kind: "gather", ended: "win" });
     expect(result.rewards).toEqual([{ material: "timber", amount: rewardOf(whole, "timber") }]);
@@ -280,7 +280,7 @@ const LIMIT_MS = 12_000;
 
 describe("A stage's time limit", () => {
   it("ends the adventure as a retreat, which keeps what had dropped and the XP of what had fallen, and nothing for the tree still standing", () => {
-    const timber = JOBS[TIMBER];
+    const timber = TREES_THEN_WOLF_JOB;
     const job: Job = {
       ...timber,
       id: "short-woods",
@@ -299,7 +299,7 @@ describe("A stage's time limit", () => {
   });
 
   it("reached before anything falls leaves the party with nothing: no hit gathers", () => {
-    const timber = JOBS[TIMBER];
+    const timber = TREES_THEN_WOLF_JOB;
     const job: Job = { ...timber, id: "shorter-woods", stages: timber.stages.map((s) => (s.kind === "gather" ? { ...s, timeLimitMs: 3000 } : s)) };
     const { result } = replay(snapshot(job.id, villagers), "a", [], contentWithJob(job));
     expect(result.outcome).toBe("retreat");

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { dropRow, FACILITIES, jobOf, JOBS, jobsPostedBy, must, RESOURCE_NODES, rollDrops, type SnapshotHero, warehouseCapacity } from "../../src/index.js";
+import { BEAT, dropRow, FACILITIES, jobOf, JOBS, jobsPostedBy, must, RESOURCE_NODES, rollDrops, type SnapshotHero, warehouseCapacity } from "../../src/index.js";
 import { haul, HIGHCRAG, named, party, played, QUARRY_FACE, QUARRY_GOBLINS, rewardOf, SEEDS } from "./helpers.js";
 
 // Stone and the quarry (Issue-356, decision 0059): stone is mined at level 2
 // alone, the first drop with no chance at its trait's first level, and the
 // quarry at Highcrag posts the two jobs that bring it home. A villager's
 // mining 1 brings home none, and a fighter or a knight, with no trait, none.
+// Both jobs are in decision 0069's shape since Issue-475: two gathers with a
+// beat between, the second the harder.
 
 const outcrop = RESOURCE_NODES["stone-outcrop"];
 const stone = must(outcrop.drops[0], "the outcrop's drop");
@@ -76,10 +78,13 @@ const mines = (heroes: readonly SnapshotHero[]) => heroes.some((h) => h.unitType
 describe("Stone from the quarry face", () => {
   const job = JOBS[QUARRY_FACE];
 
-  it("is two outcrops or three, and a wolf on half the runs, in one gather", () => {
-    expect(job.stages.map((s) => s.kind)).toEqual(["travel", "gather", "arrive"]);
-    const gather = job.stages[1];
-    expect(gather?.kind === "gather" && gather.opponents).toEqual([{ type: "stone-outcrop", count: { min: 2, max: 3 } }, { type: "wolf", count: 1, chancePercent: 50 }]);
+  it("is an outcrop, a beat, and one outcrop or two with a wolf on half the runs: two outcrops or three in all", () => {
+    expect(job.stages).toEqual([
+      { kind: "gather", opponents: [{ type: "stone-outcrop", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "stone-outcrop", count: { min: 1, max: 2 } }, { type: "wolf", count: 1, chancePercent: 50 }], timeLimitMs: 120_000 },
+      { kind: "arrive" },
+    ]);
   });
 
   for (const heroes of EVERY_PARTY) {
@@ -101,10 +106,13 @@ describe("Stone from the quarry face", () => {
 describe("Goblins in the quarry", () => {
   const job = JOBS[QUARRY_GOBLINS];
 
-  it("is three outcrops with a goblin rock thrower behind them, in one gather", () => {
-    expect(job.stages.map((s) => s.kind)).toEqual(["travel", "gather", "arrive"]);
-    const gather = job.stages[1];
-    expect(gather?.kind === "gather" && gather.opponents).toEqual([{ type: "stone-outcrop", count: 3 }, { type: "goblin-rock-thrower", count: 1 }]);
+  it("is an outcrop with a goblin rock thrower behind it, a beat, and two outcrops with another: three outcrops in all", () => {
+    expect(job.stages).toEqual([
+      { kind: "gather", opponents: [{ type: "stone-outcrop", count: 1 }, { type: "goblin-rock-thrower", count: 1 }], timeLimitMs: 90_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "stone-outcrop", count: 2 }, { type: "goblin-rock-thrower", count: 1 }], timeLimitMs: 120_000 },
+      { kind: "arrive" },
+    ]);
   });
 
   for (const heroes of [PARTIES.miner, PARTIES.villager, PARTIES.fighter, PARTIES.knight]) {
@@ -113,7 +121,7 @@ describe("Goblins in the quarry", () => {
     });
   }
 
-  for (const heroes of [PARTIES.minerAndKnight, PARTIES.knightAndTwoMiners, PARTIES.fighterAndTwoMiners]) {
+  for (const heroes of [PARTIES.knightAndTwoMiners, PARTIES.fighterAndTwoMiners]) {
     it(`is completed by ${named(heroes)} on every one of ${SEEDS} seeds, with ${haul("stone-outcrop", 2, 3).min} to ${haul("stone-outcrop", 2, 3).max} stone and no death`, () => {
       for (const { seed, result } of played(QUARRY_GOBLINS, heroes)) {
         expect(result.outcome, seed).toBe("complete");
@@ -124,10 +132,20 @@ describe("Goblins in the quarry", () => {
     });
   }
 
-  it(`is completed by a miner and a fighter on every one of ${SEEDS} seeds, losing a hero on some: a knight is what makes it safe`, () => {
-    const runs = played(QUARRY_GOBLINS, PARTIES.minerAndFighter);
+  it(`is completed by a miner and a knight on every one of ${SEEDS} seeds, losing a hero on fewer than one in a hundred`, () => {
+    const runs = played(QUARRY_GOBLINS, PARTIES.minerAndKnight);
     for (const { seed, result } of runs) expect(result.outcome, seed).toBe("complete");
-    expect(runs.some((r) => r.result.dead.length > 0)).toBe(true);
+    const lost = runs.filter((r) => r.result.dead.length > 0).length;
+    expect(lost).toBeGreaterThan(0);
+    expect(lost).toBeLessThan(SEEDS / 100);
+  });
+
+  it(`is completed by a miner and a fighter on all but one in a hundred of ${SEEDS} seeds, losing a hero on about one in ten: a knight is what makes it safe`, () => {
+    const runs = played(QUARRY_GOBLINS, PARTIES.minerAndFighter);
+    expect(runs.filter((r) => r.result.outcome === "complete").length).toBeGreaterThan(SEEDS * 0.99);
+    const lost = runs.filter((r) => r.result.dead.length > 0).length;
+    expect(lost).toBeGreaterThan(SEEDS * 0.05);
+    expect(lost).toBeLessThan(SEEDS * 0.15);
   });
 });
 

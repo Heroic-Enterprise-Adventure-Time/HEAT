@@ -5,8 +5,11 @@ import { range } from "es-toolkit";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
+  ADVENTURE_CONTENT,
+  type AdventureContent,
   type AdventureTimeline,
   expandStages,
+  type Job,
   JOBS,
   LEVEL_XP,
   levelForXp,
@@ -26,7 +29,7 @@ import { AdventureDiscarded, AdventureSettled, AdventureVerifiable, Conflict, En
 import { startAdventure } from "../src/start.js";
 import { SETTLE_ATTEMPTS, submitAdventure } from "../src/submit.js";
 import { MemoryTimelines } from "../src/timelines.js";
-import { connected, player, putParty as putPartyAt, storedItem } from "./data.js";
+import { connected, player, putParty as putPartyAt, startOwnJob, storedItem } from "./data.js";
 import { locationKeys, playerKeys } from "./keys.js";
 import { cancelled, everyInterleaving, type Race, winnerBefore } from "./race.js";
 import { BAD_USER_INPUT, refusal } from "./refusal.js";
@@ -68,6 +71,9 @@ const WOLVES_XP = 4 * MONSTERS.wolf.xp + wolves.bonusXp;
 const CLEARS: UnitType[] = ["fighter", "villager", "villager"];
 const timber = JOBS["timber-from-the-near-woods"];
 const sticks = JOBS["pick-up-sticks"];
+/** The first job as it was before Issue-475, its travel and then its tree: the tests' own, since no job of the content opens with a travel. */
+const TRAVEL_FIRST: Job = { ...sticks, id: "travel-then-sticks", stages: [{ kind: "travel", lengthMs: 4000 }, ...sticks.stages] };
+const TRAVEL_FIRST_CONTENT: AdventureContent = { ...ADVENTURE_CONTENT, jobs: { ...ADVENTURE_CONTENT.jobs, [TRAVEL_FIRST.id]: TRAVEL_FIRST } };
 
 /** Living heroes of the given unit types and a camp that counts them, with their sightings. */
 const putParty = (p: string, unitTypes: UnitType[]): Promise<Hero[]> => putPartyAt(db, tables, p, unitTypes, at);
@@ -339,19 +345,21 @@ describe("what verifies an adventure", () => {
   it("settles with the timeline already stored, so the record and the replay agree", async () => {
     const p = player();
     const heroes = await putParty(p, ["fighter", "villager"]);
-    // The timber job, which opens with a travel: a retreat ordered at the
-    // start ends the run at the travel's end, paid nothing, and with no enemy
-    // down, no XP. The wolves job opens with a fight, where the retreat is
-    // rolled and a wolf can go down first (decision 0069).
-    const started = await start(p, heroes, version, timber.id);
+    // A job of the test's own that opens with a travel, as every job did
+    // before decision 0069 and none of the content does since Issue-475:
+    // stored timelines hold travels, and settling must still read one. A
+    // retreat ordered at the start ends the run at the travel's end, paid
+    // nothing, and with no enemy down, no XP.
+    const started = await startOwnJob(repo, p, at, TRAVEL_FIRST.id, heroes);
     // Stored first, as a submit that lost its transaction would have left it.
     const retreat = [{ kind: "party" as const, acceptedAtSimTime: 0, order: "retreat" as const }];
-    const stored = replay(started.snapshot, started.seed, retreat);
+    const stored = replay(started.snapshot, started.seed, retreat, TRAVEL_FIRST_CONTENT);
     expect(stored.result.outcome).toBe("retreat");
+    expect(stored.result.stages.map((stage) => stage.kind)).toEqual(["travel"]);
     const timelines = new MemoryTimelines();
     await timelines.putIfAbsent(started.adventureId, JSON.stringify(stored.timeline));
 
-    const settled = await submitAdventure(repo, timelines, p, version, started.adventureId, []);
+    const settled = await submitAdventure(repo, timelines, p, version, started.adventureId, [], new Date(), TRAVEL_FIRST_CONTENT);
     expect(settled.result?.outcome).toBe("retreat");
     expect(settled.result?.credited).toEqual([]);
     for (const hero of heroes) expect((await repo.getHero(p, hero.id))?.xp).toBe(0);
@@ -392,8 +400,8 @@ describe("what dropped (decision 0058)", () => {
     const heroes = await putParty(p, ["villager", "villager"]);
     const started = await start(p, heroes, version, timber.id);
     const whole = replay(started.snapshot, started.seed, []).result;
-    // Ordered a moment before the last tree falls, so the stage's end makes the retreat certain: both trees are down, and the wolf is never met.
-    const at_ = must(whole.stages[1], "the gather stage").endedAtMs - 100;
+    // Ordered a moment before the last tree falls, in the second gather, so the stage's end makes the retreat certain: both trees are down, and the wolf is never met.
+    const at_ = must(whole.stages[2], "the second gather").endedAtMs - 100;
     const expected = replay(started.snapshot, started.seed, [{ kind: "party", acceptedAtSimTime: at_, order: "retreat" }]).result;
     expect(expected.outcome).toBe("retreat");
 

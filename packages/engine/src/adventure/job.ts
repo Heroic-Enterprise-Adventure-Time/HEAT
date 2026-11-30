@@ -42,9 +42,9 @@ export interface StageOpponents {
 /**
  * One stage of a job, by what its fight or gather lists.
  *
- * - `travel`: a fixed length in which nothing happens. The jobs written
- *   before decision 0069 open with one; a stored timeline holds it, so the
- *   kind stays readable after the last job leaves it (Issue-475).
+ * - `travel`: a fixed length in which nothing happens. No job of the
+ *   content has one; stored timelines do, so the kind stays readable
+ *   (decision 0069).
  * - `beat`: a fixed length in which nothing happens, between two fights or
  *   gathers, and nowhere else (decision 0069). It is where a retreat is
  *   certain: an order given during it is taken up at its end, and a stage

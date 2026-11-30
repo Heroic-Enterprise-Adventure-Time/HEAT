@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { CART_CAPACITY, cartCapacity, hubLevelCarrying, JOBS, jobsPostedBy, MONSTERS, must, type SnapshotHero, STARTING_LOCATION } from "../../src/index.js";
+import { BEAT, CART_CAPACITY, cartCapacity, hubLevelCarrying, JOBS, jobsPostedBy, MONSTERS, must, type SnapshotHero, STARTING_LOCATION } from "../../src/index.js";
 import { CARAVAN, CARAVAN_BACK, enemiesXp, HIGHCRAG, named, party, played, ROAD, SEEDS, villagers } from "./helpers.js";
 
 // "Caravan to Highcrag" (Issue-354, decision 0059): the caravan hub's
-// caravan, the first job of the content that delivers. Its road is the one
+// caravan, the first job of the content that delivers. Its road was the one
 // Issue-353's tests played, one bandit a fight with a wolf on half the seeds,
 // two fights, because two bandits a fight lose the cart to nearly every
-// party. This file says which parties deliver, which arrive with the cart
-// broken, and which do not come back.
+// party; in decision 0069's shape since Issue-475 the travels are gone, a
+// beat stands between the fights, and the second fight's wolf always comes.
+// This file says which parties deliver, which arrive with the cart broken,
+// and which do not come back.
 
 const caravan = JOBS[CARAVAN];
 
@@ -31,7 +33,7 @@ const PARTIES = {
 const EVERY_PARTY: readonly (readonly SnapshotHero[])[] = Object.values(PARTIES);
 /** A fighter and one more hero or more: the fighter's guard covers the cart, so it arrives on every seed. */
 const WITH_A_FIGHTER = [PARTIES.fighterAndVillager, PARTIES.fighterAndRanger, PARTIES.twoFighters, PARTIES.fighterRangerAndVillager, PARTIES.fighterAndThreeVillagers];
-/** Pairs with no fighter: they come through, and lose the cart on some runs. */
+/** Pairs with no fighter: they come through, and lose the cart on half the runs or more. */
 const NO_FIGHTER = [PARTIES.twoVillagers, PARTIES.rangerAndVillager];
 
 
@@ -47,18 +49,19 @@ describe("Caravan to Highcrag", () => {
     expect(Object.values(JOBS).filter((job) => job.deliversTo !== undefined).map((job) => job.id)).toEqual([CARAVAN, CARAVAN_BACK]);
   });
 
-  it("is two fights, one bandit in each and a wolf on half of them, between travels", () => {
-    expect(caravan.stages.map((s) => s.kind)).toEqual(["travel", "fight", "travel", "fight", "arrive"]);
-    for (const stage of caravan.stages) {
-      if (stage.kind !== "fight") continue;
-      expect(stage.opponents).toEqual([{ type: "bandit", count: 1 }, { type: "wolf", count: 1, chancePercent: 50 }]);
-    }
+  it("is two fights with a beat between, a bandit in each, a wolf in the first on half the seeds and in the second on all", () => {
+    expect(caravan.stages).toEqual([
+      { kind: "fight", opponents: [{ type: "bandit", count: 1 }, { type: "wolf", count: 1, chancePercent: 50 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "fight", opponents: [{ type: "bandit", count: 1 }, { type: "wolf", count: 1 }], timeLimitMs: 60_000 },
+      { kind: "arrive" },
+    ]);
   });
 
-  it("has no pay and grants nothing, and its bonus brings its XP to the road job's 20, a wolf adding its own", () => {
+  it("has no pay and grants nothing, and its bonus brings its XP to the road job's 25, the first fight's wolf adding its own", () => {
     expect(caravan.pay).toEqual([]);
     expect(caravan.grants).toBeUndefined();
-    expect(enemiesXp(caravan)).toBe(2 * MONSTERS.bandit.xp);
+    expect(enemiesXp(caravan)).toBe(2 * MONSTERS.bandit.xp + MONSTERS.wolf.xp);
     expect(enemiesXp(caravan) + caravan.bonusXp).toBe(enemiesXp(JOBS[ROAD]) + JOBS[ROAD].bonusXp);
   });
 
@@ -78,9 +81,11 @@ describe("Caravan to Highcrag", () => {
   }
 
   for (const heroes of NO_FIGHTER) {
-    it(`is delivered by ${named(heroes)} on more than half of ${SEEDS} seeds, and arrives with the cart broken on some`, () => {
+    it(`is delivered by ${named(heroes)} on more than a third of ${SEEDS} seeds and at most half, and arrives with the cart broken on some`, () => {
       const runs = played(CARAVAN, heroes);
-      expect(runs.filter((r) => r.result.delivered === true).length).toBeGreaterThan(SEEDS / 2);
+      const delivered = runs.filter((r) => r.result.delivered === true).length;
+      expect(delivered).toBeGreaterThan(SEEDS / 3);
+      expect(delivered).toBeLessThanOrEqual(SEEDS / 2);
       expect(runs.some((r) => r.result.outcome === "complete" && r.result.delivered === false)).toBe(true);
     });
   }

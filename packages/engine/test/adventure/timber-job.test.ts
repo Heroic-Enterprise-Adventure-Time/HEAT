@@ -1,20 +1,26 @@
 import { describe, expect, it } from "vitest";
 
-import { FACILITIES, JOBS, replay, WAREHOUSE_CAPACITY } from "../../src/index.js";
-import { battleStage, haul, party, rewardOf, SEEDS, seeds, snapshot, TIMBER, villagers } from "./helpers.js";
+import { BEAT, FACILITIES, JOBS, replay, WAREHOUSE_CAPACITY } from "../../src/index.js";
+import { haul, party, rewardOf, SEEDS, seeds, snapshot, TIMBER, villagers } from "./helpers.js";
 
 // The villagers' timber run (decision 0031, with the hauls of decision 0058):
-// one run of it pays for the mine, at its worst roll.
+// one run of it pays for the mine, at its worst roll. Decision 0069's shape
+// since Issue-475: the same two trees and wolf, a beat between each.
 
 const timber = JOBS[TIMBER];
-const gather = battleStage(timber, "gather");
 /** What villagers bring home from the two trees: each tree's drop at woodcutting 1. */
 const VILLAGERS_TIMBER = haul("tree", 1, 2);
 
 describe("Timber from the near woods", () => {
-  it("gathers from 2 trees, then fights a wolf", () => {
-    expect(timber.stages.map((s) => s.kind)).toEqual(["travel", "gather", "fight", "arrive"]);
-    expect(gather.opponents).toEqual([{ type: "tree", count: 2 }]);
+  it("fells a tree, a beat, a tree, a beat, and fights a wolf", () => {
+    expect(timber.stages).toEqual([
+      { kind: "gather", opponents: [{ type: "tree", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "tree", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "fight", opponents: [{ type: "wolf", count: 1 }], timeLimitMs: 60_000 },
+      { kind: "arrive" },
+    ]);
   });
 
   for (const count of [1, 2, 3]) {

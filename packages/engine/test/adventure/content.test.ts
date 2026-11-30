@@ -74,7 +74,7 @@ describe("The adventure's content", () => {
   });
 
   it("has Millbrook's three jobs as the design describes them, the wolves job three fights that grow harder with a beat between each", () => {
-    expect(JOBS[STICKS].stages.map((s) => s.kind)).toEqual(["travel", "gather", "arrive"]);
+    expect(JOBS[STICKS].stages.map((s) => s.kind)).toEqual(["gather", "arrive"]);
     expect(JOBS[STICKS].pay).toEqual([]);
     expect(JOBS[WOLVES].stages).toEqual([
       { kind: "fight", opponents: [{ type: "wolf", count: 1 }], timeLimitMs: 60_000 },
@@ -85,11 +85,11 @@ describe("The adventure's content", () => {
       { kind: "arrive" },
     ]);
     expect(JOBS[WOLVES].pay).toEqual([{ material: "cloth", amount: 10 }]);
-    expect(JOBS[TIMBER].stages.map((s) => s.kind)).toEqual(["travel", "gather", "fight", "arrive"]);
+    expect(JOBS[TIMBER].stages.map((s) => s.kind)).toEqual(["gather", "beat", "gather", "beat", "fight", "arrive"]);
     expect(JOBS[TIMBER].pay).toEqual([{ material: "cloth", amount: 3 }]);
   });
 
-  it("gives each job its bonus, and with the enemies that always appear the XP it is meant to give: what the first five gave before the enemies had any (decision 0058), the ore job's 15 for the lumber camp's, for Highcrag's and for the quarry face, the wolves job's first 20 for the road's, for both caravans and for the quarry's goblins, 30 for the wolves job since its four wolves (decision 0069), and 30 for each second level's job", () => {
+  it("gives each job its bonus, and with the enemies that always appear the XP it is meant to give: what the first five gave before the enemies had any (decision 0058), the ore job's 15 for the lumber camp's, for Highcrag's and for the quarry face, and since decision 0069 kept each job's bonus as its stages changed, 30 for the wolves job's four wolves and the old workings' third goblin, 25 for the road's wolf, for both caravans' least roll and for the quarry's second goblin, and 35 for each second level's job (Issue-475)", () => {
     expect(mapValues(JOBS, (job) => job.bonusXp)).toEqual({
       [STICKS]: 2,
       [TIMBER]: 4,
@@ -111,16 +111,16 @@ describe("The adventure's content", () => {
       [TIMBER]: 15,
       [WOLVES]: 30,
       [ORE]: 15,
-      [GOBLINS]: 25,
+      [GOBLINS]: 30,
       [LUMBER]: 15,
-      [ROAD]: 20,
-      [CARAVAN]: 20,
+      [ROAD]: 25,
+      [CARAVAN]: 25,
       [CRAG]: 15,
       [QUARRY_FACE]: 15,
-      [QUARRY_GOBLINS]: 20,
-      [CARAVAN_BACK]: 20,
-      [SEAM]: 30,
-      [STAND]: 30,
+      [QUARRY_GOBLINS]: 25,
+      [CARAVAN_BACK]: 25,
+      [SEAM]: 35,
+      [STAND]: 35,
     });
   });
 
