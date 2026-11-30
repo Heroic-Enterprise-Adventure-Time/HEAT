@@ -119,13 +119,13 @@ function fakeHub(start: PlayerView) {
       const { location, unitType, requestId } = variables['input'] as { location: string; unitType: string; requestId: string };
       // A camp elsewhere is empty and holds nothing, as Highcrag's is until a caravan reaches it: the hub refuses for the cost.
       if (location !== 'millbrook') return { recruitHero: { __typename: 'InsufficientResources', message: `the camp at ${location} cannot pay` } };
-      // The hub's price, on the fake's holdings: a villager is free with no hero alive, 20 timber otherwise.
+      // The hub's price, on the fake's holdings: a villager is free with no hero alive, 20 pine logs otherwise.
       const camp = must(player.camps[0], 'the camp');
-      const timber = camp.holdings.find((h) => h.material === 'timber')?.balance ?? 0;
+      const timber = camp.holdings.find((h) => h.material === 'pine-logs')?.balance ?? 0;
       const price = camp.livingHeroes > 0 ? 20 : 0;
-      if (timber < price) return { recruitHero: { __typename: 'InsufficientResources', message: 'a villager costs 20 timber, and the camp has 0' } };
+      if (timber < price) return { recruitHero: { __typename: 'InsufficientResources', message: 'a villager costs 20 pine logs, and the camp has 0' } };
       const hero = { ...villager, id: requestId, unitType: unitType.toLowerCase() };
-      const holdings = price > 0 ? [{ material: 'timber', balance: timber - price }] : camp.holdings;
+      const holdings = price > 0 ? [{ material: 'pine-logs', balance: timber - price }] : camp.holdings;
       player = playerWith([...player.heroes, hero], camp.activeHeroes + 1, camp.livingHeroes + 1, holdings);
       return { recruitHero: { __typename: 'RecruitHeroSuccess', hero: wireHero(hero) } };
     }
@@ -246,10 +246,10 @@ describe('Game', () => {
   });
 
   it("reads the schema's enum values back as the engine's own, so nothing past the service sees HEROES_HALL or TIMBER", async () => {
-    const { game, run } = setup(playerWith([villager], 1, 1, [{ material: 'timber', balance: 40 }]));
+    const { game, run } = setup(playerWith([villager], 1, 1, [{ material: 'pine-logs', balance: 40 }]));
     await run();
     expect(game.camp()?.facilities).toMatchObject([{ kind: 'heroes-hall', level: 1 }]);
-    expect(game.camp()?.holdings).toMatchObject([{ material: 'timber', balance: 40 }]);
+    expect(game.camp()?.holdings).toMatchObject([{ material: 'pine-logs', balance: 40 }]);
     expect(game.heroesHere().map((h) => h.unitType)).toEqual(['villager']);
     await run(() => game.seenHere().length > 0);
     expect(game.seenHere()).toMatchObject([moss]);
@@ -279,9 +279,9 @@ describe('Game', () => {
     expect(game.camp()?.name).toBe('Highcrag');
     expect(game.noFreeRecruit()).toBe(true);
     expect(game.recruits()).toEqual([
-      { unitType: 'miner', cost: [{ material: 'ore', amount: 30, balance: 0 }, { material: 'timber', amount: 20, balance: 0 }], reason: 'Not enough ore or timber.' },
-      { unitType: 'fighter', cost: [{ material: 'ore', amount: 40, balance: 0 }], reason: 'Not enough ore.' },
-      { unitType: 'knight', cost: [{ material: 'ore', amount: 50, balance: 0 }, { material: 'hide', amount: 4, balance: 0 }], reason: 'Not enough ore or hide.' },
+      { unitType: 'miner', cost: [{ material: 'copper-ore', amount: 30, balance: 0 }, { material: 'pine-logs', amount: 20, balance: 0 }], reason: 'Not enough copper ore or pine logs.' },
+      { unitType: 'fighter', cost: [{ material: 'copper-ore', amount: 40, balance: 0 }], reason: 'Not enough copper ore.' },
+      { unitType: 'knight', cost: [{ material: 'copper-ore', amount: 50, balance: 0 }, { material: 'hide', amount: 4, balance: 0 }], reason: 'Not enough copper ore or hide.' },
     ]);
   });
 
@@ -327,11 +327,11 @@ describe('Game', () => {
     await run();
     expect(game.recruits()).toEqual([
       { unitType: 'villager', cost: [], reason: null },
-      { unitType: 'lumberjack', cost: [{ material: 'timber', amount: 40, balance: 0 }], reason: 'Not enough timber.' },
-      { unitType: 'miner', cost: [{ material: 'ore', amount: 30, balance: 0 }, { material: 'timber', amount: 20, balance: 0 }], reason: 'Not enough ore or timber.' },
-      { unitType: 'fighter', cost: [{ material: 'ore', amount: 40, balance: 0 }], reason: 'Not enough ore.' },
+      { unitType: 'lumberjack', cost: [{ material: 'pine-logs', amount: 40, balance: 0 }], reason: 'Not enough pine logs.' },
+      { unitType: 'miner', cost: [{ material: 'copper-ore', amount: 30, balance: 0 }, { material: 'pine-logs', amount: 20, balance: 0 }], reason: 'Not enough copper ore or pine logs.' },
+      { unitType: 'fighter', cost: [{ material: 'copper-ore', amount: 40, balance: 0 }], reason: 'Not enough copper ore.' },
       // The first unit type a hall's level gates (Issue-286): the level is said before what it costs.
-      { unitType: 'ranger', cost: [{ material: 'timber', amount: 40, balance: 0 }, { material: 'cloth', amount: 10, balance: 0 }], reason: 'Needs a level 2 hall.' },
+      { unitType: 'ranger', cost: [{ material: 'pine-logs', amount: 40, balance: 0 }, { material: 'cloth', amount: 10, balance: 0 }], reason: 'Needs a level 2 hall.' },
     ]);
 
     const hero = must(await run(game.recruit('villager')), 'the hero');
@@ -344,16 +344,16 @@ describe('Game', () => {
     expect(hero.id).toBe(sent.requestId);
     expect(hero.unitType).toBe('villager');
     expect(game.heroesHere().map((h) => h.id)).toEqual([hero.id]);
-    expect(game.recruits()[0]).toEqual({ unitType: 'villager', cost: [{ material: 'timber', amount: 20, balance: 0 }], reason: 'Not enough timber.' });
+    expect(game.recruits()[0]).toEqual({ unitType: 'villager', cost: [{ material: 'pine-logs', amount: 20, balance: 0 }], reason: 'Not enough pine logs.' });
   });
 
-  it('recruits a paid villager from the timber the camp holds', async () => {
-    const { game, run } = setup(playerWith([villager], 1, 1, [{ material: 'timber', balance: 40 }]));
+  it('recruits a paid villager from the pine logs the camp holds', async () => {
+    const { game, run } = setup(playerWith([villager], 1, 1, [{ material: 'pine-logs', balance: 40 }]));
     await run();
-    expect(game.recruits()[0]).toEqual({ unitType: 'villager', cost: [{ material: 'timber', amount: 20, balance: 40 }], reason: null });
+    expect(game.recruits()[0]).toEqual({ unitType: 'villager', cost: [{ material: 'pine-logs', amount: 20, balance: 40 }], reason: null });
     await run(game.recruit('villager'));
     expect(game.heroesHere()).toHaveLength(2);
-    expect(game.recruits()[0]?.cost).toEqual([{ material: 'timber', amount: 20, balance: 20 }]);
+    expect(game.recruits()[0]?.cost).toEqual([{ material: 'pine-logs', amount: 20, balance: 20 }]);
   });
 
   it('says the hall is full when every slot holds a dead hero, before what it costs', async () => {
@@ -377,7 +377,7 @@ describe('Game', () => {
     const { game, run, reads } = setup(playerWith([villager]));
     await run();
     const before = reads();
-    await expect(run(game.recruit('villager'))).rejects.toMatchObject({ kind: 'InsufficientResources', message: 'a villager costs 20 timber, and the camp has 0' });
+    await expect(run(game.recruit('villager'))).rejects.toMatchObject({ kind: 'InsufficientResources', message: 'a villager costs 20 pine logs, and the camp has 0' });
     expect(reads()).toBe(before + 1);
     expect(game.error()).toBeNull();
   });
@@ -400,11 +400,11 @@ describe('Game', () => {
   it('starts a caravan with its cargo on the wire and who stays, and knows who is on the way to the destination (Issue-355)', async () => {
     const { hub, game, run } = setup(playerWith([villager]));
     await run();
-    await run(game.startAdventure('millbrook', 'caravan-to-highcrag', [villager.id], { cargo: [{ material: 'timber', amount: 60 }], staying: [villager.id] }));
+    await run(game.startAdventure('millbrook', 'caravan-to-highcrag', [villager.id], { cargo: [{ material: 'pine-logs', amount: 60 }], staying: [villager.id] }));
     const sent = hub.calls.find((c) => c.op === 'StartAdventure')?.variables['input'] as Record<string, unknown>;
-    expect(sent['cargo']).toEqual([{ material: 'TIMBER', amount: 60 }]);
+    expect(sent['cargo']).toEqual([{ material: 'PINE_LOGS', amount: 60 }]);
     expect(sent['staying']).toEqual([villager.id]);
-    expect(game.adventure()?.caravan).toMatchObject({ destination: 'highcrag', cargo: [{ material: 'timber', amount: 60 }], staying: [villager.id] });
+    expect(game.adventure()?.caravan).toMatchObject({ destination: 'highcrag', cargo: [{ material: 'pine-logs', amount: 60 }], staying: [villager.id] });
     // The hero holds a slot at Highcrag, and is on the way there, not to the camp it left.
     expect(game.onTheWay()).toEqual([]);
     game.location.set('highcrag');

@@ -29,7 +29,12 @@
  *                                                       once, which is what makes settle pay and a build charge once;
  *                                                       an adventure's entries are credit#<material> at its location,
  *                                                       and a caravan's load#, deliver# and return#<material>
- *                                                       (decision 0059); a grant's are grant#<material>
+ *                                                       (decision 0059); a grant's are grant#<material>;
+ *                                                       a write that meets a holding under its old id (timber, ore)
+ *                                                       folds it into the new one under the write's own cause, with
+ *                                                       the entry fold-<entry>#<material>, and the migration that
+ *                                                       renames them folds under the cause 0002-copper-ore-and-pine-logs
+ *                                                       with the entry fold#<pass>#<location>#<material> (decision 0068)
  *   PLAYER#<id>    | GRANT#<requestId>                 on a sandbox stack alone, a grant applied: its location and the
  *                                                       resources it asked for, none for a fill; written once, so a
  *                                                       request id is one grant, whatever it credited (decision 0067)

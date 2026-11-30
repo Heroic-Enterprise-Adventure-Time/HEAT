@@ -102,11 +102,11 @@ describe("static content", () => {
     }
   });
 
-  it("recruits the knight at Highcrag alone, at hall level 1, for ore and hide: the first thing that costs hide", () => {
+  it("recruits the knight at Highcrag alone, at hall level 1, for copper ore and hide: the first thing that costs hide", () => {
     for (const l of LOCATIONS.filter((l) => l.id !== HIGHCRAG)) expect(l.recruits.map((r) => r.unitType), l.id).not.toContain("knight");
     const knight = must(location(HIGHCRAG)?.recruits.find((r) => r.unitType === "knight"), "Highcrag's knight");
     expect(knight.hallLevel).toBe(1);
-    expect(knight.cost).toEqual([{ material: "ore", amount: 50 }, { material: "hide", amount: 4 }]);
+    expect(knight.cost).toEqual([{ material: "copper-ore", amount: 50 }, { material: "hide", amount: 4 }]);
     const costsHide = (cost: readonly { material: string }[]) => cost.some((c) => c.material === "hide");
     const others = [
       ...LOCATIONS.flatMap((l) => l.recruits.filter((r) => r !== knight).map((r) => r.cost)),
@@ -115,8 +115,8 @@ describe("static content", () => {
     expect(others.filter(costsHide)).toEqual([]);
   });
 
-  it("lets a camp build the quarry for 60 timber and 40 ore, one level, with nothing first, at Highcrag alone", () => {
-    expect(FACILITIES.quarry.levels).toEqual([{ cost: [{ material: "timber", amount: 60 }, { material: "ore", amount: 40 }], requires: [] }]);
+  it("lets a camp build the quarry for 60 pine logs and 40 copper ore, one level, with nothing first, at Highcrag alone", () => {
+    expect(FACILITIES.quarry.levels).toEqual([{ cost: [{ material: "pine-logs", amount: 60 }, { material: "copper-ore", amount: 40 }], requires: [] }]);
     expect(LOCATIONS.filter((l) => l.buildableFacilities.includes("quarry")).map((l) => l.id)).toEqual([HIGHCRAG]);
   });
 
@@ -148,9 +148,9 @@ describe("static content", () => {
     const villager = must(recruits.find((r) => r.unitType === "villager"), "the villager recruit");
     const fighter = must(recruits.find((r) => r.unitType === "fighter"), "the fighter recruit");
     expect(recruitCost(villager, 0)).toEqual([]);
-    expect(recruitCost(villager, 1)).toEqual([{ material: "timber", amount: 20 }]);
-    expect(recruitCost(fighter, 0)).toEqual([{ material: "ore", amount: 40 }]);
-    expect(recruitCost(fighter, 2)).toEqual([{ material: "ore", amount: 40 }]);
+    expect(recruitCost(villager, 1)).toEqual([{ material: "pine-logs", amount: 20 }]);
+    expect(recruitCost(fighter, 0)).toEqual([{ material: "copper-ore", amount: 40 }]);
+    expect(recruitCost(fighter, 2)).toEqual([{ material: "copper-ore", amount: 40 }]);
   });
 
   it("caps a camp's heroes and stock by its hall's and warehouse's levels", () => {
@@ -173,18 +173,18 @@ describe("static content", () => {
   });
 
   it("prices the mine's first level by the first progression, and keeps every level-1 cost within a level-1 warehouse", () => {
-    expect(nextLevel("mine", 0)).toEqual({ level: 1, cost: [{ material: "timber", amount: 60 }, { material: "cloth", amount: 3 }], requires: [] });
+    expect(nextLevel("mine", 0)).toEqual({ level: 1, cost: [{ material: "pine-logs", amount: 60 }, { material: "cloth", amount: 3 }], requires: [] });
     for (const kind of Object.keys(FACILITIES) as FacilityKind[]) {
       for (const { amount } of FACILITIES[kind].levels[0]?.cost ?? []) expect(amount).toBeLessThanOrEqual(warehouseCapacity(1));
     }
   });
 
   it("refuses a build at the highest level, then for a missing facility, then for the cost", () => {
-    const poor = { levels: { "heroes-hall": 1, warehouse: 1 }, holdings: [{ material: "timber", balance: 60 }] };
+    const poor = { levels: { "heroes-hall": 1, warehouse: 1 }, holdings: [{ material: "pine-logs", balance: 60 }] };
     expect(buildRefusal({ ...poor, levels: { mine: 2 } }, "mine")?.code).toBe("MAX_LEVEL");
     expect(buildRefusal(poor, "caravan-hub")).toMatchObject({ code: "REQUIRES", missing: [{ kind: "warehouse", level: 2 }] });
     expect(buildRefusal(poor, "mine")).toMatchObject({ code: "INSUFFICIENT_RESOURCES", short: [{ material: "cloth", amount: 3, balance: 0 }] });
-    expect(buildRefusal({ ...poor, holdings: [{ material: "timber", balance: 60 }, { material: "cloth", balance: 3 }] }, "mine")).toBeNull();
+    expect(buildRefusal({ ...poor, holdings: [{ material: "pine-logs", balance: 60 }, { material: "cloth", balance: 3 }] }, "mine")).toBeNull();
   });
 
   it("refuses a recruit for the hall's level, then for a full hall, then for the price, and never the free villager for its price", () => {

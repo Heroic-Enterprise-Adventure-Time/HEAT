@@ -1,7 +1,7 @@
 import { Icons } from './icons';
 import { answering } from './testing/fetch';
 
-const names = { timber: 'timber.0123456789ab.png', mine: 'mine.ba9876543210.png' };
+const names = { "pine-logs": 'pine-logs.0123456789ab.png', mine: 'mine.ba9876543210.png' };
 
 /** The address a fetch was asked for. */
 const addressOf = (input: Parameters<typeof fetch>[0]): string => (input instanceof Request ? input.url : input.toString());

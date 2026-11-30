@@ -73,6 +73,5 @@ async function discardOnce(
 async function caravanReturn(repo: Repository, playerId: string, record: AdventureRecord): Promise<CaravanReturn | undefined> {
   if (!record.caravan) return undefined;
   const camp = await repo.camp(playerId, record.location);
-  const balances = new Map(camp.holdings.map((h) => [h.material, h.balance]));
-  return { warehouseLevel: camp.warehouseLevel, stored: camp.stored, returns: cappedCredits(record.caravan.cargo, camp.warehouseLevel, balances) };
+  return { warehouseLevel: camp.warehouseLevel, stored: camp.stored, returns: cappedCredits(record.caravan.cargo, camp) };
 }

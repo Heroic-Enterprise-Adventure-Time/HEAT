@@ -5,7 +5,7 @@ export const textsOf = (elements: readonly HTMLElement[]) => elements.map((eleme
  * What a reader hears of each element, piece by piece: each run of text and
  * each picture by its name, an image by its alternative text and a
  * `role="img"` by its label, joined by spaces, so that a resource chip reads
- * "timber 60" and a hero tile "Wren villager, level 1" though the template
+ * "pine logs 60" and a hero tile "Wren villager, level 1" though the template
  * puts no space between their parts. What is hidden from a screen reader,
  * as an amount is while it counts up (Issue-441), is not heard and is left
  * out.

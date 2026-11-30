@@ -6,10 +6,14 @@ import {
   type AdventureOutcome,
   type AdventureSnapshot,
   type Cost,
+  currentMaterial,
   type FacilityKind,
+  type FormerMaterial,
   isUnlockId,
   location as locationOf,
   type Material,
+  MATERIAL_ALIASES,
+  MATERIALS,
   must,
   type Requirement,
   type Reward,
@@ -19,6 +23,7 @@ import {
   type UnitType,
   unlockedLocations,
   type UnlockId,
+  warehouseCapacity,
 } from "@heat/engine";
 
 import { type RecentAdventure, recentOf } from "../recent.js";
@@ -88,6 +93,31 @@ export interface Holding {
   balance: number;
 }
 
+/**
+ * A resource stored under its old id as well as its new one, for the one
+ * release that reads both (decision 0068, "The proving case"; Issue-472
+ * removes it): the camp answers the two keys' sum up to its warehouse's cap,
+ * and every write that touches the resource folds the old item into the new
+ * one in its own transaction, on the condition that both are as read here.
+ */
+export interface Unfolded {
+  /** Today's id, under which the camp answers the sum. */
+  material: Material;
+  /** The id the old item is stored under. */
+  former: FormerMaterial;
+  /** The balance under today's id as read, null where there is no item. */
+  current: number | null;
+  /** The balance under the old id as read. */
+  old: number;
+  /** What the sum loses to the warehouse's cap, which the fold writes to the ledger. */
+  lost: number;
+}
+
+/** What a fold leaves in the item under today's id: the two keys' sum, up to the cap. */
+export function foldedBalance(u: Unfolded): number {
+  return (u.current ?? 0) + u.old - u.lost;
+}
+
 /** An unlock the player holds, from its `UNLOCK#<unlock>` item: when it was first earned, and by which adventure (decision 0059). */
 export interface EarnedUnlock {
   unlock: UnlockId;
@@ -109,6 +139,8 @@ export interface Camp {
   activeHeroes: number;
   livingHeroes: number;
   holdings: Holding[];
+  /** The resources stored under an old id too, which the next write of each folds (decision 0068). */
+  unfolded: Unfolded[];
   /** The facilities the camp has built, by kind, from their `AT#<location>#FACILITY#<kind>` items; one missing is at level 0. */
   facilities: Partial<Record<FacilityKind, number>>;
   stored: boolean;
@@ -249,6 +281,8 @@ export interface CaravanStart {
   destination: Camp;
   /** The destination hall's cap, at the level read. */
   capacity: number;
+  /** The origin's resources stored under an old id too, as read, which the cargo's debit folds (decision 0068). */
+  unfolded: readonly Unfolded[];
 }
 
 export type AdventureStatus = (typeof ADVENTURE_STATUSES)[number];
@@ -293,6 +327,8 @@ export interface CappedCredit {
   read: number | null;
   credit: number;
   lost: number;
+  /** The resource's old item as read, which the credit folds into the new one (decision 0068); absent where there is none. */
+  fold?: Unfolded | undefined;
 }
 
 /**
@@ -393,8 +429,36 @@ function toSighting(i: MayLack<Stored<"sighting">, "level">): Sighting {
   };
 }
 
+/**
+ * A camp's holdings from its balances as stored, by the id each is stored
+ * under, in the order of today's ids, which is the keys' order: a resource
+ * stored under its old id too is answered as the two keys' sum up to the
+ * cap, and listed in `unfolded` (decision 0068). An id this deploy does not
+ * know, which a later deploy may have written, is left out, as an unlock it
+ * does not know is.
+ */
+function holdingsOf(balances: ReadonlyMap<string, number>, cap: number): Pick<Camp, "holdings" | "unfolded"> {
+  const formerOf = new Map<Material, FormerMaterial>(Object.entries(MATERIAL_ALIASES).map(([former, material]) => [material, former as FormerMaterial]));
+  const holdings: Holding[] = [];
+  const unfolded: Unfolded[] = [];
+  for (const material of [...MATERIALS].sort()) {
+    const current = balances.get(material) ?? null;
+    const former = formerOf.get(material);
+    const old = former === undefined ? undefined : balances.get(former);
+    if (former === undefined || old === undefined) {
+      if (current !== null) holdings.push({ material, balance: current });
+      continue;
+    }
+    const sum = (current ?? 0) + old;
+    const fold: Unfolded = { material, former, current, old, lost: Math.max(0, sum - cap) };
+    unfolded.push(fold);
+    holdings.push({ material, balance: foldedBalance(fold) });
+  }
+  return { holdings, unfolded };
+}
+
 function emptyCamp(location: string): Camp {
-  return { location, hallLevel: 1, warehouseLevel: 1, activeHeroes: 0, livingHeroes: 0, holdings: [], facilities: {}, stored: false };
+  return { location, hallLevel: 1, warehouseLevel: 1, activeHeroes: 0, livingHeroes: 0, holdings: [], unfolded: [], facilities: {}, stored: false };
 }
 
 function campCounts(i: MayLack<Stored<"camp">, "hallLevel" | "warehouseLevel" | "activeHeroes" | "livingHeroes">) {
@@ -435,7 +499,7 @@ function toHero(i: MayLack<Stored<"hero">, "level" | "xp" | "picks" | "status" |
  * that resumes the run shows it gathering. Today's traits include any added
  * since: such a snapshot's ranger is read as skinning (Issue-340), so the
  * page counts hide that the issuing deploy, which had no hide, never
- * credits, as it shows timber by the drop's rule and is credited by the
+ * credits, as it shows pine logs by the drop's rule and is credited by the
  * harvest's. Accepted for the one release that crosses both changes (the
  * owner, 2026-11-20, the review of PR-346). The deploy that issued it
  * verifies it, from the record as that deploy reads it (decision 0030), so
@@ -456,15 +520,41 @@ const hasSnapshot = (i: MayLack<Stored<"adventure">, "snapshot">): boolean => i.
  * lists none and is read as having earned none; an unlock this deploy's
  * content does not know, which the deploy after it may have written, is left
  * out, as a job it does not know is (recent.ts). One settled before caravans
- * (Issue-354) delivered nothing, and is read so.
+ * (Issue-354) delivered nothing, and is read so. One settled before the
+ * rename of ore and timber names them, and its five lists are read through
+ * the engine's alias, for good (decision 0068).
  */
 function readResult(result: MayLack<SettledResult, "unlocks" | "delivered" | "deliveryLost">): SettledResult {
-  return { ...result, unlocks: (result.unlocks ?? []).filter(isUnlockId), delivered: result.delivered ?? [], deliveryLost: result.deliveryLost ?? [] };
+  return {
+    ...result,
+    rewards: renamed(result.rewards),
+    credited: renamed(result.credited),
+    lost: renamed(result.lost),
+    unlocks: (result.unlocks ?? []).filter(isUnlockId),
+    delivered: renamed(result.delivered ?? []),
+    deliveryLost: renamed(result.deliveryLost ?? []),
+  };
 }
 
-/** A caravan as this deploy reads it: one written before riders (Issue-391) names none, and carried none. */
+/**
+ * A caravan as this deploy reads it: one written before riders (Issue-391)
+ * names none, and carried none; one loaded before the rename of ore and
+ * timber names them in its cargo, read through the engine's alias (decision
+ * 0068).
+ */
 function readCaravan(caravan: MayLack<Caravan, "riders">): Caravan {
-  return { ...caravan, riders: caravan.riders ?? [] };
+  return { ...caravan, cargo: renamed(caravan.cargo), riders: caravan.riders ?? [] };
+}
+
+/**
+ * Rewards as written, each resource by today's id: an old one, which the
+ * item was written with before the rename, through the engine's alias
+ * (decision 0068). The attribute's type says today's ids, which an item
+ * written before the rename does not hold, because ElectroDB checks nothing
+ * on a read.
+ */
+function renamed<T extends { material: Material }>(rewards: readonly T[]): T[] {
+  return rewards.map((r) => ({ ...r, material: currentMaterial(r.material) }));
 }
 
 /** A record from before Issue-113 has no snapshot and is answered as it is. */
@@ -513,7 +603,8 @@ function unlockHeld(items: TransactionItems, playerId: string, ...locations: str
  * stack's grant under its own (decision 0067). Written once for the four
  * (graphql.md, rule 28). A credit of nothing writes the entry alone. An entry
  * that exists already is a repeat, `repeated`: an adventure that is closed, or
- * a grant applied, which its own record says first.
+ * a grant applied, which its own record says first. A resource stored under
+ * its old id too is folded as it is credited (`folded`), whatever the credit.
  */
 function cappedCredits(
   items: TransactionItems,
@@ -525,8 +616,10 @@ function cappedCredits(
   credits: readonly CappedCredit[],
   repeated: Failure = AdventureClosed,
 ) {
-  return credits.flatMap(({ material, read, credit, lost }) => [
-    ...(credit > 0
+  return credits.flatMap(({ material, read, credit, lost, fold }) => [
+    ...(fold
+      ? folded(items, on, CampChanged, repeated, playerId, cause, entry, location, fold, (read ?? 0) + credit)
+      : credit > 0
       ? [
           on(
             CampChanged,
@@ -548,6 +641,93 @@ function warehouseHeld(items: TransactionItems, playerId: string, location: stri
     .check({ playerId, location })
     .where((a, op) => (stored ? op.eq(a.warehouseLevel, warehouseLevel) : op.notExists(a.warehouseLevel)))
     .commit();
+}
+
+/**
+ * The fold of a resource's old item into its new one, in the transaction of
+ * a write that touches the resource (decision 0068): the old item deleted
+ * and the new one set to `balance`, each on the condition that its balance
+ * is the one read, `changed` otherwise; and where the two keys' sum was over
+ * the warehouse's cap, a ledger entry `fold-<entry>#<material>` under the
+ * write's cause saying what the cap took, `repeated` where it exists. Each
+ * write's cause commits once and its entry kind is its own, so a holding
+ * folded again by a later write, after the previous deploy credits the old
+ * key, writes a second entry. Written once for every write that touches a
+ * holding (graphql.md, rule 28); Issue-472 removes it.
+ */
+function folded(
+  items: TransactionItems,
+  on: ReturnType<typeof failing>,
+  changed: Failure,
+  repeated: Failure,
+  playerId: string,
+  cause: string,
+  entry: string,
+  location: string,
+  u: Unfolded,
+  balance: number,
+) {
+  return [
+    on(
+      changed,
+      items.holding
+        .delete({ playerId, location, material: u.former })
+        .where((a, op) => op.eq(a.balance, u.old))
+        .commit(),
+    ),
+    on(
+      changed,
+      items.holding
+        .update({ playerId, location, material: u.material })
+        .set({ balance })
+        .where((a, op) => (u.current === null ? op.notExists(a.balance) : op.eq(a.balance, u.current)))
+        .commit(),
+    ),
+    ...(u.lost > 0
+      ? [on(repeated, items.ledger.create({ playerId, cause, entry: `fold-${entry}#${u.material}`, location, material: u.material, delta: 0, lost: u.lost }).commit())]
+      : []),
+  ];
+}
+
+/**
+ * A cost's debits from one camp's holdings: each holding reduced only if its
+ * balance covers the amount, InsufficientBalance otherwise, with a ledger
+ * entry `<entry>#<material>` under the cause that can exist once, `repeated`
+ * where it does. A resource stored under its old id too is folded and
+ * debited in one write, its new item set to the two keys' sum up to the cap
+ * less the amount, which the caller checked against the camp it read
+ * (decision 0068). Written once for the caravan's load, the recruit and the
+ * build (graphql.md, rule 28).
+ */
+function debited(
+  items: TransactionItems,
+  on: ReturnType<typeof failing>,
+  playerId: string,
+  cause: string,
+  location: string,
+  entry: "load" | "debit",
+  cost: Cost,
+  unfolded: readonly Unfolded[],
+  repeated: Failure,
+) {
+  return cost.flatMap(({ material, amount }) => {
+    const fold = unfolded.find((u) => u.material === material);
+    return [
+      ...(fold
+        ? folded(items, on, InsufficientBalance, repeated, playerId, cause, entry, location, fold, foldedBalance(fold) - amount)
+        : [
+            on(
+              InsufficientBalance,
+              items.holding
+                .update({ playerId, location, material })
+                .subtract({ balance: amount })
+                .where((a, op) => op.gte(a.balance, amount))
+                .commit(),
+            ),
+          ]),
+      on(repeated, items.ledger.create({ playerId, cause, entry: `${entry}#${material}`, location, material, delta: -amount }).commit()),
+    ];
+  });
 }
 
 /**
@@ -666,10 +846,18 @@ export class Repository {
    * facilities, from one Query of the `AT#` items (decision 0026). The query
    * takes `ignoreOwnership` for good: without it, it is filtered to camps
    * alone (decision 0041).
+   *
+   * A holding stored under a resource's old id (decision 0068) is read with
+   * the one under its new id: the camp answers their sum up to the
+   * warehouse's cap, and lists the pair in `unfolded` for the next write to
+   * fold, whether or not the migration has run, since the hub does not read
+   * the journal. Issue-472 removes this once `prod`'s journal says the
+   * rename is complete.
    */
   private async storedCamps(playerId: string): Promise<Map<string, Camp>> {
     const { camp: campEntity, facility: facilityEntity, holding: holdingEntity } = this.service.entities;
     const camps = new Map<string, Camp>();
+    const stored = new Map<string, Map<string, number>>();
     const campAt = (location: string) => {
       let camp = camps.get(location);
       if (!camp) camps.set(location, (camp = emptyCamp(location)));
@@ -683,11 +871,16 @@ export class Repository {
         Object.assign(camp, campCounts(must(campEntity.parse({ Item: item }).data, "a camp's item")));
       } else if (kind === "HOLDING") {
         const i = must(holdingEntity.parse({ Item: item }).data, "a holding's item");
-        camp.holdings.push({ material: i.material, balance: i.balance });
+        const balances = stored.get(location) ?? new Map<string, number>();
+        stored.set(location, balances.set(i.material, i.balance));
       } else if (kind === "FACILITY") {
         const i = must(facilityEntity.parse({ Item: item }).data, "a facility's item");
         camp.facilities[i.kind] = i.level;
       }
+    }
+    for (const [location, balances] of stored) {
+      const camp = campAt(location);
+      Object.assign(camp, holdingsOf(balances, warehouseCapacity(camp.warehouseLevel)));
     }
     return camps;
   }
@@ -793,22 +986,12 @@ export class Repository {
     playerId: string,
     adventureId: string,
     origin: string,
-    { caravan, destination, capacity }: CaravanStart,
+    { caravan, destination, capacity, unfolded }: CaravanStart,
   ) {
     const staying = caravan.staying.length;
     const location = caravan.destination;
     return [
-      ...caravan.cargo.flatMap(({ material, amount }) => [
-        on(
-          InsufficientBalance,
-          items.holding
-            .update({ playerId, location: origin, material })
-            .subtract({ balance: amount })
-            .where((a, op) => op.gte(a.balance, amount))
-            .commit(),
-        ),
-        on(AlreadyApplied, items.ledger.create({ playerId, cause: adventureId, entry: `load#${material}`, location: origin, material, delta: -amount }).commit()),
-      ]),
+      ...debited(items, on, playerId, adventureId, origin, "load", caravan.cargo, unfolded, AlreadyApplied),
       ...(staying > 0
         ? [
             on(
@@ -1171,18 +1354,8 @@ export class Repository {
             })
             .commit(),
         ),
-        ...cost.flatMap(({ material, amount }) => [
-          on(
-            InsufficientBalance,
-            items.holding
-              .update({ playerId, location, material })
-              .subtract({ balance: amount })
-              .where((a, op) => op.gte(a.balance, amount))
-              .commit(),
-          ),
-          // A ledger entry under the hero's id exists only if the hero does, so its failure is a repeat too.
-          on(HeroExists, items.ledger.create({ playerId, cause: hero.id, entry: `debit#${material}`, location, material, delta: -amount }).commit()),
-        ]),
+        // A ledger entry under the hero's id exists only if the hero does, so its failure is a repeat too.
+        ...debited(items, on, playerId, hero.id, location, "debit", cost, camp.unfolded, HeroExists),
         on(HeroExists, items.sighting.put(sightingOf(hero, new Date(hero.recruitedAt))).commit()),
         ...unlockHeld(items, playerId, location).map((check) => on(LocationLocked, check)),
       ])
@@ -1280,18 +1453,8 @@ export class Repository {
                 .commit(),
             ),
           ),
-          ...b.cost.flatMap(({ material, amount }) => [
-            on(
-              InsufficientBalance,
-              items.holding
-                .update({ playerId, location, material })
-                .subtract({ balance: amount })
-                .where((a, op) => op.gte(a.balance, amount))
-                .commit(),
-            ),
-            // A ledger entry under the build's cause exists only if the level was built, so its failure is a repeat too.
-            on(BuildRefused, items.ledger.create({ playerId, cause, entry: `debit#${material}`, location, material, delta: -amount }).commit()),
-          ]),
+          // A ledger entry under the build's cause exists only if the level was built, so its failure is a repeat too.
+          ...debited(items, on, playerId, cause, location, "debit", b.cost, camp.unfolded, BuildRefused),
           ...unlockHeld(items, playerId, location).map((check) => on(LocationLocked, check)),
         ];
       })
@@ -1414,7 +1577,8 @@ export class Repository {
       .primary({ location })
       .where((a, op) => op.gt(a.expiresAt, seconds))
       .go({ ...STRONG, order: "desc", limit });
-    return data;
+    // A feed item settled before the rename of ore and timber names them (decision 0068).
+    return data.map((item) => ({ ...item, credited: renamed(item.credited) }));
   }
 
   /**

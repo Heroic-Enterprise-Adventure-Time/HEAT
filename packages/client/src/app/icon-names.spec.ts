@@ -1,7 +1,7 @@
 import { fetchIconNames, fetchPortraitNames, iconAddress, portraitAddress } from './icon-names';
 import { answering } from './testing/fetch';
 
-const names = { timber: 'timber.0123456789ab.png', mine: 'mine.ba9876543210.png' };
+const names = { "pine-logs": 'pine-logs.0123456789ab.png', mine: 'mine.ba9876543210.png' };
 
 /** A fetch that answers with the body, and the addresses it was asked for. */
 function recording(body: unknown): { asked: string[]; fetchFn: typeof fetch } {
@@ -21,13 +21,13 @@ describe('fetchIconNames', () => {
   });
 
   it('refuses an index that is not names by name, naming the file', async () => {
-    await expect(fetchIconNames(answering({ timber: 7 }))).rejects.toThrow(/^\/art\/icons\/pictures\.json is not what the page reads/);
+    await expect(fetchIconNames(answering({ "pine-logs": 7 }))).rejects.toThrow(/^\/art\/icons\/pictures\.json is not what the page reads/);
   });
 });
 
 describe('iconAddress', () => {
   it('is where the icon is served, under the name that carries its hash', () => {
-    expect(iconAddress(names, 'timber')).toBe('/art/icons/timber.0123456789ab.png');
+    expect(iconAddress(names, 'pine-logs')).toBe('/art/icons/pine-logs.0123456789ab.png');
   });
 
   it('is nothing for an icon the index does not hold, or for a name every object has', () => {

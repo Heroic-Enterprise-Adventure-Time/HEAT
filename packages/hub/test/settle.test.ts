@@ -29,7 +29,7 @@ import { AdventureDiscarded, AdventureSettled, AdventureVerifiable, Conflict, En
 import { startAdventure } from "../src/start.js";
 import { SETTLE_ATTEMPTS, submitAdventure } from "../src/submit.js";
 import { MemoryTimelines } from "../src/timelines.js";
-import { connected, player, putParty as putPartyAt, startOwnJob, storedItem } from "./data.js";
+import { connected, player, putOld, putParty as putPartyAt, startOwnJob, storedItem } from "./data.js";
 import { locationKeys, playerKeys } from "./keys.js";
 import { cancelled, everyInterleaving, type Race, winnerBefore } from "./race.js";
 import { BAD_USER_INPUT, refusal } from "./refusal.js";
@@ -46,8 +46,9 @@ import { PREVIOUS_VERSION as previous, VERSION as version } from "./versions.js"
  * a death with the camp's living count and the sighting; a repeated and a
  * concurrent submit that pay once; the adventure's item in its location's
  * feed, which a discard never writes (decision 0050); a balance moved during settlement; a
- * stored timeline that wins; and a discard that only an unverifiable
- * adventure gets.
+ * stored timeline that wins; a discard that only an unverifiable
+ * adventure gets; and a credit onto a holding stored under its old id
+ * (decision 0068, Issue-471).
  *
  * The outcomes are the engine's for these seeds, checked against `replay`
  * in each test rather than assumed: a fighter with two villagers clears
@@ -205,7 +206,7 @@ describe("a party that completes the job", () => {
    */
   async function lostSubmit(race: (p: string, adventureId: string, winner: () => Promise<unknown>) => Race): Promise<boolean> {
     const p = player();
-    // The timber job, which a lone fighter completes, so that the camp is paid.
+    // The pine logs job, which a lone fighter completes, so that the camp is paid.
     const started = await start(p, await putParty(p, ["fighter"]), version, timber.id);
     const timelines = new MemoryTimelines();
     const late = race(p, started.adventureId, () => submitAdventure(repo, timelines, p, version, started.adventureId, []));
@@ -377,17 +378,17 @@ describe("what dropped (decision 0058)", () => {
     expect(expected.outcome).toBe("complete");
 
     const settled = await submitAdventure(repo, new MemoryTimelines(), p, version, started.adventureId, []);
-    const dropped = must(settled.result?.rewards.find((r) => r.material === "timber"), "the timber").amount;
+    const dropped = must(settled.result?.rewards.find((r) => r.material === "pine-logs"), "the pine logs").amount;
     // Two trees, each dropping at a villager's level.
     expect(dropped).toBeGreaterThanOrEqual(2 * tree.min);
     expect(dropped).toBeLessThanOrEqual(2 * tree.max);
-    expect(settled.result?.rewards).toEqual([{ material: "timber", amount: dropped }, ...timber.pay]);
+    expect(settled.result?.rewards).toEqual([{ material: "pine-logs", amount: dropped }, ...timber.pay]);
     expect(settled.result?.rewards).toEqual(expected.rewards);
     expect(settled.result?.credited).toEqual(settled.result?.rewards);
     expect(settled.result?.lost).toEqual([]);
-    expect(await balanceOf(p, "timber")).toBe(dropped);
+    expect(await balanceOf(p, "pine-logs")).toBe(dropped);
     expect(await balanceOf(p, "cloth")).toBe(3);
-    expect(await storedItem(db, tables.player, playerKeys.ledger(p, started.adventureId, "credit#timber"))).toMatchObject({ delta: dropped, lost: 0 });
+    expect(await storedItem(db, tables.player, playerKeys.ledger(p, started.adventureId, "credit#pine-logs"))).toMatchObject({ delta: dropped, lost: 0 });
     expect(await storedItem(db, tables.player, playerKeys.ledger(p, started.adventureId, "credit#cloth"))).toMatchObject({ delta: 3, lost: 0 });
     // Two trees, a wolf and the bonus: what the job gave before its enemies had XP.
     const earned = 2 * RESOURCE_NODES.tree.xp + MONSTERS.wolf.xp + timber.bonusXp;
@@ -407,9 +408,9 @@ describe("what dropped (decision 0058)", () => {
 
     const settled = await submitAdventure(repo, new MemoryTimelines(), p, version, started.adventureId, [{ kind: "PARTY", acceptedAtSimTime: at_, order: "RETREAT" }]);
     expect(settled.result?.outcome).toBe("retreat");
-    const dropped = must(whole.rewards.find((r) => r.material === "timber"), "the timber").amount;
-    expect(settled.result?.credited).toEqual([{ material: "timber", amount: dropped }]);
-    expect(await balanceOf(p, "timber")).toBe(dropped);
+    const dropped = must(whole.rewards.find((r) => r.material === "pine-logs"), "the pine logs").amount;
+    expect(settled.result?.credited).toEqual([{ material: "pine-logs", amount: dropped }]);
+    expect(await balanceOf(p, "pine-logs")).toBe(dropped);
     expect(await balanceOf(p, "cloth")).toBeUndefined();
     expect(await storedItem(db, tables.player, playerKeys.ledger(p, started.adventureId, "credit#cloth"))).toBeUndefined();
     for (const hero of heroes) expect((await repo.getHero(p, hero.id))?.xp).toBe(2 * RESOURCE_NODES.tree.xp);
@@ -423,8 +424,8 @@ describe("what dropped (decision 0058)", () => {
 
     const settled = await submitAdventure(repo, new MemoryTimelines(), p, version, started.adventureId, []);
     expect(settled.result?.credited).toEqual(timber.pay);
-    expect(await balanceOf(p, "timber")).toBeUndefined();
-    expect(await storedItem(db, tables.player, playerKeys.ledger(p, started.adventureId, "credit#timber"))).toBeUndefined();
+    expect(await balanceOf(p, "pine-logs")).toBeUndefined();
+    expect(await storedItem(db, tables.player, playerKeys.ledger(p, started.adventureId, "credit#pine-logs"))).toBeUndefined();
     expect((await repo.getHero(p, must(heroes[0], "the fighter").id))?.xp).toBe(15);
   });
 
@@ -493,9 +494,9 @@ describe("what dropped (decision 0058)", () => {
       const xp = RESOURCE_NODES.tree.xp + sticks.bonusXp + (wolf ? MONSTERS.wolf.xp : 0);
       expect(xp, seed).toBe(wolf ? 10 : 5);
       for (const hero of heroes) expect((await repo.getHero(p, hero.id))?.xp, seed).toBe(xp);
-      expect(settled.result?.credited.map((r) => r.material), seed).toEqual(wolf ? ["timber", "hide"] : ["timber"]);
+      expect(settled.result?.credited.map((r) => r.material), seed).toEqual(wolf ? ["pine-logs", "hide"] : ["pine-logs"]);
       expect(await balanceOf(p, "hide"), seed).toBe(wolf ? 1 : undefined);
-      expect(await balanceOf(p, "timber"), seed).toBeGreaterThanOrEqual(30);
+      expect(await balanceOf(p, "pine-logs"), seed).toBeGreaterThanOrEqual(30);
     }
   });
 
@@ -503,14 +504,14 @@ describe("what dropped (decision 0058)", () => {
     const p = player();
     const heroes = await putParty(p, ["villager", "villager"]);
     const cap = warehouseCapacity(1);
-    await repo.setBalance(p, at, "timber", cap - 10);
+    await repo.setBalance(p, at, "pine-logs", cap - 10);
     const started = await start(p, heroes, version, timber.id);
     const settled = await submitAdventure(repo, new MemoryTimelines(), p, version, started.adventureId, []);
-    const dropped = must(settled.result?.rewards.find((r) => r.material === "timber"), "the timber").amount;
-    expect(settled.result?.credited).toEqual([{ material: "timber", amount: 10 }, ...timber.pay]);
-    expect(settled.result?.lost).toEqual([{ material: "timber", amount: dropped - 10 }]);
-    expect(await balanceOf(p, "timber")).toBe(cap);
-    expect(await storedItem(db, tables.player, playerKeys.ledger(p, started.adventureId, "credit#timber"))).toMatchObject({ delta: 10, lost: dropped - 10 });
+    const dropped = must(settled.result?.rewards.find((r) => r.material === "pine-logs"), "the pine logs").amount;
+    expect(settled.result?.credited).toEqual([{ material: "pine-logs", amount: 10 }, ...timber.pay]);
+    expect(settled.result?.lost).toEqual([{ material: "pine-logs", amount: dropped - 10 }]);
+    expect(await balanceOf(p, "pine-logs")).toBe(cap);
+    expect(await storedItem(db, tables.player, playerKeys.ledger(p, started.adventureId, "credit#pine-logs"))).toMatchObject({ delta: 10, lost: dropped - 10 });
   });
 });
 
@@ -612,5 +613,24 @@ describe("the level table", () => {
       if (i > 0) expect(levelForXp(threshold - 1), `one short of ${threshold} XP`).toBe(i);
     }
     expect(levelForXp(1_000_000)).toBe(LEVEL_XP.length);
+  });
+});
+
+describe("a credit onto a holding under its old id (Issue-471)", () => {
+  it("folds the old item into the new one and credits what dropped onto the sum, up to the cap", async () => {
+    const p = player();
+    const heroes = await putParty(p, ["villager", "villager"]);
+    await putOld(db, tables.player, p, at, { timber: 80 });
+    const started = await start(p, heroes, version, timber.id);
+    const settled = await submitAdventure(repo, new MemoryTimelines(), p, version, started.adventureId, []);
+    const dropped = must(settled.result?.rewards.find((r) => r.material === "pine-logs"), "the pine logs").amount;
+    const cap = warehouseCapacity(1);
+    // The fold's own sum, 80 with nothing under the new id, is within the cap; what dropped is credited onto it.
+    expect(settled.result?.credited).toContainEqual({ material: "pine-logs", amount: cap - 80 });
+    expect(settled.result?.lost).toContainEqual({ material: "pine-logs", amount: dropped - (cap - 80) });
+    expect(await balanceOf(p, "pine-logs")).toBe(cap);
+    expect(await storedItem(db, tables.player, playerKeys.holding(p, at, "timber"))).toBeUndefined();
+    expect(await storedItem(db, tables.player, playerKeys.ledger(p, started.adventureId, "credit#pine-logs"))).toMatchObject({ delta: cap - 80, lost: dropped - (cap - 80) });
+    expect(await storedItem(db, tables.player, playerKeys.ledger(p, started.adventureId, "fold-credit#pine-logs"))).toBeUndefined();
   });
 });

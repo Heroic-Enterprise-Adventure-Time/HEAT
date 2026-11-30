@@ -108,7 +108,7 @@ describe("a caravan's cart in a battle", () => {
     expect(must(outcome.units.find((u) => u.unitId === "cart"), "the cart's end")).toEqual({ unitId: "cart", health: CART.health, alive: true });
   });
 
-  it("carries no trait: a fighter beside a cart fells a tree and nothing drops, and a villager's timber is what it is alone", () => {
+  it("carries no trait: a fighter beside a cart fells a tree and nothing drops, and a villager's pine logs is what it is alone", () => {
     const tree = [opponent("tree-1", "tree")];
     const fighter = resolveBattle(withCart(setup([hero("fighter-1", "fighter")], tree, "trait")));
     expect(fighter.result).toBe("win");
@@ -116,7 +116,7 @@ describe("a caravan's cart in a battle", () => {
     const alone = resolveBattle(setup([hero("villager-1", "villager")], tree, "trait"));
     const beside = resolveBattle(withCart(setup([hero("villager-1", "villager")], tree, "trait")));
     expect(beside.drops).toEqual(alone.drops);
-    expect(beside.drops.timber).toBeGreaterThan(0);
+    expect(beside.drops["pine-logs"]).toBeGreaterThan(0);
   });
 
   it("is deterministic: the same setup with a cart gives the same timeline", () => {

@@ -434,10 +434,10 @@ type JoinGameSuccess {
 """The resources, the engine's `Material`: there is no currency."""
 enum Material {
   CLOTH
+  COPPER_ORE
   HIDE
-  ORE
+  PINE_LOGS
   STONE
-  TIMBER
 }
 
 """The facility is at its highest level at this location."""

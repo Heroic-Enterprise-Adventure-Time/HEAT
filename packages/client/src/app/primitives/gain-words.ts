@@ -1,3 +1,5 @@
+import { materialName } from '@heat/engine';
+
 import type { TileHero } from './hero-tile';
 
 /**
@@ -6,9 +8,9 @@ import type { TileHero } from './hero-tile';
  * amounts it shows count up (angular.md, rules 9 and 14).
  */
 
-/** An amount of a resource, "3 cloth": one resource of a job's pay, of what a party carries, of what came home. */
+/** An amount of a resource by its name, "3 cloth", "60 pine logs": one resource of a job's pay, of what a party carries, of what came home. */
 export function rewardWords(reward: { readonly amount: number; readonly material: string }): string {
-  return `${reward.amount} ${reward.material}`;
+  return `${reward.amount} ${materialName(reward.material)}`;
 }
 
 /** What a hero gained, "Wat, fighter, level 2: +15 XP, level up": who it is at the level it ends with, then its XP and whether that gave a level, or that it died. */

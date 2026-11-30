@@ -61,19 +61,19 @@ describe("start: one open adventure per player", () => {
 describe("debit: the ledger never goes negative", () => {
   it("debits within the balance and refuses beyond it", async () => {
     const p = player();
-    await repo.setBalance(p, at, "timber", 10);
-    await repo.debit(p, at, "adv-1", "timber", 7);
-    expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: 3 }]);
-    await expect(repo.debit(p, at, "adv-2", "timber", 4)).rejects.toBeInstanceOf(InsufficientBalance);
-    expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: 3 }]);
+    await repo.setBalance(p, at, "pine-logs", 10);
+    await repo.debit(p, at, "adv-1", "pine-logs", 7);
+    expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: 3 }]);
+    await expect(repo.debit(p, at, "adv-2", "pine-logs", 4)).rejects.toBeInstanceOf(InsufficientBalance);
+    expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: 3 }]);
   });
 
   it("applies the same debit only once", async () => {
     const p = player();
-    await repo.setBalance(p, at, "ore", 10);
-    await repo.debit(p, at, "adv-1", "ore", 2);
-    await expect(repo.debit(p, at, "adv-1", "ore", 2)).rejects.toBeInstanceOf(AlreadyApplied);
-    expect(await repo.holdings(p, at)).toEqual([{ material: "ore", balance: 8 }]);
+    await repo.setBalance(p, at, "copper-ore", 10);
+    await repo.debit(p, at, "adv-1", "copper-ore", 2);
+    await expect(repo.debit(p, at, "adv-1", "copper-ore", 2)).rejects.toBeInstanceOf(AlreadyApplied);
+    expect(await repo.holdings(p, at)).toEqual([{ material: "copper-ore", balance: 8 }]);
   });
 
   it("lets exactly one of two concurrent debits that together exceed the balance succeed", async () => {

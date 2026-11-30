@@ -84,7 +84,7 @@ describe('AdventureRun', () => {
 
   it('stops at an entry, with the clock at its time, and goes on from there', () => {
     const run = new AdventureRun(SNAPSHOT, 'seed-4');
-    // The timber job opens with a gather, so the run starts at its entry, the battle begun (decision 0069).
+    // The pine logs job opens with a gather, so the run starts at its entry, the battle begun (decision 0069).
     expect(run.events.map((e) => e.kind)).toEqual(['adventure-start', 'stage-start', 'battle-start']);
     // The next entry is the second gather's, after the first gather and the beat.
     const second = must(replay(SNAPSHOT, 'seed-4', []).result.stages[2], 'the second gather').startedAtMs;

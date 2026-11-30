@@ -35,7 +35,7 @@ function settled(timeline: ReplayedView['timeline'] = played.timeline): Replayed
     location: 'millbrook',
     status: 'SETTLED',
     settledAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    job: { id: 'timber-from-the-near-woods', name: 'Timber from the near woods' },
+    job: { id: 'timber-from-the-near-woods', name: 'Pine logs from the near woods' },
     snapshot: { heroes: snapshot.heroes.map(({ heroId, name, unitType, spriteSet, level }) => ({ heroId, name, unitType, spriteSet, level })) },
     result: {
       outcome: 'complete',
@@ -115,8 +115,8 @@ describe('Replay page (Issue-290)', () => {
     // And the ground of the location it was played from (Issue-352).
     expect(scene.grounds).toEqual(['meadow-01']);
 
-    expect(panel().getByRole('heading', { name: 'Timber from the near woods', level: 2 })).toBeInTheDocument();
-    expect(screen.getByRole('complementary')).toHaveAccessibleName('Timber from the near woods');
+    expect(panel().getByRole('heading', { name: 'Pine logs from the near woods', level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('complementary')).toHaveAccessibleName('Pine logs from the near woods');
     expect(panel().getByText('Replay. At Millbrook, 2 hours ago.')).toBeInTheDocument();
     expect(panel().getByText('Job done.')).toBeInTheDocument();
     expect(textsOf(listItems('Stages'))).toEqual(['travel: done', 'gather: won', 'fight: won', 'arrive: done']);
@@ -192,7 +192,7 @@ describe('Replay page (Issue-290)', () => {
     expect(panel().getByRole('heading', { name: 'Replay', level: 2 })).toBeInTheDocument();
     answer(settled());
     await view;
-    expect(await panel().findByRole('heading', { name: 'Timber from the near woods', level: 2 })).toBeInTheDocument();
+    expect(await panel().findByRole('heading', { name: 'Pine logs from the near woods', level: 2 })).toBeInTheDocument();
   });
 
   it('says a replay stored before the battles changed is unavailable, and plays none of it, with the rest of the page', async () => {

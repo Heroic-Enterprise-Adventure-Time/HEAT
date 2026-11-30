@@ -89,7 +89,7 @@ describe("The adventure's content", () => {
     expect(JOBS[TIMBER].pay).toEqual([{ material: "cloth", amount: 3 }]);
   });
 
-  it("gives each job its bonus, and with the enemies that always appear the XP it is meant to give: what the first five gave before the enemies had any (decision 0058), the ore job's 15 for the lumber camp's, for Highcrag's and for the quarry face, and since decision 0069 kept each job's bonus as its stages changed, 30 for the wolves job's four wolves and the old workings' third goblin, 25 for the road's wolf, for both caravans' least roll and for the quarry's second goblin, and 35 for each second level's job (Issue-475)", () => {
+  it("gives each job its bonus, and with the enemies that always appear the XP it is meant to give: what the first five gave before the enemies had any (decision 0058), the copper ore job's 15 for the lumber camp's, for Highcrag's and for the quarry face, and since decision 0069 kept each job's bonus as its stages changed, 30 for the wolves job's four wolves and the old workings' third goblin, 25 for the road's wolf, for both caravans' least roll and for the quarry's second goblin, and 35 for each second level's job (Issue-475)", () => {
     expect(mapValues(JOBS, (job) => job.bonusXp)).toEqual({
       [STICKS]: 2,
       [TIMBER]: 4,
@@ -174,9 +174,9 @@ describe("The adventure's content", () => {
     }
   });
 
-  it("says in the first job's description that timber is collected and that a hero who can cut wood is needed (decision 0058)", () => {
+  it("says in the first job's description that logs are collected and that a hero who can cut wood is needed (decision 0058)", () => {
     expect(JOBS[STICKS].description).toMatch(/cut wood/);
-    expect(JOBS[STICKS].description).toMatch(/timber/);
+    expect(JOBS[STICKS].description).toMatch(/logs/);
   });
 
   it("makes a retreat certain after a bounded number of attempts", () => {

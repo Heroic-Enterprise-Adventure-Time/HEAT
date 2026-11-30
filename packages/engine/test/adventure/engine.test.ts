@@ -76,10 +76,10 @@ describe("A job run to the end", () => {
     expect(result.outcome).toBe("complete");
     expect(result.stages.map((s) => s.ended)).toEqual(["done", "win", "win", "done"]);
     // Two trees, each dropping at woodcutting 1, a villager's level.
-    const timber = rewardOf(result, "timber");
+    const timber = rewardOf(result, "pine-logs");
     expect(timber).toBeGreaterThanOrEqual(haul("tree", 1, 2).min);
     expect(timber).toBeLessThanOrEqual(haul("tree", 1, 2).max);
-    expect(result.rewards).toEqual([{ material: "timber", amount: timber }, ...TREES_THEN_WOLF_JOB.pay]);
+    expect(result.rewards).toEqual([{ material: "pine-logs", amount: timber }, ...TREES_THEN_WOLF_JOB.pay]);
     expect(result.xp.map((x) => x.xp)).toEqual([15, 15]);
     expect(enemiesXp(TREES_THEN_WOLF_JOB) + TREES_THEN_WOLF_JOB.bonusXp).toBe(15);
 
@@ -93,9 +93,9 @@ describe("A job run to the end", () => {
     expect(sumBy(drops, (e) => e.amount)).toBe(timber);
     expect(ofKind(timeline.events, "stage-end").map((e) => e.drops)).toEqual([
       [],
-      [{ material: "timber", amount: timber }],
-      [{ material: "timber", amount: timber }],
-      [{ material: "timber", amount: timber }],
+      [{ material: "pine-logs", amount: timber }],
+      [{ material: "pine-logs", amount: timber }],
+      [{ material: "pine-logs", amount: timber }],
     ]);
   });
 
@@ -110,8 +110,8 @@ describe("A job run to the end", () => {
     expect(result.stages.map((s) => [s.kind, s.ended])).toEqual([["gather", "win"], ["arrive", "done"]]);
     expect(ofKind(timeline.events, "battle-start")[0]?.participants.filter((p) => p.side === "opponents").map((p) => p.kind).sort()).toEqual(["monster", "resource"]);
     expect(ofKind(timeline.events, "unit-down").map((e) => e.unitId).sort()).toEqual(["s0-tree-1", "s0-wolf-1"]);
-    expect(result.rewards).toEqual([{ material: "timber", amount: rewardOf(result, "timber") }, ...job.pay]);
-    expect(rewardOf(result, "timber")).toBeGreaterThanOrEqual(haul("tree", 1).min);
+    expect(result.rewards).toEqual([{ material: "pine-logs", amount: rewardOf(result, "pine-logs") }, ...job.pay]);
+    expect(rewardOf(result, "pine-logs")).toBeGreaterThanOrEqual(haul("tree", 1).min);
     expect(result.xp.map((x) => x.xp)).toEqual([TREE_XP + WOLF_XP + job.bonusXp, TREE_XP + WOLF_XP + job.bonusXp]);
   });
 
@@ -242,21 +242,21 @@ describe("Retreat", () => {
     expect(result.outcome).toBe("retreat");
     expect(result.stages.at(-1)?.kind).toBe("fight");
     // The trees' drops, the same as the whole run's on this seed, and no cloth.
-    expect(result.rewards).toEqual([{ material: "timber", amount: rewardOf(whole, "timber") }]);
+    expect(result.rewards).toEqual([{ material: "pine-logs", amount: rewardOf(whole, "pine-logs") }]);
     const wolfDown = ofKind(timeline.events, "unit-down").some((e) => e.unitId.includes("wolf"));
     const kept = 2 * TREE_XP + (wolfDown ? WOLF_XP : 0);
     expect(result.xp).toEqual([{ heroId: "villager-1", xp: kept }, { heroId: "villager-2", xp: kept }]);
     expect(kept).toBeLessThan(15);
   });
 
-  it("ordered among the trees is certain when the last of them falls, and the party leaves with their timber and their XP", () => {
+  it("ordered among the trees is certain when the last of them falls, and the party leaves with their pine logs and their XP", () => {
     const whole = replay(snapshot(TREES_THEN_WOLF_JOB.id, villagers), "a", [], TREES_THEN_WOLF_CONTENT).result;
     // Past the last attempt that could fail, so the retreat is the one a completed stage makes certain.
     const order = (whole.stages[1]?.endedAtMs ?? 0) - 100;
     const { result } = replay(snapshot(TREES_THEN_WOLF_JOB.id, villagers), "a", [retreatAt(order)], TREES_THEN_WOLF_CONTENT);
     expect(result.outcome).toBe("retreat");
     expect(result.stages.at(-1)).toMatchObject({ kind: "gather", ended: "win" });
-    expect(result.rewards).toEqual([{ material: "timber", amount: rewardOf(whole, "timber") }]);
+    expect(result.rewards).toEqual([{ material: "pine-logs", amount: rewardOf(whole, "pine-logs") }]);
     expect(result.xp.map((x) => x.xp)).toEqual([2 * TREE_XP, 2 * TREE_XP]);
   });
 
@@ -290,10 +290,10 @@ describe("A stage's time limit", () => {
     expect(result.outcome).toBe("retreat");
     expect(result.stages.at(-1)).toMatchObject({ kind: "gather", ended: "timeout", endedAtMs: 4000 + LIMIT_MS });
     expect(ofKind(timeline.events, "unit-down")).toHaveLength(1);
-    const kept = rewardOf(result, "timber");
+    const kept = rewardOf(result, "pine-logs");
     expect(kept).toBeGreaterThanOrEqual(haul("tree", 1).min);
     expect(kept).toBeLessThanOrEqual(haul("tree", 1).max);
-    expect(result.rewards).toEqual([{ material: "timber", amount: kept }]);
+    expect(result.rewards).toEqual([{ material: "pine-logs", amount: kept }]);
     expect(result.xp.map((x) => x.xp)).toEqual([TREE_XP, TREE_XP]);
     expect(ofKind(timeline.events, "battle-end")[0]?.result).toBe("timeout");
   });
@@ -318,14 +318,14 @@ describe("Defeat", () => {
     expect(result.dead).toEqual(["villager-1"]);
   });
 
-  it("keeps nothing of what had dropped either: a villager fells the tree, falls to the wolves, and no timber comes home", () => {
+  it("keeps nothing of what had dropped either: a villager fells the tree, falls to the wolves, and no pine logs comes home", () => {
     const job: Job = {
       ...JOBS[WOLVES],
       id: "woods-then-wolves",
       stages: [{ kind: "gather", opponents: [{ type: "tree", count: 1 }], timeLimitMs: 60_000 }, { kind: "fight", opponents: [{ type: "wolf", count: 2 }], timeLimitMs: 60_000 }, { kind: "arrive" }],
     };
     const { timeline, result } = replay(snapshot(job.id, [hero("villager-1", "villager")]), "a", [], contentWithJob(job));
-    expect(ofKind(timeline.events, "stage-end")[0]?.drops).toEqual([{ material: "timber", amount: ofKind(timeline.events, "drop")[0]?.amount }]);
+    expect(ofKind(timeline.events, "stage-end")[0]?.drops).toEqual([{ material: "pine-logs", amount: ofKind(timeline.events, "drop")[0]?.amount }]);
     expect(result.outcome).toBe("defeat");
     expect(result.rewards).toEqual([]);
     expect(result.xp).toEqual([]);

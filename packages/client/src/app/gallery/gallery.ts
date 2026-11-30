@@ -97,8 +97,8 @@ export class Gallery {
   protected readonly chips = MATERIALS.map((material, index) => ({ material, amount: index * 25 + 4 }));
   /** A cost the camp can meet, and one it cannot. */
   protected readonly costs = [
-    { material: 'timber', amount: 40, have: 52 },
-    { material: 'ore', amount: 30, have: 12 },
+    { material: 'pine-logs', amount: 40, have: 52 },
+    { material: 'copper-ore', amount: 30, have: 12 },
   ] as const;
   /** A hall empty, part full and full. */
   protected readonly slotCounts = [
@@ -114,8 +114,8 @@ export class Gallery {
   protected readonly spareHero = BRAM;
   /** What a gains block counts up: two resources, a hero who gains a level, one who gains none, and one who died. */
   protected readonly gainedResources: readonly GainedResource[] = [
-    { material: 'timber', amount: 60 },
-    { material: 'ore', amount: 24 },
+    { material: 'pine-logs', amount: 60 },
+    { material: 'copper-ore', amount: 24 },
   ];
   protected readonly gainedHeroes: readonly GainedHero[] = [
     { id: 'wren', hero: WREN, xp: 40, level: WREN.level + 1, died: false },

@@ -62,10 +62,10 @@ export type HeroStatus =
 /** The resources, the engine's `Material`: there is no currency. */
 export type Material =
   | 'CLOTH'
+  | 'COPPER_ORE'
   | 'HIDE'
-  | 'ORE'
-  | 'STONE'
-  | 'TIMBER';
+  | 'PINE_LOGS'
+  | 'STONE';
 
 /** One entry of the override log, as the engine kept it: a hero's forced action (UNIT, with unitId and abilityId) or a party order (PARTY, with order), stamped with the adventure's clock when it was taken up. */
 export type OverrideInput = {

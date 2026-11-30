@@ -146,14 +146,14 @@ describe("retireHero", () => {
   });
 
   it("pays for a paid recruit only if it is made, when it races a retire for the last slot", async () => {
-    // A full hall of living heroes and timber for two villagers. The recruit
+    // A full hall of living heroes and pine logs for two villagers. The recruit
     // wins only if it reads the camp after the retire; either way the hall
-    // never passes its cap, the counts match the heroes, and the timber and
+    // never passes its cap, the counts match the heroes, and the pine logs and
     // the ledger show one debit exactly when a hero was made.
     for (let round = 0; round < 5; round++) {
       const p = player();
       const leaving = must((await putCamp(p, ["ALIVE", "ALIVE", "ALIVE", "ALIVE"]))[0], "the leaving hero");
-      await repo.setBalance(p, at, "timber", 40);
+      await repo.setBalance(p, at, "pine-logs", 40);
       const requestId = randomUUID();
       const [retire, recruit] = await Promise.allSettled([
         retireHero(repo, p, leaving.id),
@@ -164,21 +164,21 @@ describe("retireHero", () => {
       if (!made) expect(recruit.reason).toBeInstanceOf(Refusal);
       expect(await repo.heroes(p)).toHaveLength(made ? 5 : 4);
       await expectCountsAgree(p);
-      expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: made ? 20 : 40 }]);
-      const ledger = await db.send(new GetCommand({ TableName: tables.player, Key: playerKeys.ledger(p, requestId, "debit#timber") }));
+      expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: made ? 20 : 40 }]);
+      const ledger = await db.send(new GetCommand({ TableName: tables.player, Key: playerKeys.ledger(p, requestId, "debit#pine-logs") }));
       expect(ledger.Item?.["delta"]).toBe(made ? -20 : undefined);
     }
   });
 
   it("gives a paid recruit the slot a retire frees only when it reads the camp after the retire, wherever the retire commits (Issue-261)", async () => {
-    // A full hall of living heroes and timber for two villagers, as above, with the retire placed before each of
+    // A full hall of living heroes and pine logs for two villagers, as above, with the retire placed before each of
     // the recruit's calls in turn: its first read of the hero, its read of the camp, and the read of the hero again
     // that comes before a refusal. A recruit that read the hall full is refused though a slot has since come free.
     const made: boolean[] = [];
     const runs = await everyInterleaving(async (k) => {
       const p = player();
       const leaving = must((await putCamp(p, ["ALIVE", "ALIVE", "ALIVE", "ALIVE"]))[0], "the leaving hero");
-      await repo.setBalance(p, at, "timber", 40);
+      await repo.setBalance(p, at, "pine-logs", 40);
       const requestId = randomUUID();
       const late = winnerBefore(repo, k, () => retireHero(repo, p, leaving.id));
       const refused = await refusal(recruitHero(late.repo, p, at, "villager", requestId));
@@ -189,8 +189,8 @@ describe("retireHero", () => {
       expect((await repo.getHero(p, leaving.id))?.status).toBe("RETIRED");
       expect(await repo.heroes(p)).toHaveLength(recruited ? 5 : 4);
       await expectCountsAgree(p);
-      expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: recruited ? 20 : 40 }]);
-      const ledger = await db.send(new GetCommand({ TableName: tables.player, Key: playerKeys.ledger(p, requestId, "debit#timber") }));
+      expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: recruited ? 20 : 40 }]);
+      const ledger = await db.send(new GetCommand({ TableName: tables.player, Key: playerKeys.ledger(p, requestId, "debit#pine-logs") }));
       expect(ledger.Item?.["delta"]).toBe(recruited ? -20 : undefined);
       return true;
     });

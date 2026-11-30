@@ -9,6 +9,7 @@ import {
   type AdventureSnapshot,
   FACILITIES,
   type FacilityKind,
+  type FormerMaterial,
   type Material,
   must,
   STARTING_LOCATION,
@@ -95,6 +96,18 @@ export async function putRecentAdventure(db: DynamoDBDocumentClient, table: stri
 /** Puts stock into a player's camp at a location directly, as a settlement would credit it or a caravan deliver it. */
 export async function stock(repo: Repository, p: string, location: string, holdings: Partial<Record<Material, number>>): Promise<void> {
   for (const [material, balance] of Object.entries(holdings) as [Material, number][]) await repo.setBalance(p, location, material, balance);
+}
+
+/**
+ * Holdings under the ids a resource was stored under before it was renamed,
+ * `timber` and `ore` (decision 0068, Issue-471), as the deploy before the
+ * rename wrote them: put past the repository, because its entity takes them
+ * only so that a write can fold them.
+ */
+export async function putOld(db: DynamoDBDocumentClient, table: string, p: string, location: string, holdings: Partial<Record<FormerMaterial, number>>): Promise<void> {
+  for (const [material, balance] of Object.entries(holdings)) {
+    await db.send(new PutCommand({ TableName: table, Item: whole("holding", { ...playerKeys.holding(p, location, material), playerId: p, location, material, balance }) }));
+  }
 }
 
 /**
