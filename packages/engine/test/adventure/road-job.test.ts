@@ -29,13 +29,14 @@ const PARTIES = {
   fighterAndRanger: party("fighter", "ranger"),
   twoFighters: party("fighter", "fighter"),
   fighterRangerAndVillager: party("fighter", "ranger", "villager"),
+  fighterAndTwoVillagers: party("fighter", "villager", "villager"),
   fighterAndThreeVillagers: party("fighter", "villager", "villager", "villager"),
 };
 const EVERY_PARTY: readonly (readonly SnapshotHero[])[] = [...LONE, ...Object.values(PARTIES)];
 /** The parties that do not come back, on any seed. */
 const FALL = [...LONE, PARTIES.twoVillagers, PARTIES.rangerAndVillager];
 /** The parties that open the road on every seed with nobody lost. */
-const SAFE = [PARTIES.twoFighters, PARTIES.fighterRangerAndVillager, PARTIES.fighterAndThreeVillagers];
+const SAFE = [PARTIES.twoFighters, PARTIES.fighterRangerAndVillager, PARTIES.fighterAndTwoVillagers, PARTIES.fighterAndThreeVillagers];
 
 
 /**
@@ -102,6 +103,15 @@ describe("Scout the road to Highcrag", () => {
       }
     });
   }
+
+  it(`defeats a lone fighter in the second fight, past the first bandit, on every one of ${SEEDS} seeds`, () => {
+    const second = road.stages.map((stage) => stage.kind).lastIndexOf("fight");
+    expect(second).toBeGreaterThan(road.stages.findIndex((stage) => stage.kind === "fight"));
+    for (const { seed, result } of played(ROAD, party("fighter"))) {
+      expect(result.outcome, seed).toBe("defeat");
+      expect(result.reachedStage, seed).toBe(second);
+    }
+  });
 
   for (const heroes of SAFE) {
     it(`is opened by ${named(heroes)} on every one of ${SEEDS} seeds, with nobody lost and 25 XP each`, () => {

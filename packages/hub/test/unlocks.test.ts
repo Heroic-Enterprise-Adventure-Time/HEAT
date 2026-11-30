@@ -7,7 +7,6 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   ADVENTURE_CONTENT,
   type AdventureContent,
-  type AdventureSnapshot,
   type Job,
   JOBS,
   jobsPostedBy,
@@ -16,7 +15,6 @@ import {
   must,
   replay,
   STARTING_LOCATION,
-  UNIT_PROFILES,
   type UnitType,
   UNLOCK_IDS,
 } from "@heat/engine";
@@ -30,7 +28,7 @@ import { schema } from "../src/schema/schema.js";
 import { startAdventure } from "../src/start.js";
 import { type OverrideInput, submitAdventure } from "../src/submit.js";
 import { MemoryTimelines } from "../src/timelines.js";
-import { balances, build, connected, player, putParty, putUnlock, stock, storedItem } from "./data.js";
+import { balances, build, connected, player, putParty, putUnlock, startOwnJob, stock, storedItem } from "./data.js";
 import { locationKeys, playerKeys } from "./keys.js";
 import { cancelled, everyInterleaving, type Race, winnerBefore } from "./race.js";
 import { BAD_USER_INPUT, refusal } from "./refusal.js";
@@ -82,12 +80,6 @@ const scouting: Job = {
 };
 const content: AdventureContent = { ...ADVENTURE_CONTENT, jobs: { ...ADVENTURE_CONTENT.jobs, [scouting.id]: scouting } };
 
-const snapshotOf = (heroes: readonly { id: string; unitType: UnitType; name: string; spriteSet: string }[], jobId = scouting.id): AdventureSnapshot => ({
-  version,
-  jobId,
-  heroes: heroes.map((h) => ({ heroId: h.id, unitType: h.unitType, name: h.name, spriteSet: h.spriteSet, level: 1, stats: must(UNIT_PROFILES[h.unitType], `the ${h.unitType}'s profile`).stats })),
-});
-
 /**
  * A seed on which a party of these unit types ends a job this way, every hero
  * alive where it completes. The job is the scouting job these tests add,
@@ -97,11 +89,7 @@ const seedFor = (unitTypes: readonly UnitType[], outcome: "complete" | "defeat",
   seedWhere(jobId, unitTypes, (result) => result.outcome === outcome && (outcome === "defeat" || result.dead.length === 0), content);
 
 /** Opens the scouting job for the party, on the seed given. */
-function startScouting(p: string, heroes: Hero[], seed: string): Promise<AdventureRecord> {
-  return repo.startAdventure(p, {
-    adventureId: randomUUID(), seed, location: home, jobId: scouting.id, snapshot: snapshotOf(heroes), version, startedAt: new Date().toISOString(),
-  });
-}
+const startScouting = (p: string, heroes: Hero[], seed: string): Promise<AdventureRecord> => startOwnJob(repo, p, home, scouting.id, heroes, seed);
 
 const submit = (r: Repository, p: string, adventureId: string, now: Date, timelines = new MemoryTimelines(), overrides: OverrideInput[] = []) =>
   submitAdventure(r, timelines, p, version, adventureId, overrides, now, content);

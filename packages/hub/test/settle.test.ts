@@ -17,7 +17,6 @@ import {
   must,
   replay,
   RESOURCE_NODES,
-  UNIT_PROFILES,
   type UnitType,
   warehouseCapacity,
 } from "@heat/engine";
@@ -30,7 +29,7 @@ import { AdventureDiscarded, AdventureSettled, AdventureVerifiable, Conflict, En
 import { startAdventure } from "../src/start.js";
 import { SETTLE_ATTEMPTS, submitAdventure } from "../src/submit.js";
 import { MemoryTimelines } from "../src/timelines.js";
-import { connected, player, putParty as putPartyAt, storedItem } from "./data.js";
+import { connected, player, putParty as putPartyAt, startOwnJob, storedItem } from "./data.js";
 import { locationKeys, playerKeys } from "./keys.js";
 import { cancelled, everyInterleaving, type Race, winnerBefore } from "./race.js";
 import { BAD_USER_INPUT, refusal } from "./refusal.js";
@@ -351,19 +350,7 @@ describe("what verifies an adventure", () => {
     // stored timelines hold travels, and settling must still read one. A
     // retreat ordered at the start ends the run at the travel's end, paid
     // nothing, and with no enemy down, no XP.
-    const started = await repo.startAdventure(p, {
-      adventureId: randomUUID(),
-      seed: randomUUID(),
-      location: at,
-      jobId: TRAVEL_FIRST.id,
-      snapshot: {
-        version,
-        jobId: TRAVEL_FIRST.id,
-        heroes: heroes.map((h) => ({ heroId: h.id, unitType: h.unitType, name: h.name, spriteSet: h.spriteSet, level: 1, stats: must(UNIT_PROFILES[h.unitType], `the ${h.unitType}'s profile`).stats })),
-      },
-      version,
-      startedAt: new Date().toISOString(),
-    });
+    const started = await startOwnJob(repo, p, at, TRAVEL_FIRST.id, heroes);
     // Stored first, as a submit that lost its transaction would have left it.
     const retreat = [{ kind: "party" as const, acceptedAtSimTime: 0, order: "retreat" as const }];
     const stored = replay(started.snapshot, started.seed, retreat, TRAVEL_FIRST_CONTENT);
