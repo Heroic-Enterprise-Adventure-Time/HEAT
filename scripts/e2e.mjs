@@ -198,8 +198,10 @@ check(!joined.errors && joinedPlayer?.id && joinedPlayer.name === joinedPlayer.i
 
 /** The success's field of a mutation's answer, or null when the hub refused it. */
 const success = (reply, mutation, field) => (reply.data?.[mutation]?.__typename === `${mutation[0].toUpperCase()}${mutation.slice(1)}Success` ? reply.data[mutation][field] : null);
+/** The engine's value behind a schema enum value: `PINE_LOGS` is `pine-logs` (docs/standards/graphql.md, rule 4). */
+const engineValue = (value) => value.toLowerCase().replaceAll("_", "-");
 /** The engine's spelling of the schema's enum values, to compare what the hub answered with what the engine computes. */
-const engineRewards = (rewards) => rewards.map((r) => ({ material: r.material.toLowerCase(), amount: r.amount }));
+const engineRewards = (rewards) => rewards.map((r) => ({ material: engineValue(r.material), amount: r.amount }));
 
 // A permanent environment's test user keeps its records between runs, and a
 // stack's keeps them between pushes, so an adventure left open by a run that
