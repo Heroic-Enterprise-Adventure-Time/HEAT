@@ -1,6 +1,6 @@
 import { ApplicationInitStatus, importProvidersFrom, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { type ActivatedRouteSnapshot, provideRouter, type RouterStateSnapshot, UrlTree } from '@angular/router';
+import type { Routes } from '@angular/router';
 import { screen } from '@testing-library/angular/zoneless';
 import { ApolloTestingModule } from 'apollo-angular/testing';
 
@@ -8,6 +8,7 @@ import { appConfig } from './app.config';
 import { routes, signedIn } from './app.routes';
 import { Config } from './config';
 import { Session, type SessionUser } from './session';
+import { Blank } from './testing/blank';
 import { renderAt } from './testing/render-at';
 
 describe('App', () => {
@@ -32,24 +33,30 @@ describe('App', () => {
 });
 
 describe('signedIn', () => {
-  /** Runs the guard for a URL against a session that is or is not signed in, and what it kept. */
-  function guard(user: SessionUser | null, url: string) {
+  // The guard on a path of its own, reached through the router as the
+  // application reaches it, so that it is given the router's own snapshots.
+  const guarded: Routes = [
+    { path: '', component: Blank },
+    { path: 'camp', canActivate: [signedIn], children: [{ path: '**', component: Blank }] },
+  ];
+
+  /** Navigates to a URL behind the guard, with a session that is or is not signed in: where the router ended, and what the session kept. */
+  async function guard(user: SessionUser | null, url: string) {
     const kept: string[] = [];
     const session = { user: signal(user), keep: (path: string) => void kept.push(path) };
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: Session, useValue: session }] });
-    const result = TestBed.runInInjectionContext(() => signedIn({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot));
-    return { result, kept };
+    const { router } = await renderAt(url, guarded, [{ provide: Session, useValue: session }]);
+    return { at: router.url, kept };
   }
 
-  it('lets a signed-in player into the camp and keeps nothing', () => {
-    const { result, kept } = guard({ email: null, name: null, accessToken: 'access' }, '/camp/millbrook/mine');
-    expect(result).toBe(true);
+  it('lets a signed-in player into the camp and keeps nothing', async () => {
+    const { at, kept } = await guard({ email: null, name: null, accessToken: 'access' }, '/camp/millbrook/mine');
+    expect(at).toBe('/camp/millbrook/mine');
     expect(kept).toEqual([]);
   });
 
-  it('sends a signed-out player home and keeps the path refused', () => {
-    const { result, kept } = guard(null, '/camp/millbrook/heroes-hall/heroes/h1');
-    expect(result instanceof UrlTree && result.toString()).toBe('/');
+  it('sends a signed-out player home and keeps the path refused', async () => {
+    const { at, kept } = await guard(null, '/camp/millbrook/heroes-hall/heroes/h1');
+    expect(at).toBe('/');
     expect(kept).toEqual(['/camp/millbrook/heroes-hall/heroes/h1']);
   });
 });
