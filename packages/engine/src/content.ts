@@ -10,7 +10,7 @@
  * of this file.
  */
 
-import type { AdventureContent, Job, RetreatRule } from "./adventure/index.js";
+import type { AdventureContent, Job, RetreatRule, Stage } from "./adventure/index.js";
 import type { AbilityDefinition, BattleContent, CartProfile, CombatProfile, LineReach, MonsterProfile, ResourceNodeProfile } from "./battle/index.js";
 import { LINES } from "./battle/unit.js";
 import type { Material } from "./index.js";
@@ -746,6 +746,14 @@ export type JobId =
   | "the-old-growth-stand";
 
 /**
+ * The beat between two fights or gathers (decision 0069): three seconds on
+ * the adventure's clock in which nothing happens, long enough to press
+ * Retreat at 1× after the last blow, and a retreat ordered in it is certain.
+ * Nothing on the page waits for the player there. One length for every beat.
+ */
+export const BEAT = { kind: "beat", lengthMs: 3000 } as const satisfies Stage;
+
+/**
  * The jobs, by id, in the order their poster lists them, easiest first
  * (battle.md, "Millbrook's board"; decision 0031). A job that names a
  * facility is posted by it, not by the job board (Issue-133). A stage ends when
@@ -754,7 +762,9 @@ export type JobId =
  * (decision 0058). Each job's bonus XP is what brings its XP, with the
  * enemies that always appear, to what decision 0030 gave it: 5, 15, 20, 15
  * and 25; the lumber camp's job and Highcrag's, written since, give the ore
- * job's 15, and the caravan hub's scouting job the wolves job's 20. A job's
+ * job's 15, and the caravan hub's scouting job the wolves job's first 20. The
+ * wolves job kept its bonus when it grew to three fights (decision 0069), so
+ * its four wolves bring it to 30. A job's
  * description is all the page tells of it beside its pay and its bonus, so it
  * says what its author chooses to tell. A job may grant unlocks on arrival
  * (decision 0059): the scouting job grants the first, the road to Highcrag.
@@ -803,16 +813,23 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     pay: [{ material: "cloth", amount: 3 }],
     bonusXp: 4,
   },
-  // The first job a party can be lost on: two wolves, which a lone villager
-  // does not come back from and a fighter with a villager clears (decision
-  // 0031; `test/adventure/engine.test.ts` plays both on one seed).
+  // The first job a party can be lost on, and the first of decision 0069's
+  // shape: three fights that grow harder, one wolf, one wolf and two, with a
+  // beat between each, where a retreat is certain, and no travel. A lone
+  // villager beats the first wolf and comes home from the beat with its XP,
+  // or presses on and does not come back; three villagers clear the road on
+  // every seed tried, and a fighter with a villager on all but a few
+  // (`test/adventure/wolves-job.test.ts`).
   "wolves-on-the-mill-road": {
     id: "wolves-on-the-mill-road",
     name: "Wolves on the mill road",
-    description: "Two wolves have been at the miller's carts. The weavers pay in cloth to see the road clear.",
+    description: "Wolves have been at the miller's carts, and more of them the further along the road. The weavers pay in cloth to see it clear.",
     location: "millbrook",
     stages: [
-      { kind: "travel", lengthMs: 4000 },
+      { kind: "fight", opponents: [{ type: "wolf", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "fight", opponents: [{ type: "wolf", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
       { kind: "fight", opponents: [{ type: "wolf", count: 2 }], timeLimitMs: 60_000 },
       { kind: "arrive" },
     ],
@@ -887,13 +904,13 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
   // The caravan hub's first job, and the first that grants an unlock
   // (Issue-352, decision 0059): a plain job with no cart, the road and two
   // bandits on it, and on arrival the road to Highcrag is the player's. It is
-  // the bandit's first job, and a step past the wolves job: no lone hero of a
-  // type Millbrook recruits comes through it, nor do two villagers; a fighter
-  // with a villager opens the road on every seed tried and loses one of the
-  // two on about one run in four; two fighters, a fighter with a ranger and a
-  // villager, and a fighter with three villagers open it with nobody lost. Its
-  // description says what it opens, and it stays listed once the road is
-  // open, a job like any other.
+  // the bandit's first job, and a step past the wolves job's last fight: no
+  // lone hero of a type Millbrook recruits comes through it, nor do two
+  // villagers; a fighter with a villager opens the road on every seed tried
+  // and loses one of the two on about one run in four; two fighters, a
+  // fighter with a ranger and a villager, and a fighter with three villagers
+  // open it with nobody lost. Its description says what it opens, and it
+  // stays listed once the road is open, a job like any other.
   "scout-the-road-to-highcrag": {
     id: "scout-the-road-to-highcrag",
     name: "Scout the road to Highcrag",
@@ -1102,8 +1119,9 @@ export const RETREAT: RetreatRule = { intervalMs: 2000, firstChancePercent: 30, 
 export const ADVENTURE_CONTENT: AdventureContent = { battle: BATTLE_CONTENT, jobs: JOBS, retreat: RETREAT };
 
 /**
- * The total XP each level needs; index 0 is level 1. One wolves job takes a
- * hero to level 2, so the fighter's first level is easy to reach.
+ * The total XP each level needs; index 0 is level 1. One wolves job arrived
+ * at takes a hero to level 3, since its four wolves (decision 0069), so the
+ * fighter's first levels are easy to reach.
  */
 export const LEVEL_XP: readonly number[] = [0, 10, 30, 60, 100, 150, 210, 280, 360, 450];
 

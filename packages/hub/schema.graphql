@@ -742,7 +742,7 @@ type SnapshotHero {
 }
 
 """
-How a stage ended, the engine's `StageEnding`: DONE for travel and arrive; the rest are a battle's.
+How a stage ended, the engine's `StageEnding`: DONE for travel, a beat and arrive; the rest are a battle's.
 """
 enum StageEnding {
   DONE
@@ -755,6 +755,7 @@ enum StageEnding {
 """What a stage of a job is, the engine's `StageKind`."""
 enum StageKind {
   ARRIVE
+  BEAT
   FIGHT
   GATHER
   TRAVEL

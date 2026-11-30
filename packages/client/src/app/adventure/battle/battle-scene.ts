@@ -7,6 +7,7 @@ import {
   type AbilityId,
   type AdventureEvent,
   CART_SPRITE_SETS,
+  isPassageKind,
   type Line,
   MONSTER_SPRITE_SETS,
   MONSTERS,
@@ -55,7 +56,8 @@ import { BAR_BELOW, BAR_HEIGHT, BAR_ROLES, BAR_WIDTH, barFill } from './health-b
  * from it and gone (decision 0058, Issue-344), which is all the scene says
  * of a drop: one the party did not get is no event, and shows nothing.
  * The progression reads left to right: the party runs on from the left at
- * the start and walks in place while the road scrolls by on a travel; at a
+ * the start and walks in place while the road scrolls by on a travel or a
+ * beat between fights (decision 0069); at a
  * fight or a gather the other side rushes on from the right as the road
  * scrolls with it, and only then does the clock run (the owner's call on
  * Issue-15). What is left of a stage scrolls away on the next travel.
@@ -945,7 +947,8 @@ export async function createBattleScene(host: HTMLElement, callbacks: BattleScen
     frame(ms, field) {
       shown += ms;
       const at = targets(field);
-      const travelling = entering === null && field.outcome === null && field.stageKind === 'travel';
+      // A beat between fights goes by on the road as a travel does (decision 0069).
+      const travelling = entering === null && field.outcome === null && isPassageKind(field.stageKind);
       const retreating = field.outcome === 'retreat';
       let rolled = 0;
       if (entering === 'opponents') {
