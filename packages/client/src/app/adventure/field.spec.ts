@@ -34,6 +34,7 @@ describe('waitingWords', () => {
 
   it("says where the party is by the stage's kind, never \"On the road\" off the road", () => {
     expect(waitingWords({ ...field(null), stageKind: 'travel' })).toBe('On the road: abilities are for a fight or a gather.');
+    expect(waitingWords({ ...field(null), stageKind: 'beat' })).toBe('Between fights: abilities are for a fight or a gather.');
     expect(waitingWords({ ...field(null), stageKind: 'arrive' })).toBe('Nearly home: abilities are for a fight or a gather.');
     // A fight or a gather before its battle begins, or after it ends and before the stage does; and before the first stage.
     for (const stageKind of ['fight', 'gather', null]) {

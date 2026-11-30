@@ -129,8 +129,8 @@ export const SEEDS = 500;
 export const seeds = range(SEEDS).map((i) => `seed-${i}`);
 
 /** The job played by this party on every seed with nothing overridden: each seed and its result. */
-export function played(jobId: string, heroes: readonly SnapshotHero[]): { readonly seed: string; readonly result: AdventureResult }[] {
-  return seeds.map((seed) => ({ seed, result: replay(snapshot(jobId, heroes), seed, []).result }));
+export function played(jobId: string, heroes: readonly SnapshotHero[], content: AdventureContent = ADVENTURE_CONTENT): { readonly seed: string; readonly result: AdventureResult }[] {
+  return seeds.map((seed) => ({ seed, result: replay(snapshot(jobId, heroes), seed, [], content).result }));
 }
 
 /**
@@ -180,3 +180,26 @@ export const CARAVAN_JOB: Job = {
 
 /** The game's content with the tests' caravan in it. */
 export const CARAVAN_CONTENT = contentWithJob(CARAVAN_JOB);
+
+/**
+ * The wolves job as it was before decision 0069, kept as the tests' own: a
+ * travel, one fight of two wolves and the arrival. The engine's rules of a
+ * retreat in a fight, of a travel, and of a fight a lone hero may or may not
+ * hold are tested on it, apart from the content's job, which changed shape.
+ */
+export const TWO_WOLVES_JOB: Job = {
+  id: "test-two-wolves",
+  name: "Test two wolves",
+  description: "Two wolves the engine's tests fight.",
+  location: STARTING_LOCATION,
+  stages: [
+    { kind: "travel", lengthMs: 4000 },
+    { kind: "fight", opponents: [{ type: "wolf", count: 2 }], timeLimitMs: 60_000 },
+    { kind: "arrive" },
+  ],
+  pay: [{ material: "cloth", amount: 10 }],
+  bonusXp: 10,
+};
+
+/** The game's content with the tests' two wolves in it. */
+export const TWO_WOLVES_CONTENT = contentWithJob(TWO_WOLVES_JOB);
