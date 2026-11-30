@@ -99,7 +99,7 @@ The agent recommended keeping today's ids, `ore` and `timber`, as the lowest tie
 **What this issue checked,** where "Facts checked" says not checked:
 
 - **ElectroDB 3.9.3 on an enum value its entity does not list** (read in its source, `src/schema.js`, 2026-11-30): an attribute's value is checked against its list by `getValidate`, on a write; a read applies the getters and checks nothing. The holding entity lists the old ids anyway, for the fold's delete.
-- **The previous deploy on a stack whose holdings have moved** (Issue-471's stack, below in the pull request): an adventure started on `main`'s code and submitted after the rename's deploy goes to the previous route, which credits the old key; the current hub reads the sum and the next write or pass folds it.
+- **The previous deploy on a stack whose holdings have moved** (Issue-471's stack, 2026-11-30): an adventure started on `main`'s code, with 90 timber and 40 ore in the camp, was submitted after the rename's deploy, whose first pass had moved both. It went to the previous route, which credited 68 timber to the old key and reported nothing lost, because it reads the old key alone and found it empty. The current hub then read 100 pine logs, the sum up to the level-1 warehouse's cap, and 40 copper ore. So a player who crosses the deploy can be told a credit in full that the cap takes when the old key is folded; the fold's ledger entry records it, which is the price decision 0068 accepted for one release. The next deploy's pass folded it, one holding changed of 34 scanned, completed the migration, and the camp still read 100 pine logs and 40 copper ore. The fold's ledger entry was not read on the stack, since no agent role reads an item; the tests hold it.
 
 ## Considered and not chosen
 
