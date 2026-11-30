@@ -16,6 +16,7 @@ One short record per significant decision: what was chosen, what was considered 
 10. What a record decides is stated in its Decision section. "Considered and not chosen" says why a thing was not chosen and decides nothing (the review of PR-358, Issue-292).
 11. A record whose decision is not yet built says so on its Status line as `Decided; not built: ...`, naming each issue that builds a part, and its index row reads `Decided`. When an issue builds its part, the line names it as `built by Issue-n` (rule 6; the review of PR-387, Issue-383).
 12. A record's "Facts checked" section keeps what it said when the decision was made. A fact that a later issue checks or measures, where the section said "not checked" or "not measured", goes into that issue's Amendment section (rule 9), and the original bullet stays as written (rule 5; the review of PR-456, Issue-451).
+13. A table of measured outcomes in a record's Decision section is part of what that Decision states. A later record that changes the job or the numbers the table measures either names the earlier record on its Amends line, the earlier record's Status line saying so (rule 6), or says in its own Decision that those tables are superseded (the review of PR-478, Issue-474).
 
 ## Why
 
