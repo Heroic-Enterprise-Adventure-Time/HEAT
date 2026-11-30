@@ -265,7 +265,7 @@ function dropsOf(kind: FieldUnit['kind'], type: string): readonly string[] {
   return [];
 }
 
-/** The weapon by unit type for now; a hero's equipped weapon replaces this lookup (game.md, "Heroes"). */
+/** The weapon by unit type: nothing is equipped, and an item the party takes does not change it (decision 0070). */
 function weaponOf(kind: FieldUnit['kind'], type: string): string | undefined {
   return kind === 'resource' || kind === 'cart' ? undefined : WEAPON_SPRITES[type as UnitType | MonsterType];
 }
