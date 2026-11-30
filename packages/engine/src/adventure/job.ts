@@ -42,8 +42,14 @@ export interface StageOpponents {
 /**
  * One stage of a job, by what its fight or gather lists.
  *
- * - `travel`: a fixed length in which nothing happens.
- * - `fight` and `gather`: what stands on the other side, monsters and
+ * - `travel`: a fixed length in which nothing happens. The jobs written
+ *   before decision 0069 open with one; a stored timeline holds it, so the
+ *   kind stays readable after the last job leaves it (Issue-475).
+ * - `beat`: a fixed length in which nothing happens, between two fights or
+ *   gathers, and nowhere else (decision 0069). It is where a retreat is
+ *   certain: an order given during it is taken up at its end, and a stage
+ *   that ends with retreat selected ends the adventure as a retreat.
+ * - `fight` and `gather`:what stands on the other side, monsters and
  *   resource nodes together, with its own time limit. The stage ends when all
  *   of it is down. The two kinds run alike; the kind is how the stage reads,
  *   a fight where the job is the monsters and a gather where it is the nodes
@@ -54,6 +60,7 @@ export interface StageOpponents {
  */
 type StageOf<Entry> =
   | { readonly kind: "travel"; readonly lengthMs: number }
+  | { readonly kind: "beat"; readonly lengthMs: number }
   | {
       readonly kind: "fight" | "gather";
       readonly opponents: readonly Entry[];
@@ -69,7 +76,7 @@ export type ExpandedStage = StageOf<StageOpponents>;
 
 export type StageKind = Stage["kind"];
 
-export const STAGE_KINDS = ["travel", "fight", "gather", "arrive"] as const satisfies readonly StageKind[];
+export const STAGE_KINDS = ["travel", "beat", "fight", "gather", "arrive"] as const satisfies readonly StageKind[];
 // Every kind of Stage is in the list: a stage added to the union without its kind here fails here (typescript.md, rule 18).
 const _everyStageKindListed: [Exclude<StageKind, (typeof STAGE_KINDS)[number]>] extends [never] ? true : never = true;
 

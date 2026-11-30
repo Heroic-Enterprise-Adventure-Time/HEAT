@@ -2,7 +2,7 @@ import { isEqual } from "es-toolkit";
 import { describe, expect, it } from "vitest";
 
 import { type AdventureResult, FACILITIES, JOBS, jobsPostedBy, largestStages, location, MONSTERS, must, type SnapshotHero, STARTING_LOCATION } from "../../src/index.js";
-import { battleStage, CARAVAN, CARAVAN_BACK, enemiesXp, HIGHCRAG, named, party, played, RECRUITED_TYPES, ROAD, SEEDS, STAND, villagers, WOLVES } from "./helpers.js";
+import { battleStage, CARAVAN, CARAVAN_BACK, enemiesXp, HIGHCRAG, named, party, played, RECRUITED_TYPES, ROAD, SEEDS, STAND, villagers } from "./helpers.js";
 
 // "Scout the road to Highcrag" (Issue-352, decision 0059): the caravan hub's
 // first job, the first that grants an unlock, and the bandit's first job. A
@@ -67,12 +67,13 @@ describe("Scout the road to Highcrag", () => {
     expect(withBandits.map((job) => job.id)).toEqual([ROAD, CARAVAN, CARAVAN_BACK, STAND]);
   });
 
-  it("has no pay, and a bonus that brings its XP to the wolves job's 20", () => {
+  it("has no pay, and a bonus that brings its XP to the wolves job's first 20", () => {
     expect(road.pay).toEqual([]);
     expect(road.bonusXp).toBe(8);
     expect(enemiesXp(road)).toBe(2 * MONSTERS.bandit.xp);
     expect(enemiesXp(road) + road.bonusXp).toBe(20);
-    expect(enemiesXp(road) + road.bonusXp).toBe(enemiesXp(JOBS[WOLVES]) + JOBS[WOLVES].bonusXp);
+    // The wolves job's 20 before it grew to three fights (decision 0069).
+    expect(enemiesXp(road) + road.bonusXp).toBe(20);
   });
 
   it("grants the unlock Highcrag needs, and is the only job that grants any", () => {

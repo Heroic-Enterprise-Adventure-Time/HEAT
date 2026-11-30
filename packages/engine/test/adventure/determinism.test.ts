@@ -9,7 +9,7 @@ import { sortBy } from "es-toolkit";
 import { describe, expect, it } from "vitest";
 
 import { ADVENTURE_CONTENT, type AdventureContent, AdventureEngine, type AdventureSnapshot, CART_UNIT_ID, JOBS, type PartyOrder, type PlayerOverride, replay } from "../../src/index.js";
-import { CARAVAN_CONTENT, CARAVAN_JOB, GOBLINS, hero, meets, ofKind, seeds, snapshot, STICKS, TIMBER, WOLVES } from "./helpers.js";
+import { CARAVAN_CONTENT, CARAVAN_JOB, GOBLINS, hero, meets, ofKind, seeds, snapshot, STICKS, TIMBER, TWO_WOLVES_CONTENT, TWO_WOLVES_JOB, WOLVES } from "./helpers.js";
 
 type Click =
   | { readonly atWallMs: number; readonly heroId: string; readonly override: PlayerOverride }
@@ -38,7 +38,7 @@ const guard: PlayerOverride = { kind: "force-action", abilityId: "guard" };
 
 const party = [hero("fighter-1", "fighter"), hero("villager-1", "villager"), hero("villager-2", "villager")];
 
-/** Overrides and orders through both jobs: some used, some dropped, a retreat cancelled. */
+/** Overrides and orders through both jobs that open with a travel: some used, some dropped, a retreat cancelled. */
 const clicks: readonly Click[] = [
   { atWallMs: 100, heroId: "villager-1", override: strike }, // travelling: dropped
   { atWallMs: 1000, order: "retreat" },
@@ -54,13 +54,32 @@ const clicks: readonly Click[] = [
 
 describe("Determinism within one version", () => {
   it("gives the same timeline and result live and replayed, for both jobs and several seeds", () => {
-    for (const jobId of [WOLVES, TIMBER]) {
+    for (const [jobId, content] of [[TWO_WOLVES_JOB.id, TWO_WOLVES_CONTENT], [TIMBER, ADVENTURE_CONTENT]] as const) {
       for (const seed of ["a", "b", "c", "d", "e"]) {
         const snap = snapshot(jobId, party);
-        const live = playLive(snap, seed, clicks);
+        const live = playLive(snap, seed, clicks, 16, content);
         expect(live.timeline.overrideLog.some((e) => e.kind === "unit")).toBe(true);
         expect(live.timeline.overrideLog.some((e) => e.kind === "party")).toBe(true);
-        expect(replay(snap, seed, live.timeline.overrideLog)).toEqual(live);
+        expect(replay(snap, seed, live.timeline.overrideLog, content)).toEqual(live);
+      }
+    }
+  });
+
+  // Decision 0069: the wolves job's beats between its fights. A frame may
+  // step past a beat whole, or land in it; either way the run is the replay's.
+  it("gives the same timeline and result live and replayed through the wolves job's beats, at any frame", () => {
+    const wolvesClicks: readonly Click[] = [
+      { atWallMs: 500, heroId: "fighter-1", override: strike },
+      { atWallMs: 1000, order: "retreat" },
+      { atWallMs: 1500, order: "press-on" }, // before the first attempt
+      { atWallMs: 9000, heroId: "villager-1", override: guard },
+    ];
+    for (const seed of ["a", "b", "c", "d", "e"]) {
+      const snap = snapshot(WOLVES, party);
+      for (const frameMs of [1, 16, 33, 5000]) {
+        const live = playLive(snap, seed, wolvesClicks, frameMs);
+        expect(live.result.stages.some((s) => s.kind === "beat"), seed).toBe(true);
+        expect(replay(snap, seed, live.timeline.overrideLog), seed).toEqual(live);
       }
     }
   });
