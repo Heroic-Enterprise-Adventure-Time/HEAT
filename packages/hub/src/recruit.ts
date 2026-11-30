@@ -19,6 +19,7 @@ import {
   LocationLocked,
   RecruitRefused,
   type Repository,
+  TransactionConflict,
 } from "./db/repository.js";
 import { campLocation, refuseNoCamp } from "./locations.js";
 import type { Random } from "./random.js";
@@ -147,6 +148,10 @@ async function recruitOnce(repo: Repository, playerId: string, locationId: strin
     const after = await repo.camp(playerId, at.id);
     const made = madeBy(await repo.getHero(playerId, requestId), requestId, locationId, unitType);
     if (made) return made;
-    throw barred(after, recruit) ?? new Conflict("the camp changed while recruiting; no hero was recruited");
+    const refusal = barred(after, recruit);
+    if (refusal) throw refusal;
+    // A fold of an old holding stops at the warehouse's cap as read, so a warehouse built since is a camp to read again (decision 0068).
+    if (after.warehouseLevel !== camp.warehouseLevel) throw new TransactionConflict("the warehouse was built while recruiting");
+    throw new Conflict("the camp changed while recruiting; no hero was recruited");
   }
 }

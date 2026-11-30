@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { type DynamoDBDocumentClient, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { type DynamoDBDocumentClient, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { range } from "es-toolkit";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -260,6 +260,111 @@ describe("the hub's fold of an old holding", () => {
     expect(camp.facilities).toEqual({ mine: 1 });
     expect((await balances(repo, p, at))["pine-logs"]).toBe(0);
     expect(await oldItem(shared, p, "timber")).toBeUndefined();
+  });
+
+  it("folds a warehouse's build at the cap of the level it builds, so the build loses nothing the new level holds", async () => {
+    const p = newPlayer();
+    const cost = must(FACILITIES.warehouse.levels[1], "the warehouse's second level").cost;
+    const logs = must(cost.find((c) => c.material === "pine-logs"), "the warehouse's pine logs").amount;
+    await putCamp(db, shared, p, at, 1, 1);
+    await putOld(db, shared.player, p, at, { timber: 80 });
+    await stock(repo, p, at, Object.fromEntries(cost.map((c) => [c.material, c.material === "pine-logs" ? 60 : c.amount])));
+    const camp = await buildFacility(repo, p, at, "warehouse", 2);
+    expect(camp.warehouseLevel).toBe(2);
+    // 140 is over the first level's cap and under the second's.
+    expect((await balances(repo, p, at))["pine-logs"]).toBe(140 - logs);
+    expect(await oldItem(shared, p, "timber")).toBeUndefined();
+  });
+});
+
+/**
+ * A fold holds both items at the balances read and the warehouse at the level
+ * read, so any write to either between a verb's read and its transaction
+ * misses it though the camp may still cover the cost; the verb runs again on
+ * a fresh read (graphql.md, rules 18 and 20). The caravan's load is raced in
+ * caravan.test.ts.
+ */
+describe("the hub's fold of an old holding, raced", () => {
+  /** Stands for a warehouse build that commits between a verb's read and its transaction. */
+  const raiseWarehouse = (p: string) =>
+    db.send(new UpdateCommand({ TableName: shared.player, Key: playerKeys.camp(p, at), UpdateExpression: "SET warehouseLevel = :two", ExpressionAttributeValues: { ":two": 2 } }));
+
+  it("recruits, at every point a grant of the folded resource can land, from the camp as it is after the grant", async () => {
+    const interleavings = await everyInterleaving(async (k) => {
+      const p = newPlayer();
+      await putCamp(db, shared, p, at, 1, 1);
+      await putOld(db, shared.player, p, at, { timber: 15 });
+      await stock(repo, p, at, { "pine-logs": 10 });
+      const late = winnerBefore(repo, k, () => grantResources(repo, p, at, randomUUID(), [{ material: "pine-logs", amount: 5 }]));
+      const requestId = randomUUID();
+      const hero = await recruitHero(late.repo, p, at, "villager", requestId);
+      if (!late.ran()) return false;
+      expect(hero.id, `k=${k}`).toBe(requestId);
+      expect(await balances(repo, p, at), `k=${k}`).toEqual({ "pine-logs": 10 });
+      expect(await oldItem(shared, p, "timber")).toBeUndefined();
+      return true;
+    });
+    expect(interleavings).toBeGreaterThan(0);
+  });
+
+  it("builds, at every point a grant of the folded resource can land, from the camp as it is after the grant", async () => {
+    const cost = must(FACILITIES.mine.levels[0], "the mine's first level").cost;
+    const logs = must(cost.find((c) => c.material === "pine-logs"), "the mine's pine logs").amount;
+    const interleavings = await everyInterleaving(async (k) => {
+      const p = newPlayer();
+      await putCamp(db, shared, p, at, 1, 1);
+      await putOld(db, shared.player, p, at, { timber: logs });
+      await stock(repo, p, at, Object.fromEntries(cost.filter((c) => c.material !== "pine-logs").map((c) => [c.material, c.amount])));
+      const late = winnerBefore(repo, k, () => grantResources(repo, p, at, randomUUID(), [{ material: "pine-logs", amount: 5 }]));
+      const camp = await buildFacility(late.repo, p, at, "mine", 1);
+      if (!late.ran()) return false;
+      expect(camp.facilities, `k=${k}`).toEqual({ mine: 1 });
+      expect((await balances(repo, p, at))["pine-logs"], `k=${k}`).toBe(5);
+      expect(await oldItem(shared, p, "timber")).toBeUndefined();
+      return true;
+    });
+    expect(interleavings).toBeGreaterThan(0);
+  });
+
+  it("recruits, at every point a warehouse build can land, folding up to the cap of the level built and losing nothing", async () => {
+    const interleavings = await everyInterleaving(async (k) => {
+      const p = newPlayer();
+      await putCamp(db, shared, p, at, 1, 1);
+      await putOld(db, shared.player, p, at, { timber: 80 });
+      await stock(repo, p, at, { "pine-logs": 60 });
+      const late = winnerBefore(repo, k, () => raiseWarehouse(p));
+      const requestId = randomUUID();
+      await recruitHero(late.repo, p, at, "villager", requestId);
+      if (!late.ran()) return false;
+      // 140 is over the first level's cap and under the second's; the villager costs 20.
+      expect(await balances(repo, p, at), `k=${k}`).toEqual({ "pine-logs": 120 });
+      expect(await storedItem(db, shared.player, playerKeys.ledger(p, requestId, "fold-debit#pine-logs")), `k=${k}`).toBeUndefined();
+      return true;
+    });
+    expect(interleavings).toBeGreaterThan(0);
+  });
+
+  it("builds, at every point a warehouse build can land, folding up to the cap of the level built and losing nothing", async () => {
+    const cost = must(FACILITIES.mine.levels[0], "the mine's first level").cost;
+    const logs = must(cost.find((c) => c.material === "pine-logs"), "the mine's pine logs").amount;
+    const interleavings = await everyInterleaving(async (k) => {
+      const p = newPlayer();
+      await putCamp(db, shared, p, at, 1, 1);
+      await putOld(db, shared.player, p, at, { timber: 80 });
+      await stock(repo, p, at, { ...Object.fromEntries(cost.filter((c) => c.material !== "pine-logs").map((c) => [c.material, c.amount])), "pine-logs": 60 });
+      // The build reads the camp again after its transaction, and a warehouse built after that is no race.
+      const built = { after: false };
+      const late = winnerBefore(repo, k, async () => {
+        built.after = (await repo.camp(p, at)).facilities.mine === 1;
+        await raiseWarehouse(p);
+      });
+      const camp = await buildFacility(late.repo, p, at, "mine", 1);
+      if (!late.ran()) return false;
+      expect(camp.facilities, `k=${k}`).toEqual({ mine: 1 });
+      expect((await balances(repo, p, at))["pine-logs"], `k=${k}`).toBe(built.after ? CAP - logs : 140 - logs);
+      return true;
+    });
+    expect(interleavings).toBeGreaterThan(0);
   });
 });
 

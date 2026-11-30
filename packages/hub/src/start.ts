@@ -293,7 +293,7 @@ async function startOnce(
     const capacity = hallCapacity(there.hallLevel);
     if (there.activeHeroes + caravan.staying.length > capacity) return refuseCaravan(new HallFull(`the heroes hall at ${destination.name} has no room for everyone who stays`));
     const named = riders.map((rider) => ({ heroId: rider.id, name: rider.name }));
-    return { caravan: { destination: destination.id, cargo: [...caravan.cargo], staying: [...caravan.staying], riders: named }, destination: there, capacity, unfolded: origin.unfolded };
+    return { caravan: { destination: destination.id, cargo: [...caravan.cargo], staying: [...caravan.staying], riders: named }, destination: there, capacity, origin };
   };
   const carrying = await checkCaravan();
 

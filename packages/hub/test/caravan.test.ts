@@ -29,6 +29,7 @@ import {
 import { type Tables } from "../src/db/client.js";
 import { type Camp, FacilityMissing, type Hero, LocationLocked, Repository } from "../src/db/repository.js";
 import { discardAdventure } from "../src/discard.js";
+import { grantResources } from "../src/playtest/grant.js";
 import { readAdventure } from "../src/read.js";
 import { recruitHero } from "../src/recruit.js";
 import { AdventureOpen, Conflict, HallFull, HeroAdventuring, HeroDead, HeroNotHere, HeroRetired, InsufficientResources, Requires } from "../src/refusals.js";
@@ -850,6 +851,38 @@ describe("a caravan and a holding under its old id (Issue-471)", () => {
     expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 20 });
     expect(await oldOre(p, home)).toBeUndefined();
     expect(await ledger(p, started.adventureId, "load#copper-ore")).toMatchObject({ material: "copper-ore", delta: -30 });
+  });
+
+  it("loads, at every point a grant of the folded resource can land, from the camp as it is after the grant (graphql.md, rule 20)", async () => {
+    const races = await everyInterleaving(async (k) => {
+      const { p, heroes } = await ready(["fighter", "villager"], { "copper-ore": 10 });
+      await putOld(db, tables.player, p, home, { ore: 40 });
+      const race = winnerBefore(repo, k, () => grantResources(repo, p, home, randomUUID(), [{ material: "copper-ore", amount: 5 }]));
+      const started = await start(race.repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [] });
+      if (!race.ran()) return false;
+      expect(await balances(repo, p, home), `k=${k}`).toMatchObject({ "copper-ore": 25 });
+      expect(await oldOre(p, home)).toBeUndefined();
+      expect(await ledger(p, started.adventureId, "load#copper-ore")).toMatchObject({ delta: -30 });
+      return true;
+    });
+    expect(races).toBeGreaterThan(0);
+  });
+
+  it("loads, at every point a warehouse build at the origin can land, folding up to the cap of the level built and losing nothing", async () => {
+    const races = await everyInterleaving(async (k) => {
+      const { p, heroes } = await ready(["fighter", "villager"], { "copper-ore": 60 });
+      await putOld(db, tables.player, p, home, { ore: 80 });
+      const raise = () =>
+        db.send(new UpdateCommand({ TableName: tables.player, Key: playerKeys.camp(p, home), UpdateExpression: "SET warehouseLevel = :two", ExpressionAttributeValues: { ":two": 2 } }));
+      const race = winnerBefore(repo, k, raise);
+      const started = await start(race.repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [] });
+      if (!race.ran()) return false;
+      // 140 is over the first level's cap and under the second's.
+      expect(await balances(repo, p, home), `k=${k}`).toMatchObject({ "copper-ore": 110 });
+      expect(await ledger(p, started.adventureId, "fold-load#copper-ore"), `k=${k}`).toBeUndefined();
+      return true;
+    });
+    expect(races).toBeGreaterThan(0);
   });
 
   it("delivers onto the destination's old item up to the cap, folding it", async () => {
