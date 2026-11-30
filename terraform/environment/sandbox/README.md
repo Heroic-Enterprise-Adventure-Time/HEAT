@@ -13,7 +13,7 @@ One root for every per-issue sandbox stack in `heat-sandbox`: `heat-sb<issue>`, 
 | `terraform/environment/sandbox/` | This root: the backend block without a key, one provider for the sandbox account, the data sources that find the base's pool, `ci` client, zone and certificate by name, one module call with the sandbox's literals, the outputs, the lock file |
 | `scripts/sandbox.mjs` | Derives the issue number from the branch and runs `init` with the key and `plan`, `apply`, `destroy`, `output` with the issue; counts stacks for the cap; lists orphans |
 | `scripts/publish-client.sh`, `scripts/post-stack-url.sh` | After the apply: the client build and `config.json` (the API path, the pool, the browser client, the login host, whether password sign-in is offered, and the deploy's version) into the bucket; the stack's URL as one comment on the branch's pull request |
-| `.github/workflows/sandbox.yml` | Applies, publishes and tests on push, comments the URL when a pull request opens, destroys on branch deletion, sweeps weekly |
+| `.github/workflows/sandbox.yml` | Applies, publishes, runs the data migrations (`scripts/migrate.sh`, decision 0068) and tests on push, comments the URL when a pull request opens, destroys on branch deletion, sweeps weekly |
 
 No flag is typed by a person: the script supplies the key and the issue, so the pair cannot mismatch.
 

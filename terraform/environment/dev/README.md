@@ -12,7 +12,7 @@ HEAT's first permanent application environment, `heat-dev.dcg-games.com` in the 
 | `terraform/modules/environment/` | The tables, the function with its role and alias, the API, the browser client, the site (`terraform/modules/site`), the parameters, the alarms |
 | `terraform/modules/login-domain/` | The pool's custom domain for managed login and its alias record |
 | `terraform/environment/dev/` | This root: the backend block with the key `environment/dev/terraform.tfstate`, one provider for the dev account, the three module calls with dev's literals, the outputs, `test-users.txt`, the lock file |
-| `.github/workflows/deploy.yml` | Plans the root on every pull request to `main` under the `dev` environment and applies it on every merge, then publishes the client, creates the test users and runs the smoke test and the browser test |
+| `.github/workflows/deploy.yml` | Plans the root on every pull request to `main` under the `dev` environment and applies it on every merge, then publishes the client, runs the data migrations (`scripts/migrate.sh`, decision 0068), creates the test users and runs the smoke test and the browser test |
 
 No flag selects an environment; the directory does (decision 0016). Unlike the sandbox account, where many stacks share one base in a root of its own, dev's base and environment are one root: there is one stack, so nothing to share and nothing to find by name.
 

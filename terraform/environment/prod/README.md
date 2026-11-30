@@ -47,7 +47,7 @@ Everything else is the same literal: thirty-day log retention, point-in-time rec
 | `terraform/modules/environment/` | The tables, the function with its role and alias, the API, the browser client, the site (`terraform/modules/site`), the parameters, the alarms |
 | `terraform/modules/login-domain/` | The pool's custom domain for managed login and its alias record |
 | `terraform/environment/prod/` | This root: the backend block with the key `environment/prod/terraform.tfstate`, one provider for the prod account, the three module calls with prod's literals, the outputs, the lock file |
-| `.github/workflows/release.yml` | Plans the root on every pull request to `release` under the `prod` environment and applies it on every merge, then publishes the client, runs the smoke test and writes the tag and the Release |
+| `.github/workflows/release.yml` | Plans the root on every pull request to `release` under the `prod` environment and applies it on every merge, then publishes the client, runs the data migrations (`scripts/migrate.sh`, decision 0068), runs the smoke test and writes the tag and the Release, failing the run after the tag when a migration failed (`docs/process/deployment.md`, rule 4) |
 | `.github/rulesets/release.json` | What may change `release`: a pull request, merged with a merge commit, with "Build and test" and "Release source" passing |
 | `scripts/check-release-source.sh` | The guard: the head is `main` or `hotfix/<issue>-*`, and `release` has not drifted from it |
 | `scripts/tag-release.sh` | The tag `v<YYYY>.<MM>.<DD>[.<n>]` on the merge commit and the GitHub Release from the pull request |
