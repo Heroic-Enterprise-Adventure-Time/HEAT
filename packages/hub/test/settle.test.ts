@@ -5,8 +5,11 @@ import { range } from "es-toolkit";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
+  ADVENTURE_CONTENT,
+  type AdventureContent,
   type AdventureTimeline,
   expandStages,
+  type Job,
   JOBS,
   LEVEL_XP,
   levelForXp,
@@ -14,6 +17,7 @@ import {
   must,
   replay,
   RESOURCE_NODES,
+  UNIT_PROFILES,
   type UnitType,
   warehouseCapacity,
 } from "@heat/engine";
@@ -68,6 +72,9 @@ const WOLVES_XP = 4 * MONSTERS.wolf.xp + wolves.bonusXp;
 const CLEARS: UnitType[] = ["fighter", "villager", "villager"];
 const timber = JOBS["timber-from-the-near-woods"];
 const sticks = JOBS["pick-up-sticks"];
+/** The first job as it was before Issue-475, its travel and then its tree: the tests' own, since no job of the content opens with a travel. */
+const TRAVEL_FIRST: Job = { ...sticks, id: "travel-then-sticks", stages: [{ kind: "travel", lengthMs: 4000 }, ...sticks.stages] };
+const TRAVEL_FIRST_CONTENT: AdventureContent = { ...ADVENTURE_CONTENT, jobs: { ...ADVENTURE_CONTENT.jobs, [TRAVEL_FIRST.id]: TRAVEL_FIRST } };
 
 /** Living heroes of the given unit types and a camp that counts them, with their sightings. */
 const putParty = (p: string, unitTypes: UnitType[]): Promise<Hero[]> => putPartyAt(db, tables, p, unitTypes, at);
@@ -339,19 +346,33 @@ describe("what verifies an adventure", () => {
   it("settles with the timeline already stored, so the record and the replay agree", async () => {
     const p = player();
     const heroes = await putParty(p, ["fighter", "villager"]);
-    // The first job, which opens with a travel: a retreat ordered at the
-    // start ends the run at the travel's end, paid nothing, and with no enemy
-    // down, no XP. Every other job opens with a fight or a gather, where the
-    // retreat is rolled and an enemy can go down first (decision 0069).
-    const started = await start(p, heroes, version, sticks.id);
+    // A job of the test's own that opens with a travel, as every job did
+    // before decision 0069 and none of the content does since Issue-475:
+    // stored timelines hold travels, and settling must still read one. A
+    // retreat ordered at the start ends the run at the travel's end, paid
+    // nothing, and with no enemy down, no XP.
+    const started = await repo.startAdventure(p, {
+      adventureId: randomUUID(),
+      seed: randomUUID(),
+      location: at,
+      jobId: TRAVEL_FIRST.id,
+      snapshot: {
+        version,
+        jobId: TRAVEL_FIRST.id,
+        heroes: heroes.map((h) => ({ heroId: h.id, unitType: h.unitType, name: h.name, spriteSet: h.spriteSet, level: 1, stats: must(UNIT_PROFILES[h.unitType], `the ${h.unitType}'s profile`).stats })),
+      },
+      version,
+      startedAt: new Date().toISOString(),
+    });
     // Stored first, as a submit that lost its transaction would have left it.
     const retreat = [{ kind: "party" as const, acceptedAtSimTime: 0, order: "retreat" as const }];
-    const stored = replay(started.snapshot, started.seed, retreat);
+    const stored = replay(started.snapshot, started.seed, retreat, TRAVEL_FIRST_CONTENT);
     expect(stored.result.outcome).toBe("retreat");
+    expect(stored.result.stages.map((stage) => stage.kind)).toEqual(["travel"]);
     const timelines = new MemoryTimelines();
     await timelines.putIfAbsent(started.adventureId, JSON.stringify(stored.timeline));
 
-    const settled = await submitAdventure(repo, timelines, p, version, started.adventureId, []);
+    const settled = await submitAdventure(repo, timelines, p, version, started.adventureId, [], new Date(), TRAVEL_FIRST_CONTENT);
     expect(settled.result?.outcome).toBe("retreat");
     expect(settled.result?.credited).toEqual([]);
     for (const hero of heroes) expect((await repo.getHero(p, hero.id))?.xp).toBe(0);

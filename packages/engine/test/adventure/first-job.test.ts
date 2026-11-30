@@ -38,7 +38,7 @@ function forcedEveryTurn(jobId: string, unitType: UnitType, abilityId: string, s
 }
 
 function expectInsideTheLimit(result: AdventureResult, seed: string): void {
-  const stage = result.stages[1];
+  const stage = result.stages[0];
   expect(stage?.ended, seed).toBe("win");
   expect((stage?.endedAtMs ?? Infinity) - (stage?.startedAtMs ?? 0), seed).toBeLessThan(LIMIT_MS / 1.5);
 }
@@ -50,7 +50,7 @@ describe("Pick up sticks", () => {
   });
 
   it("has one tree to fell, and a wolf beside it one time in ten", () => {
-    expect(sticks.stages.map((s) => s.kind)).toEqual(["travel", "gather", "arrive"]);
+    expect(sticks.stages.map((s) => s.kind)).toEqual(["gather", "arrive"]);
     expect(gather.opponents).toEqual([{ type: "tree", count: 1 }, { type: "wolf", count: 1, chancePercent: 10 }]);
   });
 
@@ -88,7 +88,7 @@ describe("Pick up sticks", () => {
       expect(rewardOf(result, "timber"), seed).toBeGreaterThanOrEqual(VILLAGER_TREE.min);
       // The wolf is down before the tree is touched.
       const downs = timeline.events.flatMap((e) => (e.kind === "unit-down" ? [e.unitId] : []));
-      expect(downs, seed).toEqual(["s1-wolf-1", "s1-tree-1"]);
+      expect(downs, seed).toEqual(["s0-wolf-1", "s0-tree-1"]);
       expectInsideTheLimit(result, seed);
     }
   });

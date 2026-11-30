@@ -113,8 +113,8 @@ export function named(heroes: readonly SnapshotHero[]): string {
   return heroes.map((h) => h.unitType).join(", ");
 }
 
-/** A job's fight or gather, where the test expects it among the job's stages: second, after the travel, unless told otherwise. */
-export function battleStage(job: Job, kind: "fight" | "gather", index = 1) {
+/** A job's fight or gather, where the test expects it among the job's stages: first, since no job opens with a travel, unless told otherwise. */
+export function battleStage(job: Job, kind: "fight" | "gather", index = 0) {
   const stage = job.stages[index];
   if (stage?.kind !== kind) throw new Error(`${job.name} has no ${kind} at stage ${index}`);
   return stage;

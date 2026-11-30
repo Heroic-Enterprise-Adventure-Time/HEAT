@@ -788,14 +788,15 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
   // that varies (Issue-341): the villager strikes the wolf first, since a node
   // is worked only when no monster is in reach, and beats it with a little
   // health left on every seed tried. It is 5 more XP, and a hide to a party
-  // that brought a skinner. The description does not say so.
+  // that brought a skinner. The description does not say so. It opens on its
+  // tree, with no travel, since Issue-475: the owner's call kept it no longer
+  // and no harder, and dropped only the four seconds in which nothing happens.
   "pick-up-sticks": {
     id: "pick-up-sticks",
     name: "Pick up sticks",
     description: "One old tree by the village green needs felling. Bring a hero who can cut wood and the timber is yours.",
     location: "millbrook",
     stages: [
-      { kind: "travel", lengthMs: 4000 },
       { kind: "gather", opponents: [{ type: "tree", count: 1 }, { type: "wolf", count: 1, chancePercent: 10 }], timeLimitMs: 60_000 },
       { kind: "arrive" },
     ],

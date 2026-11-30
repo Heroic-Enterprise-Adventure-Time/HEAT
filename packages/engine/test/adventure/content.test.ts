@@ -74,7 +74,7 @@ describe("The adventure's content", () => {
   });
 
   it("has Millbrook's three jobs as the design describes them, the wolves job three fights that grow harder with a beat between each", () => {
-    expect(JOBS[STICKS].stages.map((s) => s.kind)).toEqual(["travel", "gather", "arrive"]);
+    expect(JOBS[STICKS].stages.map((s) => s.kind)).toEqual(["gather", "arrive"]);
     expect(JOBS[STICKS].pay).toEqual([]);
     expect(JOBS[WOLVES].stages).toEqual([
       { kind: "fight", opponents: [{ type: "wolf", count: 1 }], timeLimitMs: 60_000 },
