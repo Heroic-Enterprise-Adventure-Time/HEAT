@@ -20,7 +20,7 @@
 
 ### The craft
 
-- **One request, one transaction.** The `craft` mutation carries a request id, the camp, the recipe, the hero, a count and the mini game's input log. Its transaction debits each input, count times, on the condition that the balance covers it; credits the output on the condition that the balance and the warehouse's level are those read; and writes a record of the craft under the request id, once. A repeat of the request answers that record, so a retry crafts nothing more and rolls nothing again.
+- **One request, one transaction.** The `craft` mutation carries a request id, the camp, the recipe, the hero, a count and the mini game's input log. It names a location, so a location the player has not unlocked is refused as every verb that names one refuses it: by its read, and by a check on the unlock's item in its transaction (decision 0059; `docs/architecture/camps.md`). Its transaction debits each input, count times, on the condition that the balance covers it; credits the output on the condition that the balance and the warehouse's level are those read; and writes a record of the craft under the request id, once. A repeat of the request answers that record, so a retry crafts nothing more and rolls nothing again.
 - **One play crafts a batch.** The count is what the player asks for, up to what the camp holds and the warehouse has room for, so twenty ingots is one game and not twenty.
 - **A craft that does not fit is refused.** Where the standard output would pass the warehouse's cap, the craft is refused and says the room. A drop over the cap is lost because the job did not say what it drops; a craft hides nothing. What a bonus adds stops at the cap, and the result says what was lost.
 - **A recipe does not take what it makes,** because a DynamoDB transaction touches an item once (decision 0059, "Facts checked"). The content's test refuses such a recipe.
@@ -30,9 +30,10 @@
 - **Each kind of craft has one, and it is deterministic.** Its core is in the engine package, stepped in fixed ticks with no clock of its own: a seed and an input log give a score, and the content's thresholds turn the score into a tier, standard, good or perfect. The seed is the craft's request id.
 - **The hub replays the log and trusts nothing else.** The browser sends what the player did, not how well it went. The hub replays the log with the same seed to a tier. A log is bounded in length and refused beyond it.
 - **The tier buys odds, and the hub rolls.** A recipe has a row for each level of its trait, as a drop has (decision 0058), and a row gives each tier a chance. The hub rolls once for each unit crafted, with its own randomness, as it draws a recruit's name. For a resource a roll won adds one more of it. For an item a roll won makes that unit the recipe's upgraded output. The record of the craft keeps the tier and what the rolls did.
-- **No play is the standard tier.** An empty log crafts at standard, so a player who cannot or will not play still crafts, and the stack test and the smoke test craft as they submit an adventure, with an empty log.
+- **No play is the standard tier.** An empty log crafts at standard, so a player who cannot or will not play still crafts, and the stack test and `dev`'s smoke test craft as they submit an adventure, with an empty log. The smoke test of `prod` signs in as no one and writes nothing, so it does not craft.
 - **What the replay proves.** It proves the tier is reachable under the rules with that seed. It does not prove a person played: the seed is the browser's own, and a modified client can work out a perfect log. So the perfect tier's chance is one we are content for every player to have, and the trait's level, which is the hub's own data, carries more of the reward than the play.
 - **Working assumption, the smelting game,** agreed with the owner: one button, held and released to keep the heat inside a band for about fifteen seconds, by mouse, touch or key. The heat rises while the button is held and falls while it is not, the band drifts by the seed, and the score is the share of ticks inside the band. The smithing game is agreed when Issue-492 starts.
+- **A craft and its mini game are built together** (the owner, 2026-11-29): each kind of craft is a whole slice, and its game is not a second project. Issue-490 and Issue-491 are one after the other for the size of a pull request, and the forge is not finished until both are merged.
 
 ### Items on an adventure
 
@@ -49,6 +50,7 @@
 
 - **A weapon is not a hero's equipment.** `docs/design/game.md`, "Heroes", had each unit type use one weapon kind, crafted, lasting a number of fights, with unarmed numbers when it broke. None of it was built. A sword is now an item the party takes. The weapon a unit is drawn with stays its unit type's (`docs/design/battle.md`).
 - **A consumable is an item.** The pack chosen at the start is the pick of items, within the job's cap.
+- **Found by a search of the code, the art and the procedures, and corrected with this record** (`docs/README.md`, rule 15). Two comments said a hero's own weapon would one day replace the lookup by unit type: the header of `packages/engine/src/action-art.ts`, and the one on `weaponOf` in `packages/client/src/app/adventure/battle/battle-scene.ts`. `docs/process/assets.md`, rule 32, `scripts/prop-sprite-set.mjs` and the provenance of the seven sets under `art/weapons/` called a weapon's still picture its icon in the inventory. No code read either: the lookup stays by unit type, and an item's icon is a resource's, made by `docs/runbooks/resource-icon.md`.
 
 ### Open
 
@@ -56,6 +58,7 @@
 - Which facility's level raises the cap, and whether a job such as the scheduled event takes that addition.
 - A craft by more than one hero. No first recipe needs it.
 - What earns a discovery, beyond a job's arrival.
+- Whether any item raises the chance of a retreat, as `docs/design/battle.md` supposed before this record. It would be a kind of effect of its own, since a retreat is no tagged ability.
 
 ### The first numbers
 
@@ -89,7 +92,7 @@ Copper ingots pay for nothing until Issue-492, as hide paid for nothing at first
 - **A craft that takes time.** Decision 0002: nothing gates on the clock.
 - **A made thing as a kind of its own, beside resources.** A second model of holding, cap, ledger and cargo for a count that behaves as a resource does.
 - **A craft whose output over the cap is lost,** as a drop's is. A click that destroys what the player just paid for, where the page could have said no.
-- **Crafting first and the mini games later, as a second project.** The owner's call of 2026-11-29 is that they are built together, each piece a whole slice. Issue-490 and Issue-491 are one after the other for the size of a pull request, and the forge is not finished until both are merged.
+- **Crafting first and the mini games later, as a second project.** A second project is one that can be put off, and until it came a forge would be a menu with a cost, where the owner raised crafting as a craft with a game of its kind.
 
 ## Facts checked
 
@@ -102,7 +105,8 @@ Copper ingots pay for nothing until Issue-492, as hide paid for nothing at first
 ## Where it is described
 
 - `docs/design/game.md`: "Heroes", the items and what they replaced; "Resources", what is made and where; "Crafting".
-- `docs/design/battle.md`: the weapon a unit is drawn with.
-- `docs/architecture/camps.md`: the craft's record and its transaction, designed.
-- `docs/architecture/adventure-loop.md`: "What verification proves", the mini game.
-- `docs/architecture/overview.md`: the build order.
+- `docs/design/battle.md`: the weapon a unit is drawn with; the pointers on the unit types, a unit's stats, the traits and the retreat's chance.
+- `docs/architecture/camps.md`: the keys; the craft's record and its transaction, designed; the items debited at the start.
+- `docs/architecture/adventure-loop.md`: "The loop", the snapshot and the discard; "What verification proves", the mini game.
+- `docs/architecture/overview.md`: the build order; the player table's row; the working assumption on private causes.
+- `docs/process/assets.md`, rule 32: a weapon's still picture.
