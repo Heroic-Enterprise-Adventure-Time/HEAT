@@ -1,0 +1,140 @@
+{
+  "set": "forge",
+  "kind": "facility",
+  "facility": {
+    "kind": "forge",
+    "owner": "player",
+    "buildable": true
+  },
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "levels": {
+    "0": {
+      "file": "level-0.png",
+      "canvas": [
+        48,
+        48
+      ],
+      "pixellab": {
+        "mapObjectId": "6b631ae2-2042-48b3-b684-cf9e72e65e64",
+        "tags": [
+          "heat",
+          "facility",
+          "forge"
+        ]
+      },
+      "tool": "create_map_object",
+      "via": "MCP",
+      "createdAt": "2026-11-30",
+      "parameters": {
+        "description": "unbuilt forge site: a low half-built ring of grey fieldstones where a furnace will stand, no roof yet, a few loose timber beams, a cold anvil and wooden survey stakes, seen at a slight angle so its side shows, three-quarter view, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 48,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail",
+        "background_image": null
+      },
+      "generations": 1
+    },
+    "1": {
+      "file": "level-1.png",
+      "canvas": [
+        48,
+        48
+      ],
+      "pixellab": {
+        "mapObjectId": "e4c96387-d595-41e3-a91f-c329bd961e4a",
+        "tags": [
+          "heat",
+          "facility",
+          "forge"
+        ]
+      },
+      "tool": "create_map_object",
+      "via": "MCP",
+      "createdAt": "2026-11-30",
+      "parameters": {
+        "description": "small stone forge: a squat stone smelting furnace with a glowing orange fire opening and a short brick chimney, under a timber lean-to roof, an anvil and a few copper ingots beside it, seen at a slight angle so its side wall shows, three-quarter view, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 48,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail",
+        "background_image": null
+      },
+      "generations": 1
+    }
+  },
+  "rejectedTags": "Every rejected map object below is tagged heat, facility, forge and rejected in PixelLab.",
+  "rejected": [
+    {
+      "mapObjectId": "279af4d6-f1bb-4db3-a8c1-df3b6fcb7114",
+      "tool": "create_map_object",
+      "via": "MCP",
+      "createdAt": "2026-11-30",
+      "parameters": {
+        "description": "small stone forge: a squat stone smelting furnace with a glowing orange fire opening and a short brick chimney, under a timber lean-to roof, an anvil and a few copper ingots beside it, seen at a slight angle so its side wall shows, three-quarter view, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 48,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail",
+        "background_image": null
+      },
+      "generations": 1,
+      "why": "Level 1 b, the same description as the kept: a dark shed with a fire pit on a stone slab, darker than the camp beside it."
+    },
+    {
+      "mapObjectId": "412401a6-44b0-4f50-bbdd-21f95506d37d",
+      "tool": "create_map_object",
+      "via": "MCP",
+      "createdAt": "2026-11-30",
+      "parameters": {
+        "description": "small smelting forge building: a round stone furnace with a glowing fire mouth and a tall stone chimney with a wisp of smoke, a small timber shed roof over a work area at its side, a stack of copper ingots and a water barrel in front, seen at a slight angle so its side wall shows, three-quarter view, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 48,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail",
+        "background_image": null
+      },
+      "generations": 1,
+      "why": "Level 1 c, a round furnace with a tall chimney: loose pieces detached to its left, a grey shard and a barrel (assets rule 13's stray pixels)."
+    },
+    {
+      "mapObjectId": "d18959b1-b162-4f38-97d5-71d89ad6cae0",
+      "tool": "create_map_object",
+      "via": "MCP",
+      "createdAt": "2026-11-30",
+      "parameters": {
+        "description": "unbuilt forge site: a low half-built ring of grey fieldstones where a furnace will stand, no roof yet, a few loose timber beams, a cold anvil and wooden survey stakes, seen at a slight angle so its side shows, three-quarter view, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 48,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail",
+        "background_image": null
+      },
+      "generations": 1,
+      "why": "Level 0 a: a ring of blue-grey stones around a small roofed furnace, which reads as a well and has the roof the description ruled out."
+    }
+  ],
+  "chosenBy": "The owner's picks, 2026-11-30 (Issue-489), from a mock-up of Millbrook's ground at 3× with each candidate standing beside the mine and the lumber camp (art/mockups/millbrook-forge-3x.png, the level 1 candidates above and the level 0 candidates below), taking the agent's recommendation of level 1 a, a furnace under a roof the size of the lumber camp's, and level 0 b, a cleared site of fieldstones with an anvil on the same grass patch.",
+  "verified": "Each level-<n>.png is byte-identical to its download from /mcp/map-objects/<id>/download and to a second download of it, 2026-11-30.",
+  "generations": {
+    "kept": 2,
+    "rejected": 3,
+    "total": 5
+  }
+}
