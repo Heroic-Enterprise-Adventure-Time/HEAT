@@ -1,6 +1,6 @@
 # 0070: Crafting: recipes at a facility, a mini game the hub replays, and items a party takes on an adventure
 
-- **Status:** Decided; not built: Issue-489 makes the forge's art; Issue-490 builds the forge, the recipe, the crafting traits and the craft's transaction; Issue-491 the smelting mini game and the bonus; Issue-492 the blacksmith's, the blacksmith and the copper sword; Issue-493 the item on an adventure and the job's cap on items
+- **Status:** Decided; built by Issue-490: the forge, "Smelt copper", the crafting traits with the miner's smelting, and the craft's transaction at the standard result, which amended it on 2026-11-30, the owner's calls, in the amendment below: a batch is capped by what the facility's level crafts at once, where the Decision says "The count is what the player asks for, up to what the camp holds and the warehouse has room for"; a recipe has a place for its unlock; and the mutation is `craftRecipe`, where the Decision writes `craft`. Not built: Issue-489 makes the forge's art; Issue-491 the smelting mini game and the bonus; Issue-492 the blacksmith's, the blacksmith and the copper sword; Issue-493 the item on an adventure and the job's cap on items
 - **Date:** 2026-11-30
 - **Settles:** Issue-467. The owner raised crafting on 2026-11-29: facilities that craft, intermediates held as resources, usable items that are a one-time bonus on an adventure, a mini game for each kind of craft with a variable result, heroes who carry crafting traits, and recipes gated by a facility and a discovery. It replaces two items of `docs/design/game.md`, "Heroes", that no record decided: weapons as a hero's equipment that lasts a number of fights, and consumables carried in a pack.
 
@@ -82,6 +82,24 @@ Working assumptions, the content's, each checked by the issue that builds it.
 
 Copper ingots pay for nothing until Issue-492, as hide paid for nothing at first (decision 0058), which the owner accepted.
 
+## Amendment: the forge and the craft at the standard result, as built (Issue-490, 2026-11-30)
+
+**A batch is capped by the facility's level.** The owner's call, 2026-11-30, when the issue's shape was agreed: plan for batches of one recipe, where a larger batch may need the facility upgraded. So a facility's level says how many of a recipe it crafts at once, `batch` beside its cost in the engine's `FACILITIES`, and a craft's count is at most that, as well as what the camp holds and the warehouse has room for, which are the two limits the Decision gives. A count within a higher level's batch than the one built is refused with `Requires`, naming that level, as a job that needs its facility higher is; a count no level crafts is malformed input. **Working assumption:** the forge's one level crafts 5 at once. No facility has a second level that crafts more, so that refusal is proven with levels the tests pass, and not with the content.
+
+**A recipe has a place for its unlock.** The owner's call, the same day: leave room for recipes gated by discoveries. `Recipe.unlock` is optional and no recipe names one. Where one does, the hub reads the player's unlocks before the craft and its transaction checks the unlock's item, as a location's is checked, and a recipe the player does not know is refused in the words of a recipe the camp does not have, so it is not said to exist; the page lists only the recipes the player knows. What earns a discovery is open, as the Decision leaves it. The hub's tests craft a recipe they add to the content; the page's filter has no recipe to be tried on.
+
+**The mutation is `craftRecipe`,** a verb phrase naming what it does to what (`docs/standards/graphql.md`, rule 3), where the Decision writes `craft`. It carries no input log, and its record no tier, until Issue-491. The record says when the craft was made as `madeAt`, because the schema's lint refuses a field that opens with its type's name. A craft the warehouse has no room for is a refusal of its own, `WarehouseFull`, with the resource, the amount the craft makes and the room.
+
+**The order of the refusals:** the facility, then the hero, then what the camp holds, then the warehouse's room. A camp with no forge is told so whoever it names, and a hero who cannot go is named before the stock is counted. A hero whose unit type does not carry the recipe's trait at its level is malformed input, because the page offers only the heroes who do.
+
+**The API's enum of traits is `Trait`,** which was `GatheringTrait`: a unit's one list carries both kinds, as the Decision says, so one enum names them. The engine keeps `GATHERING_TRAITS`, which the drops read, and adds `CRAFTING_TRAITS`, the two together being `TRAITS`. No value on the wire changed and no operation of the client names the type.
+
+**The page.** The forge's panel lists its recipes above its build section: what a batch takes beside the camp's balance, what it makes beside the warehouse's room, the heroes at the camp who can craft it, the highest level first, and the count, set by the steps that set a caravan's cargo, which became one shared control for the two. The reason the camp cannot craft one is the engine's rule, said beside the disabled button; the hub's refusal and what a craft made are said in place. **Working assumptions:** the Craft button carries the build icon, and the forge stands at (308, 214) in Millbrook's layout, a place not yet seen with its art (Issue-489).
+
+**The stack test crafts on a sandbox stack alone,** where the playtest grant (decision 0067) gives what the forge, a miner and one smelt cost: `dev`'s test user never holds a forge, and on every stack a craft by the villager, who carries no smelting, is refused as malformed (`docs/process/development.md`, rule 1).
+
+**Not proven with the content,** because the content cannot show it yet: the best hero first among heroes of different levels, since the miner alone smelts, which the panel's spec shows with an offer it is handed; and the two above, a batch that needs a higher level and a recipe that needs a discovery.
+
 ## Considered and not chosen
 
 - **A bonus as a percentage,** the owner's first example. It rounds to nothing on a damage of 6. Multiplying every stat by ten to make room would move every measured table of decisions 0031 to 0069 and every stored replay, for a bonus a whole number already states.
@@ -106,7 +124,7 @@ Copper ingots pay for nothing until Issue-492, as hide paid for nothing at first
 
 - `docs/design/game.md`: "Heroes", the items and what they replaced; "Resources", what is made and where; "Crafting".
 - `docs/design/battle.md`: the weapon a unit is drawn with; the pointers on the unit types, a unit's stats, the traits and the retreat's chance.
-- `docs/architecture/camps.md`: the keys; the craft's record and its transaction, designed; the items debited at the start.
+- `docs/architecture/camps.md`: the keys; the craft's record and its transaction, built by Issue-490; the items debited at the start.
 - `docs/architecture/adventure-loop.md`: "The loop", the snapshot and the discard; "What verification proves", the mini game.
 - `docs/architecture/overview.md`: the build order; the player table's row; the working assumption on private causes.
 - `docs/process/assets.md`, rule 32: a weapon's still picture.
