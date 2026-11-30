@@ -128,9 +128,37 @@ export function ofKind<K extends AdventureEvent["kind"]>(events: readonly Advent
 export const SEEDS = 500;
 export const seeds = range(SEEDS).map((i) => `seed-${i}`);
 
-/** The job played by this party on every seed with nothing overridden: each seed and its result. */
-export function played(jobId: string, heroes: readonly SnapshotHero[], content: AdventureContent = ADVENTURE_CONTENT): { readonly seed: string; readonly result: AdventureResult }[] {
-  return seeds.map((seed) => ({ seed, result: replay(snapshot(jobId, heroes), seed, [], content).result }));
+/** A job's runs on every seed: each seed and its result. */
+export type Runs = readonly { readonly seed: string; readonly result: AdventureResult }[];
+
+/**
+ * What `played` has played, by content and then by job and party (Issue-482).
+ * The content is the outer key, by identity, so that a test that passes its
+ * own content never reads another content's results; the party is keyed by
+ * every field of every hero, stats included, so that two parties of the same
+ * types and other stats are told apart.
+ */
+const playedRuns = new WeakMap<AdventureContent, Map<string, Runs>>();
+
+/**
+ * The job played by this party on every seed with nothing overridden: each
+ * seed and its result. A job, party and content played once are not played
+ * again in the same test file, so a test that reads what earlier tests played
+ * costs almost nothing (Issue-482). The runs are shared between callers and
+ * are read only.
+ */
+export function played(jobId: string, heroes: readonly SnapshotHero[], content: AdventureContent = ADVENTURE_CONTENT): Runs {
+  let byContent = playedRuns.get(content);
+  if (byContent === undefined) {
+    byContent = new Map();
+    playedRuns.set(content, byContent);
+  }
+  const key = JSON.stringify([jobId, heroes]);
+  const known = byContent.get(key);
+  if (known !== undefined) return known;
+  const runs = seeds.map((seed) => ({ seed, result: replay(snapshot(jobId, heroes), seed, [], content).result }));
+  byContent.set(key, runs);
+  return runs;
 }
 
 /**
