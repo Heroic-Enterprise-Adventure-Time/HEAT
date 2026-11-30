@@ -96,7 +96,7 @@ Copper ingots pay for nothing until Issue-492, as hide paid for nothing at first
 
 **The page.** The forge's panel lists its recipes above its build section: what a batch takes beside the camp's balance, what it makes beside the warehouse's room, the heroes at the camp who can craft it, the highest level first, and the count, set by the steps that set a caravan's cargo, which became one shared control for the two. The reason the camp cannot craft one is the engine's rule, said beside the disabled button; the hub's refusal and what a craft made are said in place. **Working assumptions:** the Craft button carries the build icon, and the forge stands at (308, 214) in Millbrook's layout, a place not yet seen with its art (Issue-489).
 
-**The stack test crafts on a sandbox stack alone,** where the playtest grant (decision 0067) gives what the forge, a miner and one smelt cost: `dev`'s test user never holds a forge, and on every stack a craft by the villager, who carries no smelting, is refused as malformed (`docs/process/development.md`, rule 1).
+**The stack test crafts on a sandbox stack alone,** where the playtest grant (decision 0067) gives what the forge, a miner and one smelt cost. `dev` has no grant, and the test builds no forge there, so on `dev`, as on every stack, it checks only that a craft by the villager, who carries no smelting, is refused as malformed (`docs/process/development.md`, rule 1).
 
 **Not proven with the content,** because the content cannot show it yet: the best hero first among heroes of different levels, since the miner alone smelts, which the panel's spec shows with an offer it is handed; and the two above, a batch that needs a higher level and a recipe that needs a discovery.
 
