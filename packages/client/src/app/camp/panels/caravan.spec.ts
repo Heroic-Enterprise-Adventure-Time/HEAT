@@ -38,6 +38,7 @@ function fakeGame(camps: readonly CampView[] = [millbrook, highcrag], answer: ()
     camp: signal(millbrook),
     recruits: signal([]),
     upgrade: () => null,
+    recipes: () => [],
     location: signal('millbrook'),
     player: computed(() => ({ id: 'p1', camps, heroes: party, openAdventure: open(), unlocks: [] })),
     adventure: open,

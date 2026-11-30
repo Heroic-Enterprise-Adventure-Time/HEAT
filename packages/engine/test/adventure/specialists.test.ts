@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type JobId, JOBS, type Material, must, replay, type ResourceType, UNIT_PROFILES, type UnitType } from "../../src/index.js";
+import { GATHERING_TRAITS, type JobId, JOBS, type Material, must, replay, type ResourceType, UNIT_PROFILES, type UnitType } from "../../src/index.js";
 import { GOBLINS, haul, MILLBROOK_RECRUITS, ORE, party, rewardOf, SEEDS, seeds, snapshot, STICKS, TIMBER, villagers } from "./helpers.js";
 
 // The miner and the lumberjack (Issue-287, as decision 0058 has them): each
@@ -22,13 +22,13 @@ const HAULS: readonly { job: JobId; unitType: UnitType; material: Material; node
 ];
 
 describe("The miner and the lumberjack", () => {
-  it("have a villager's body and carry their own trait alone, at level 2", () => {
+  it("have a villager's body and carry their own gathering trait alone, at level 2", () => {
     const villager = must(UNIT_PROFILES.villager, "the villager");
     for (const [unitType, own] of [["miner", "mining"], ["lumberjack", "woodcutting"]] as const) {
       const profile = must(UNIT_PROFILES[unitType], `the ${unitType}`);
       expect(profile.homeLine).toBe(villager.homeLine);
       expect({ ...profile.stats, traits: [] }).toEqual({ ...villager.stats, traits: [] });
-      expect(profile.stats.traits).toEqual([{ trait: own, level: 2 }]);
+      expect(profile.stats.traits.filter((t) => (GATHERING_TRAITS as readonly string[]).includes(t.trait))).toEqual([{ trait: own, level: 2 }]);
     }
   });
 

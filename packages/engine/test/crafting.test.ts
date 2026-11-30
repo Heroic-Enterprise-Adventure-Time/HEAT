@@ -1,0 +1,250 @@
+import { uniq } from "es-toolkit";
+import { describe, expect, it } from "vitest";
+
+import {
+  batchOf,
+  type BuildingCamp,
+  craftable,
+  CRAFTING_TRAITS,
+  craftingLevel,
+  craftLevel,
+  craftMakes,
+  craftRefusal,
+  craftTakes,
+  FACILITIES,
+  FACILITY_KINDS,
+  knowsRecipe,
+  location,
+  LOCATIONS,
+  MATERIALS,
+  must,
+  nextLevel,
+  offersRecipe,
+  type Recipe,
+  RECIPE_IDS,
+  recipeOf,
+  RECIPES,
+  recipesOfferedBy,
+  STARTING_LOCATION,
+  UNIT_PROFILES,
+  UNIT_TYPES,
+  UNLOCK_IDS,
+  warehouseCapacity,
+} from "../src/index.js";
+import { HIGHCRAG } from "./adventure/helpers.js";
+
+const SMELT = RECIPES["smelt-copper"];
+/** A forge with a second level that crafts more at once, which the content does not have yet. */
+const TWO_LEVELS = [{ batch: 5 }, { batch: 20 }];
+
+/** A camp with a forge at a level, a warehouse at a level and these balances. */
+function camp(forge: number, balances: Partial<Record<(typeof MATERIALS)[number], number>> = {}, warehouse = 1): BuildingCamp {
+  return { levels: { forge, warehouse }, holdings: Object.entries(balances).map(([material, balance]) => ({ material, balance })) };
+}
+
+/** The warehouse level a facility needs to be built at all: its first level's requirement, 1 where it names none. */
+function warehouseNeededBy(recipe: Recipe): number {
+  return must(FACILITIES[recipe.facility].levels[recipe.facilityLevel - 1], `level ${recipe.facilityLevel} of ${recipe.facility}`).requires.find((r) => r.kind === "warehouse")?.level ?? 1;
+}
+
+describe("the recipes", () => {
+  it("names every recipe once, by its own id", () => {
+    expect(Object.keys(RECIPES)).toEqual([...RECIPE_IDS]);
+    for (const id of RECIPE_IDS) expect(RECIPES[id].id).toBe(id);
+  });
+
+  it("answers every recipe by its id, and nothing for an id the content does not know, an inherited property's name included", () => {
+    for (const id of RECIPE_IDS) expect(recipeOf(id)).toBe(RECIPES[id]);
+    expect(recipeOf("smelt-gold")).toBeUndefined();
+    expect(recipeOf("toString")).toBeUndefined();
+  });
+
+  it("offers each at a level its facility has, a level that crafts at least one at once", () => {
+    for (const recipe of Object.values(RECIPES)) {
+      expect(FACILITIES[recipe.facility].levels.length, recipe.id).toBeGreaterThanOrEqual(recipe.facilityLevel);
+      expect(recipe.facilityLevel, recipe.id).toBeGreaterThanOrEqual(1);
+      expect(batchOf(recipe.facility, recipe.facilityLevel), recipe.id).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("gives a batch to the levels of the facilities that offer a recipe, and to no other", () => {
+    const offering = uniq(Object.values(RECIPES).map((r) => r.facility));
+    for (const kind of FACILITY_KINDS) {
+      const batches = FACILITIES[kind].levels.map((level) => level.batch);
+      if (!offering.includes(kind)) expect(batches.filter((b) => b !== undefined), kind).toEqual([]);
+      // A higher level never crafts fewer at once.
+      else expect(batches, kind).toEqual([...batches].sort((a, b) => (a ?? 0) - (b ?? 0)));
+    }
+  });
+
+  it("takes and makes whole amounts of resources the game has", () => {
+    for (const recipe of Object.values(RECIPES)) {
+      expect(recipe.takes.length, recipe.id).toBeGreaterThan(0);
+      for (const { material, amount } of [...recipe.takes, recipe.makes]) {
+        expect(MATERIALS, recipe.id).toContain(material);
+        expect(Number.isInteger(amount) && amount > 0, recipe.id).toBe(true);
+      }
+    }
+  });
+
+  // A DynamoDB transaction touches an item once (decision 0070), and a craft debits each input's holding and credits the output's.
+  it("never takes what it makes, and names each resource it takes once", () => {
+    for (const recipe of Object.values(RECIPES)) {
+      const taken = recipe.takes.map((t) => t.material);
+      expect(taken, recipe.id).not.toContain(recipe.makes.material);
+      expect(uniq(taken), recipe.id).toEqual(taken);
+    }
+  });
+
+  it("fits one craft's cost and what it makes in the warehouse its facility needs", () => {
+    for (const recipe of Object.values(RECIPES)) {
+      const cap = warehouseCapacity(warehouseNeededBy(recipe));
+      for (const { amount } of [...recipe.takes, recipe.makes]) expect(amount, recipe.id).toBeLessThanOrEqual(cap);
+    }
+  });
+
+  it("needs a crafting trait at a level some unit type a location recruits carries", () => {
+    const recruited = uniq(LOCATIONS.flatMap((l) => l.recruits.map((r) => r.unitType)));
+    for (const recipe of Object.values(RECIPES)) {
+      expect(CRAFTING_TRAITS, recipe.id).toContain(recipe.trait);
+      expect(recipe.traitLevel, recipe.id).toBeGreaterThanOrEqual(1);
+      expect(recruited.filter((unitType) => craftingLevel(unitType, recipe) > 0).length, recipe.id).toBeGreaterThan(0);
+    }
+  });
+
+  it("names a known unlock where it needs a discovery, and the first ones need none", () => {
+    for (const recipe of Object.values(RECIPES)) {
+      if (recipe.unlock !== undefined) expect(UNLOCK_IDS, recipe.id).toContain(recipe.unlock);
+    }
+    expect(SMELT.unlock).toBeUndefined();
+  });
+
+  it("is offered at a location where a camp has or may build its facility", () => {
+    for (const recipe of Object.values(RECIPES)) expect(LOCATIONS.some((l) => offersRecipe(l, recipe)), recipe.id).toBe(true);
+    expect(offersRecipe(must(location(STARTING_LOCATION), "the starting location"), SMELT)).toBe(true);
+    expect(offersRecipe(must(location(HIGHCRAG), "Highcrag"), SMELT)).toBe(false);
+  });
+});
+
+describe("the forge and smelting, by the first numbers (decision 0070)", () => {
+  it("lets a Millbrook camp build the forge for 60 pine logs and 40 copper ore, one level, with nothing first, five of a recipe at once", () => {
+    expect(nextLevel("forge", 0)).toEqual({ level: 1, cost: [{ material: "pine-logs", amount: 60 }, { material: "copper-ore", amount: 40 }], requires: [], batch: 5 });
+    expect(nextLevel("forge", 1)).toBeUndefined();
+    expect(LOCATIONS.filter((l) => l.buildableFacilities.includes("forge")).map((l) => l.id)).toEqual([STARTING_LOCATION]);
+  });
+
+  it("smelts 5 copper ore into 1 copper ingot at the forge's first level, by a hero who smelts at level 1", () => {
+    expect(recipesOfferedBy("forge")).toEqual([SMELT]);
+    expect(SMELT).toMatchObject({ name: "Smelt copper", facilityLevel: 1, takes: [{ material: "copper-ore", amount: 5 }], makes: { material: "copper-ingots", amount: 1 }, trait: "smelting", traitLevel: 1 });
+    expect(craftTakes(SMELT, 4)).toEqual([{ material: "copper-ore", amount: 20 }]);
+    expect(craftMakes(SMELT, 4)).toEqual({ material: "copper-ingots", amount: 4 });
+  });
+
+  it("is crafted by the miner alone, at level 1", () => {
+    expect(UNIT_TYPES.filter((unitType) => craftingLevel(unitType, SMELT) > 0)).toEqual(["miner"]);
+    expect(craftingLevel("miner", SMELT)).toBe(1);
+    // A unit type with no profile carries no trait, and one below the recipe's level cannot craft it.
+    expect(craftingLevel("wizard", SMELT)).toBe(0);
+    expect(craftingLevel("miner", { ...SMELT, traitLevel: 2 })).toBe(0);
+    expect(UNIT_PROFILES.miner?.stats.traits).toContainEqual({ trait: "smelting", level: 1 });
+  });
+});
+
+describe("a facility's batch", () => {
+  it("is nothing below level 1 or at a facility that offers no recipe, and the highest level's above it", () => {
+    expect(batchOf("forge", 0)).toBe(0);
+    expect(batchOf("forge", 1)).toBe(5);
+    expect(batchOf("forge", 4)).toBe(5);
+    expect(batchOf("mine", 1)).toBe(0);
+  });
+
+  it("is crafted at the least level that covers the count, the recipe's own or above, and at none where no level does", () => {
+    expect(craftLevel(SMELT, 1)).toBe(1);
+    expect(craftLevel(SMELT, 5)).toBe(1);
+    expect(craftLevel(SMELT, 6)).toBeUndefined();
+  });
+
+  // The forge has one level yet, so a batch that needs an upgrade is asked of a forge with two (Issue-490).
+  it("is crafted at a higher level where the recipe's own level crafts fewer at once", () => {
+    expect(craftLevel(SMELT, 5, TWO_LEVELS)).toBe(1);
+    expect(craftLevel(SMELT, 6, TWO_LEVELS)).toBe(2);
+    expect(craftLevel(SMELT, 20, TWO_LEVELS)).toBe(2);
+    expect(craftLevel(SMELT, 21, TWO_LEVELS)).toBeUndefined();
+    // A recipe of the second level is crafted at no level below it, whatever the batch.
+    expect(craftLevel({ ...SMELT, facilityLevel: 2 }, 1, TWO_LEVELS)).toBe(2);
+  });
+});
+
+describe("craftRefusal", () => {
+  it("lets a camp with the forge, the ore and the room craft", () => {
+    expect(craftRefusal(camp(1, { "copper-ore": 25 }), SMELT, 5)).toBeNull();
+    expect(craftRefusal(camp(1, { "copper-ore": 5, "copper-ingots": 99 }), SMELT, 1)).toBeNull();
+  });
+
+  it("refuses for the facility's level, then for the cost, then for the warehouse's room", () => {
+    expect(craftRefusal(camp(0), SMELT, 1)).toEqual({ code: "REQUIRES", message: "Smelt copper needs a level 1 forge first.", missing: [{ kind: "forge", level: 1 }] });
+    expect(craftRefusal(camp(1, { "copper-ore": 12, "copper-ingots": 100 }), SMELT, 3)).toEqual({
+      code: "INSUFFICIENT_RESOURCES",
+      message: "3 of Smelt copper takes 15 copper ore, and the camp has 12.",
+      short: [{ material: "copper-ore", amount: 15, balance: 12 }],
+    });
+    expect(craftRefusal(camp(1, { "copper-ore": 4 }), SMELT, 1)?.message).toBe("Smelt copper takes 5 copper ore, and the camp has 4.");
+    expect(craftRefusal(camp(1, { "copper-ore": 25, "copper-ingots": 98 }), SMELT, 3)).toEqual({
+      code: "WAREHOUSE_FULL",
+      message: "The warehouse is short of room for copper ingots: this makes 3, and it has room for 2.",
+      material: "copper-ingots",
+      amount: 3,
+      room: 2,
+    });
+  });
+
+  it("refuses a batch that needs a higher level than the camp has built, naming that level, and lets it through there", () => {
+    expect(craftRefusal(camp(1, { "copper-ore": 100 }), SMELT, 6, TWO_LEVELS)).toEqual({
+      code: "REQUIRES",
+      message: "A batch of 6 needs a level 2 forge first.",
+      missing: [{ kind: "forge", level: 2 }],
+    });
+    expect(craftRefusal(camp(1, { "copper-ore": 100 }), SMELT, 5, TWO_LEVELS)).toBeNull();
+    expect(craftRefusal(camp(2, { "copper-ore": 100 }), SMELT, 6, TWO_LEVELS)).toBeNull();
+    expect(craftRefusal(camp(0, { "copper-ore": 100 }), SMELT, 6, TWO_LEVELS)?.message).toBe("A batch of 6 needs a level 2 forge first.");
+  });
+
+  it("reads the room from the warehouse's own level", () => {
+    expect(craftRefusal(camp(1, { "copper-ore": 25, "copper-ingots": 98 }, 2), SMELT, 3)).toBeNull();
+  });
+
+  it("fails on a count no level of the facility crafts, which the caller refuses first", () => {
+    expect(() => craftRefusal(camp(1, { "copper-ore": 100 }), SMELT, 6)).toThrow(/crafts 6 of smelt-copper/);
+  });
+});
+
+describe("craftable", () => {
+  it("is the least of the facility's batch, what the stock pays for and what the warehouse has room for", () => {
+    expect(craftable(camp(0, { "copper-ore": 100 }), SMELT)).toBe(0);
+    expect(craftable(camp(1, { "copper-ore": 100 }), SMELT)).toBe(5);
+    expect(craftable(camp(1, { "copper-ore": 14 }), SMELT)).toBe(2);
+    expect(craftable(camp(1), SMELT)).toBe(0);
+    expect(craftable(camp(1, { "copper-ore": 100, "copper-ingots": 97 }), SMELT)).toBe(3);
+    expect(craftable(camp(1, { "copper-ore": 100, "copper-ingots": 100 }), SMELT)).toBe(0);
+  });
+
+  it("is always a count the camp is not refused", () => {
+    for (const ore of [0, 4, 5, 26, 100]) {
+      for (const ingots of [0, 96, 99, 100]) {
+        const at = camp(1, { "copper-ore": ore, "copper-ingots": ingots });
+        const most = craftable(at, SMELT);
+        if (most > 0) expect(craftRefusal(at, SMELT, most), `${ore} ore, ${ingots} ingots`).toBeNull();
+        if (most < batchOf("forge", 1)) expect(craftRefusal(at, SMELT, most + 1), `${ore} ore, ${ingots} ingots`).not.toBeNull();
+      }
+    }
+  });
+});
+
+describe("knowsRecipe", () => {
+  it("knows a recipe that needs no discovery, and one that does only with its unlock held", () => {
+    const discovered: Recipe = { ...SMELT, unlock: "road-to-highcrag" };
+    expect(knowsRecipe(new Set(), SMELT)).toBe(true);
+    expect(knowsRecipe(new Set(), discovered)).toBe(false);
+    expect(knowsRecipe(new Set(["road-to-highcrag"]), discovered)).toBe(true);
+  });
+});

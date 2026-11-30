@@ -59,6 +59,18 @@ export class Requires extends Refusal {
   }
 }
 
+/** What a craft makes does not fit under the warehouse's cap: the resource, the amount it makes and the room there is. */
+export class WarehouseFull extends Refusal {
+  constructor(
+    message: string,
+    readonly material: Material,
+    readonly amount: number,
+    readonly room: number,
+  ) {
+    super(message);
+  }
+}
+
 /** The camp or the party changed while the request ran and no rule explains the failure: try again. */
 export class Conflict extends Refusal {}
 

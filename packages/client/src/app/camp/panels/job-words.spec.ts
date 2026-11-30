@@ -24,7 +24,7 @@ describe('job words', () => {
   it("reads a job's poster from its address: the job board where it names no facility, and none for a facility there is not", () => {
     expect(posterOf(undefined)).toBe('job-board');
     expect(posterOf('mine')).toBe('mine');
-    expect(posterOf('forge')).toBeNull();
+    expect(posterOf('lighthouse')).toBeNull();
     expect(posterOf('toString')).toBeNull();
   });
 

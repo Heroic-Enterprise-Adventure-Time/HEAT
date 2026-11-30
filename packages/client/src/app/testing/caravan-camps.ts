@@ -21,6 +21,7 @@ export const CARAVAN_ORIGIN: CampView = {
     { kind: 'mine', level: 1 },
     { kind: 'lumber-camp', level: 0 },
     { kind: 'caravan-hub', level: 1 },
+    { kind: 'forge', level: 0 },
   ],
 };
 

@@ -70,9 +70,12 @@ function fakeGame(heroes: HeroView[], seen: SeenHeroView[] = []) {
         { kind: 'mine', level: 0 },
         { kind: 'lumber-camp', level: 0 },
         { kind: 'caravan-hub', level: 0 },
+        { kind: 'forge', level: 0 },
       ] as CampView['facilities'],
     }),
     upgrade: (kind: FacilityKind) => upgradeOffer(fake.camp(), kind),
+    // No facility of these tests offers a recipe; the forge's are crafting.spec.ts's.
+    recipes: () => [],
     built: [] as [string, number][],
     /** A refusal the next build throws, as the hub would. */
     refuseBuild: null as Refusal | null,
@@ -365,7 +368,7 @@ describe('Camp', () => {
 
   it('lists every facility of the camp in the menu, built or not, each linking to its path', async () => {
     await renderCamp(fakeGame([]));
-    expect(textsOf(menu().getAllByRole('link'))).toEqual(['Heroes hall', 'Job board', 'Warehouse', 'Lumber camp', 'Mine', 'Caravan hub']);
+    expect(textsOf(menu().getAllByRole('link'))).toEqual(['Heroes hall', 'Job board', 'Warehouse', 'Lumber camp', 'Mine', 'Caravan hub', 'Forge']);
     const mine = menu().getByRole('link', { name: 'Mine' });
     const hall = menu().getByRole('link', { name: 'Heroes hall' });
     expect(mine).toHaveAttribute('href', '/camp/millbrook/mine');
@@ -376,7 +379,7 @@ describe('Camp', () => {
 
   it('hands the scene each facility level: 0 for the ones not built', async () => {
     const { scene } = await renderCamp(fakeGame([]));
-    expect(scene.levels).toEqual({ 'heroes-hall': 1, 'job-board': 1, warehouse: 1, 'lumber-camp': 0, mine: 0, 'caravan-hub': 0 });
+    expect(scene.levels).toEqual({ 'heroes-hall': 1, 'job-board': 1, warehouse: 1, 'lumber-camp': 0, mine: 0, 'caravan-hub': 0, forge: 0 });
   });
 
   it('says what an unbuilt facility does and that it is not built', async () => {
@@ -483,7 +486,7 @@ describe('Camp', () => {
   });
 
   it('sends a facility the camp does not have back to the hall', async () => {
-    const { router } = await renderCamp(fakeGame([]), '/camp/millbrook/forge');
+    const { router } = await renderCamp(fakeGame([]), '/camp/millbrook/lighthouse');
     await waitFor(() => { expect(router.url).toBe('/camp/millbrook/heroes-hall'); });
   });
 

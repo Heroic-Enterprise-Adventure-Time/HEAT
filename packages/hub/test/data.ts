@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { type DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
+import { type DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { range } from "es-toolkit";
 import { vi } from "vitest";
 
@@ -218,6 +218,18 @@ export async function putParty(db: DynamoDBDocumentClient, tables: Tables, p: st
   }
   await putCamp(db, tables, p, location, heroes.length, heroes.length);
   return heroes;
+}
+
+/** Changes a hero's item past the repository, as a death or a move leaves its status or its location. */
+export async function alterHero(db: DynamoDBDocumentClient, table: string, p: string, heroId: string, to: Partial<Pick<Hero, "status" | "location">>): Promise<void> {
+  const entries = Object.entries(to);
+  await db.send(new UpdateCommand({
+    TableName: table,
+    Key: playerKeys.hero(p, heroId),
+    UpdateExpression: `SET ${entries.map((_, i) => `#k${String(i)} = :v${String(i)}`).join(", ")}`,
+    ExpressionAttributeNames: Object.fromEntries(entries.map(([key], i) => [`#k${String(i)}`, key])),
+    ExpressionAttributeValues: Object.fromEntries(entries.map(([, value], i) => [`:v${String(i)}`, value])),
+  }));
 }
 
 /** A result of the given outcome with nothing else in it. */

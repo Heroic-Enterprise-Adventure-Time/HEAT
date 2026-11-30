@@ -1,6 +1,6 @@
 import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import type { EntityItem } from "electrodb";
-import { omit } from "es-toolkit";
+import { omit, uniq } from "es-toolkit";
 
 import {
   type AdventureOutcome,
@@ -42,16 +42,20 @@ import type { ADVENTURE_STATUSES, HERO_STATUSES } from "./statuses.js";
  * cost's debits with their ledger entries),
  * retire (the hero's status and the camp's counts together, never while the
  * hero is adventuring), build (a facility's next level, the facilities it
- * needs, and the cost's debits with their ledger entries) and, on a sandbox
+ * needs, and the cost's debits with their ledger entries), craft (a recipe's
+ * inputs debited and its output credited under the warehouse's cap, the hero
+ * and the facility checked, and the craft's record written once, decision
+ * 0070) and, on a sandbox
  * stack alone, grant (credits up to the cap with their ledger entries,
  * decision 0067). Each is one
  * TransactWriteItems call with condition checks; a failed condition cancels
  * the whole write and the cancellation reasons say which item failed.
  *
- * Start, recruit, build and grant take a location, and where the location needs an
+ * Start, recruit, build, craft and grant take a location, and where the location needs an
  * unlock each checks, in its transaction, that the player holds it (decision
  * 0059); the starting location needs none, and its transactions carry no such
- * check. Settle writes each unlock the result lists, only if it is absent.
+ * check. A craft checks the unlock its recipe needs the same way, where it
+ * needs one (decision 0070). Settle writes each unlock the result lists, only if it is absent.
  *
  * Start and settle write to both tables in one transaction: the player's
  * open item and ledger in the player table, the adventure record in the
@@ -82,6 +86,8 @@ export class AdventureClosed extends Error {}
 export class LocationLocked extends Error {}
 /** The destination's hall cannot hold the heroes a caravan means to leave there, or is not at the level read. */
 export class DestinationFull extends Error {}
+/** The recipe needs an unlock the player does not hold, so the player does not know it. */
+export class RecipeLocked extends Error {}
 
 export interface Player {
   id: string;
@@ -178,6 +184,45 @@ export interface GrantApplied {
 /** The ledger's cause for a sandbox stack's grant (decision 0067): the request's id, so the grant's entries sit under it. */
 export function grantCause(requestId: string): string {
   return `grant-${requestId}`;
+}
+
+/**
+ * A batch being crafted (decision 0070), from the camp and the hero as read:
+ * what the transaction writes and holds. The recipe's rules are the engine's
+ * and the verb's (src/craft.ts); nothing here reads the content.
+ */
+export interface Crafting {
+  requestId: string;
+  /** The recipe's id. */
+  recipe: string;
+  count: number;
+  /** The hero who crafts, whose unit type carries the recipe's trait. */
+  hero: Pick<Hero, "id" | "unitType">;
+  /** The recipe's facility, at the level that crafts the count. */
+  needs: Requirement;
+  /** What the batch takes, each resource once. */
+  takes: Cost;
+  /** What the batch makes, as a credit against the balance read: all of it, since a craft that does not fit is refused. */
+  makes: CappedCredit;
+  /** The unlock the recipe needs; none for a recipe everyone knows. */
+  unlock?: UnlockId | undefined;
+}
+
+/** A craft as its record holds it (decision 0070): the request's id, where, which recipe, by which hero, how many, and what it made. */
+export interface CraftRecord {
+  requestId: string;
+  location: string;
+  /** The recipe's id as written, which a later deploy's content may not know. */
+  recipe: string;
+  heroId: string;
+  count: number;
+  made: Reward;
+  madeAt: string;
+}
+
+/** The ledger's cause for a craft (decision 0070): the request's id, so the craft's entries sit under it. */
+export function craftCause(requestId: string): string {
+  return `craft-${requestId}`;
 }
 
 /** The ledger's cause for a build: each level of each facility at a camp is built once. */
@@ -583,19 +628,39 @@ type TransactionItems = Parameters<Parameters<HeatService["transaction"]["write"
 
 /**
  * The condition checks that the player holds the unlocks the locations need,
- * none where they need none (decision 0059). Written once, for
- * every transaction that takes a location (graphql.md, rule 28): one that
- * checked differently would be a location open by one verb.
+ * none where they need none (decision 0059), LocationLocked otherwise; and
+ * the unlocks a recipe needs, RecipeLocked otherwise (decision 0070). Written
+ * once, for every transaction that takes a location (graphql.md, rule 28):
+ * one that checked differently would be a location open by one verb.
  */
-function unlockHeld(items: TransactionItems, playerId: string, ...locations: string[]) {
-  // One check for each unlock: a transaction may name an item only once, and two locations may need the same one.
-  const unlocks = new Set(locations.map((location) => locationOf(location)?.unlock).filter((unlock) => unlock !== undefined));
-  return [...unlocks].map((unlock) =>
+function unlockHeld(items: TransactionItems, on: ReturnType<typeof failing>, playerId: string, locations: readonly string[], discoveries: readonly UnlockId[] = []) {
+  // One check for each unlock: a transaction may name an item only once, and two locations may need the same one, or a recipe its location's.
+  const needed = new Set(locations.map((location) => locationOf(location)?.unlock).filter((unlock) => unlock !== undefined));
+  const held = (unlock: UnlockId) =>
     items.unlock
       .check({ playerId, unlock })
       .where((a, op) => op.exists(a.earnedAt))
-      .commit(),
-  );
+      .commit();
+  return [
+    ...[...needed].map((unlock) => on(LocationLocked, held(unlock))),
+    ...uniq(discoveries)
+      .filter((unlock) => !needed.has(unlock))
+      .map((unlock) => on(RecipeLocked, held(unlock))),
+  ];
+}
+
+/** A condition on a hero's item, as a transaction's `where` takes it. */
+type HeroCondition = Parameters<ReturnType<TransactionItems["hero"]["check"]>["where"]>[0];
+
+/**
+ * The condition that a hero can act at a location: alive, there, and on no
+ * adventure. Written once, for the start that marks a party and the craft
+ * that checks its hero (graphql.md, rule 28). The last term is true of a hero
+ * with no adventureId attribute, or a null one, which a hero item written
+ * whole would carry.
+ */
+function freeAt(location: string): HeroCondition {
+  return (a, op) => `${op.eq(a.status, "ALIVE")} AND ${op.eq(a.location, location)} AND NOT ${op.type(a.adventureId, "S")}`;
 }
 
 /**
@@ -603,11 +668,12 @@ function unlockHeld(items: TransactionItems, playerId: string, ...locations: str
  * balance is the one read, with a ledger entry `<entry>#<material>` under the
  * cause saying the credit and what the cap lost: settlement's credits at the
  * origin, a caravan's deliveries at the destination and a discard's returns,
- * each under the adventure's id (decisions 0030 and 0059), and a sandbox
- * stack's grant under its own (decision 0067). Written once for the four
+ * each under the adventure's id (decisions 0030 and 0059), what a craft
+ * makes under its own cause (decision 0070), and a sandbox
+ * stack's grant under its own (decision 0067). Written once for the five
  * (graphql.md, rule 28). A credit of nothing writes the entry alone. An entry
  * that exists already is a repeat, `repeated`: an adventure that is closed, or
- * a grant applied, which its own record says first. A resource stored under
+ * a craft or a grant applied, which its own record says first. A resource stored under
  * its old id too is folded as it is credited (`folded`), whatever the credit.
  */
 function cappedCredits(
@@ -722,7 +788,7 @@ function refolded(unfolded: readonly Unfolded[], level: number): Unfolded[] {
  * read (graphql.md, rule 18), not InsufficientBalance, which it would answer
  * as a lost race. The cap the fold stops at is the warehouse's at the level
  * read, which the caller holds in the same transaction (`foldsAny`).
- * Written once for the caravan's load, the recruit and the build
+ * Written once for the caravan's load, the recruit, the build and the craft
  * (graphql.md, rule 28).
  */
 function debited(
@@ -975,8 +1041,7 @@ export class Repository {
             items.hero
               .update({ playerId, id })
               .set({ adventureId })
-              // True of a hero on no adventure: no adventureId attribute, or a null one, which a hero item written whole would carry.
-              .where((a, op) => `${op.eq(a.status, "ALIVE")} AND ${op.eq(a.location, location)} AND NOT ${op.type(a.adventureId, "S")}`)
+              .where(freeAt(location))
               .commit(),
           ),
         ),
@@ -989,7 +1054,7 @@ export class Repository {
               .commit(),
           ),
         ),
-        ...unlockHeld(items, playerId, location, ...(caravan ? [caravan.caravan.destination] : [])).map((check) => on(LocationLocked, check)),
+        ...unlockHeld(items, on, playerId, [location, ...(caravan ? [caravan.caravan.destination] : [])]),
         ...(caravan ? this.caravanStartWrites(items, on, playerId, adventureId, location, caravan) : []),
       ])
       .go();
@@ -1391,7 +1456,7 @@ export class Repository {
         // A ledger entry under the hero's id exists only if the hero does, so its failure is a repeat too.
         ...debited(items, on, playerId, hero.id, location, "debit", cost, camp.unfolded, HeroExists),
         on(HeroExists, items.sighting.put(sightingOf(hero, new Date(hero.recruitedAt))).commit()),
-        ...unlockHeld(items, playerId, location).map((check) => on(LocationLocked, check)),
+        ...unlockHeld(items, on, playerId, [location]),
       ])
       .go();
     throwIfCancelled(result, failures);
@@ -1509,7 +1574,7 @@ export class Repository {
           ),
           // A ledger entry under the build's cause exists only if the level was built, so its failure is a repeat too.
           ...debited(items, on, playerId, cause, location, "debit", b.cost, unfolded, BuildRefused),
-          ...unlockHeld(items, playerId, location).map((check) => on(LocationLocked, check)),
+          ...unlockHeld(items, on, playerId, [location]),
         ];
       })
       .go();
@@ -1544,10 +1609,86 @@ export class Repository {
         on(AlreadyApplied, items.grant.create(record).commit()),
         on(CampChanged, warehouseHeld(items, playerId, location, camp.stored, camp.warehouseLevel)),
         ...cappedCredits(items, on, playerId, grantCause(requestId), location, "grant", credits, AlreadyApplied),
-        ...unlockHeld(items, playerId, location).map((check) => on(LocationLocked, check)),
+        ...unlockHeld(items, on, playerId, [location]),
       ])
       .go();
     throwIfCancelled(result, failures);
+  }
+
+  /** The craft made under the request id, or undefined (decision 0070). */
+  async craftApplied(playerId: string, requestId: string): Promise<CraftRecord | undefined> {
+    const { data } = await this.service.entities.craft.get({ playerId, requestId }).go(STRONG);
+    return data ? { requestId: data.requestId, location: data.location, recipe: data.recipe, heroId: data.heroId, count: data.count, made: data.made, madeAt: data.madeAt } : undefined;
+  }
+
+  /**
+   * Craft a batch of a recipe, in one transaction (decision 0070, Issue-490):
+   * the craft's own record, `CRAFT#<requestId>`, created only if absent and
+   * first, so that a repeat is told as one whatever else moved; the hero
+   * checked alive, at the camp and on no adventure, as a start checks its
+   * party, and of the unit type read, which is what carries the trait; the
+   * recipe's facility checked at the level that crafts the count; the
+   * warehouse checked at the level read; each input debited only if its
+   * balance covers the amount, with a ledger entry `debit#<material>` under
+   * the craft's cause; the output credited on the condition that its balance
+   * is the one read, with a ledger entry `credit#<material>`; and the
+   * location's unlock, and the recipe's where it needs one, checked. Nothing
+   * marks the hero: a craft is done at once.
+   *
+   * The credit is all of what the batch makes: the caller refuses a craft the
+   * warehouse has no room for, and the two conditions on the output, its
+   * balance and the warehouse's level, are what keep that true. An input
+   * stored under its old id too is folded as it is debited, up to the cap of
+   * the warehouse as read (decision 0068). A recipe's facility is one a camp
+   * builds, so it has an item of its own.
+   *
+   * Throws AlreadyApplied when the craft's record exists, which is the request
+   * id used before; HeroChanged, FacilityMissing and InsufficientBalance when
+   * the hero's, the facility's or an input's condition fails; CampChanged when
+   * the output's balance or the warehouse moved since the read, for the caller
+   * to read again; TransactionConflict when a fold's holding moved;
+   * LocationLocked and RecipeLocked when an unlock is not held.
+   */
+  async craft(playerId: string, camp: Camp, c: Crafting, now = new Date()): Promise<CraftRecord> {
+    if (c.makes.lost > 0) throw new RangeError("a craft the warehouse has no room for is refused, never cut short");
+    const { location } = camp;
+    const cause = craftCause(c.requestId);
+    const record: CraftRecord = {
+      requestId: c.requestId,
+      location,
+      recipe: c.recipe,
+      heroId: c.hero.id,
+      count: c.count,
+      made: { material: c.makes.material, amount: c.makes.credit },
+      madeAt: now.toISOString(),
+    };
+    const failures: Failure[] = [];
+    const on = failing(failures);
+    const result = await this.service.transaction
+      .write((items) => [
+        on(AlreadyApplied, items.craft.create({ ...record, playerId }).commit()),
+        on(
+          HeroChanged,
+          items.hero
+            .check({ playerId, id: c.hero.id })
+            .where((a, op) => `${freeAt(location)(a, op)} AND ${op.eq(a.unitType, c.hero.unitType)}`)
+            .commit(),
+        ),
+        on(
+          FacilityMissing,
+          items.facility
+            .check({ playerId, location, kind: c.needs.kind })
+            .where((a, op) => op.gte(a.level, c.needs.level))
+            .commit(),
+        ),
+        on(CampChanged, warehouseHeld(items, playerId, location, camp.stored, camp.warehouseLevel)),
+        ...debited(items, on, playerId, cause, location, "debit", c.takes, camp.unfolded, AlreadyApplied),
+        ...cappedCredits(items, on, playerId, cause, location, "credit", [c.makes], AlreadyApplied),
+        ...unlockHeld(items, on, playerId, [location], c.unlock === undefined ? [] : [c.unlock]),
+      ])
+      .go();
+    throwIfCancelled(result, failures);
+    return record;
   }
 
   /**

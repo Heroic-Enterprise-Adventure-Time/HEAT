@@ -6,7 +6,7 @@ import { constantCase } from 'es-toolkit';
 
 import { must, UNIT_PROFILES } from '@heat/engine';
 
-import { type AdventureResultView, type AdventureView, Game, type HeroView, overrideInput, type PlayerView, type SeenHeroView } from './game';
+import { type AdventureResultView, type AdventureView, type CampView, Game, type HeroView, overrideInput, type PlayerView, recipeOffers, type SeenHeroView } from './game';
 import possibleTypes from './graphql/generated/possible-types';
 import { Session, type SessionUser } from './session';
 import { withHighcrag } from './testing/with-highcrag';
@@ -87,6 +87,15 @@ function playerWith(
     openAdventure: null,
     unlocks: [],
   };
+}
+
+/** A miner at Millbrook, who smelts where the villager does not. */
+const miner: HeroView = { ...villager, id: '0b0f6d0e-6c1b-4d55-8a5e-9d3f4a1b0c9d', name: 'Bram', unitType: 'miner', spriteSet: 'miner-01' };
+
+/** The player with a forge built at Millbrook, these heroes there, and this much copper ore and this many copper ingots in a warehouse of 100. */
+function playerWithForge(heroes: HeroView[], ore: number, ingots = 0): PlayerView {
+  const player = playerWith(heroes, heroes.length, heroes.length, [{ material: 'copper-ore', balance: ore }, { material: 'copper-ingots', balance: ingots }]);
+  return { ...player, camps: player.camps.map((c) => ({ ...c, facilities: [...c.facilities, { kind: 'forge', level: 1 }] })) };
 }
 
 /** The player once the road is open, with these heroes at Millbrook (`withHighcrag`). */
@@ -174,6 +183,17 @@ function fakeHub(start: PlayerView) {
       };
       player = { ...player, openAdventure: adventure };
       return { startAdventure: { __typename: 'StartAdventureSuccess', adventure: wireAdventure(adventure) } };
+    }
+    if (op === 'CraftRecipe') {
+      const { requestId, count } = variables['input'] as { requestId: string; count: number };
+      // The hub's rule for the one recipe, on the fake's holdings: 5 copper ore for each copper ingot.
+      const camp = must(player.camps[0], 'the camp');
+      const ore = camp.holdings.find((h) => h.material === 'copper-ore')?.balance ?? 0;
+      if (ore < 5 * count) return { craftRecipe: { __typename: 'InsufficientResources', message: `${count} of Smelt copper takes ${5 * count} copper ore, and the camp has ${ore}.` } };
+      const change: Readonly<Record<string, number>> = { 'copper-ore': -5 * count, 'copper-ingots': count };
+      const holdings = camp.holdings.map((h) => ({ ...h, balance: h.balance + (change[h.material] ?? 0) }));
+      player = { ...player, camps: player.camps.map((c) => (c === camp ? { ...camp, holdings } : c)) };
+      return { craftRecipe: { __typename: 'CraftRecipeSuccess', craft: { __typename: 'Craft', id: requestId, made: { __typename: 'Reward', material: 'COPPER_INGOTS', amount: count } } } };
     }
     if (op === 'BuildFacility') {
       const { location } = variables['input'] as { location: string };
@@ -297,6 +317,57 @@ describe('Game', () => {
     const sent = (op: string) => hub.calls.find((c) => c.op === op)?.variables['input'];
     expect(sent('RecruitHero')).toMatchObject({ location: 'highcrag', unitType: 'FIGHTER' });
     expect(sent('BuildFacility')).toEqual({ location: 'highcrag', kind: 'WAREHOUSE', level: 2 });
+  });
+
+  it("offers a built forge's recipe as the camp stands: what one takes beside the balance, what it makes beside the warehouse's room, who can craft it and the most at once (Issue-490)", async () => {
+    const { game, run } = setup(playerWithForge([villager, miner], 12, 98));
+    await run();
+    expect(game.recipes('forge')).toMatchObject([
+      {
+        id: 'smelt-copper',
+        name: 'Smelt copper',
+        takes: [{ material: 'copper-ore', amount: 5, balance: 12 }],
+        makes: { material: 'copper-ingots', amount: 1, room: 2 },
+        trait: 'smelting',
+        traitLevel: 1,
+        // The miner smelts; the villager does not.
+        crafters: [{ hero: { id: miner.id, name: 'Bram' }, level: 1 }],
+        most: 2,
+        reason: null,
+      },
+    ]);
+    expect(game.recipes('forge')[0]?.crafters).toHaveLength(1);
+    expect(game.recipes('mine')).toEqual([]);
+  });
+
+  it('crafts a batch at the camp on screen by the hero given, with a fresh request id, answers what was made and reads the camp again', async () => {
+    const { hub, game, run, reads } = setup(playerWithForge([miner], 12));
+    await run();
+    const before = reads();
+    expect(await run(game.craft('smelt-copper', miner.id, 2))).toMatchObject({ material: 'copper-ingots', amount: 2 });
+    const sent = hub.calls.find((c) => c.op === 'CraftRecipe')?.variables['input'] as { requestId: string };
+    expect(sent).toEqual({ requestId: expect.any(String) as string, location: 'millbrook', recipe: 'smelt-copper', heroId: miner.id, count: 2 });
+    expect(sent.requestId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(reads()).toBe(before + 1);
+    // 2 copper ore are left of the 12, which pays for none.
+    expect(game.recipes('forge')).toMatchObject([{ takes: [{ balance: 2 }], makes: { room: 98 }, most: 0, reason: 'Smelt copper takes 5 copper ore, and the camp has 2.' }]);
+  });
+
+  it("throws a craft's refusal, named by its type, for the recipe to show in place, and reads the player again", async () => {
+    const { game, run, reads } = setup(playerWithForge([miner], 12));
+    await run();
+    const before = reads();
+    await expect(run(game.craft('smelt-copper', miner.id, 3))).rejects.toMatchObject({ kind: 'InsufficientResources', message: '3 of Smelt copper takes 15 copper ore, and the camp has 12.' });
+    expect(reads()).toBe(before + 1);
+  });
+
+  it('gives a craft to no hero who is away on the open adventure', async () => {
+    const { game, run } = setup(playerWithForge([villager, miner], 12));
+    await run();
+    expect(game.freeHere().map((h) => h.id)).toEqual([villager.id, miner.id]);
+    await run(game.startAdventure('millbrook', 'wolves-on-the-mill-road', [miner.id]));
+    expect(game.freeHere().map((h) => h.id)).toEqual([villager.id]);
+    expect(game.recipes('forge')).toMatchObject([{ crafters: [], reason: 'No hero here knows smelting at level 1.' }]);
   });
 
   it("reads the heroes seen at the camp's location after sign-in and again when the camp changes, not after a recruit", async () => {
@@ -527,6 +598,41 @@ function setupSubmit(answers: Partial<Record<string, AdventureResultView | strin
   const game = TestBed.inject(Game);
   return { hub, game, run: <T>(work: Promise<T>) => serve(controller, hub, work) };
 }
+
+describe("A facility's recipes as a camp is offered them (Issue-490)", () => {
+  /** Millbrook with a forge at the level given, this much copper ore and this many copper ingots, in a warehouse of 100. */
+  const camp = (forge: number, ore: number, ingots = 0): CampView => ({
+    ...must(playerWithForge([], ore, ingots).camps[0], 'the camp'),
+    facilities: [{ kind: 'forge', level: forge }],
+  });
+  const offered = (at: CampView, heroes: HeroView[]) => must(recipeOffers(at, 'forge', heroes, new Set())[0], 'the offer');
+
+  it('lists the heroes who can craft, in the order of the camp among equals, and leaves out those who cannot', () => {
+    const cora = { ...miner, id: 'h3', name: 'Cora' };
+    expect(offered(camp(1, 40), [cora, villager, miner]).crafters).toEqual([{ hero: cora, level: 1 }, { hero: miner, level: 1 }]);
+    // A unit type this client's engine does not know, from a newer deploy, crafts nothing here.
+    expect(offered(camp(1, 40), [{ ...miner, unitType: 'smith' }]).crafters).toEqual([]);
+  });
+
+  it("stops at the least of the forge's batch, what the stock pays for and what the warehouse has room for", () => {
+    expect(offered(camp(1, 100), [miner]).most).toBe(5);
+    expect(offered(camp(1, 14), [miner]).most).toBe(2);
+    expect(offered(camp(1, 100, 97), [miner]).most).toBe(3);
+    expect(offered(camp(0, 100), [miner]).most).toBe(0);
+  });
+
+  it("says why the camp cannot craft even one, in the hub's order: the forge, then the hero, then the stock, then the room", () => {
+    expect(offered(camp(0, 0, 100), []).reason).toBe('Smelt copper needs a level 1 forge first.');
+    expect(offered(camp(1, 0, 100), []).reason).toBe('No hero here knows smelting at level 1.');
+    expect(offered(camp(1, 0, 100), [miner]).reason).toBe('Smelt copper takes 5 copper ore, and the camp has 0.');
+    expect(offered(camp(1, 5, 100), [miner]).reason).toBe('The warehouse is short of room for copper ingots: this makes 1, and it has room for 0.');
+    expect(offered(camp(1, 5, 99), [miner]).reason).toBeNull();
+  });
+
+  it('offers nothing at a facility with no recipe', () => {
+    expect(recipeOffers(camp(1, 40), 'mine', [miner], new Set())).toEqual([]);
+  });
+});
 
 describe('Game, submitting an adventure', () => {
   const log = [
