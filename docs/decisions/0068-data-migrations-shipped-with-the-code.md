@@ -71,6 +71,8 @@ The agent recommended keeping today's ids, `ore` and `timber`, as the lowest tie
 
 **The function has no alarms.** In `dev` and `prod` every function had three alarms, on errors, throttles and duration. A function with no routes now has none. The pipeline's step goes red on the function's error or throttle, and the duration alarm, two of three five-minute periods, cannot be met by one invocation per deploy. Dropping them also keeps each environment at eight alarms, inside CloudWatch's free tier. The owner's call, 2026-11-29, on the `dev` plan of PR-476.
 
+**The role is the manifest entry's.** The migrate function's entry in `manifest.json` says `access: migrate`, and Terraform gives each role the statements its entry's `access` names, never testing the function's name (`docs/standards/typescript.md`, rule 35, the owner's call on the review of PR-476).
+
 **What this issue checked,** where "Facts checked" says not checked:
 
 - **Umzug under esbuild** (Issue-470, 2026-11-29). It bundles and runs as one ESM file with the `createRequire` banner every function takes. It is CommonJS, and `lib/umzug.js` requires its command line at the top, so the bundle carries `@rushstack/ts-command-line` and the rest of it: 27 packages and about 1.06 MB that the function never calls. `npm audit` reported no advisory.

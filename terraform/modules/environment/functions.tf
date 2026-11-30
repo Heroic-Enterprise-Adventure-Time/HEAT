@@ -21,10 +21,11 @@ locals {
   # What each function's role may do to the tables (the statements below):
   # the hub's item reads and writes on both, the playtest function's grant on
   # the player table alone (decision 0067), and the migrate function's, which
-  # adds Scan and has no replay bucket and no index (decision 0068). The
-  # migrate function is named here, by its key in the manifest, because it is
-  # the one function whose access is its own.
-  access = { for name, fn in local.functions : name => fn.sandboxOnly ? "grant" : name == "migrate" ? "migrate" : "hub" }
+  # adds Scan and has no replay bucket and no index (decision 0068). Read from
+  # each manifest entry's access, never from the function's name, so that a
+  # function renamed or added keeps the role its entry says
+  # (docs/standards/typescript.md, rule 35).
+  access = { for name, fn in local.functions : name => fn.access }
   access_description = {
     hub     = "Its log group, the two tables, the replay bucket's objects, and X-Ray."
     grant   = "Its log group, the player table's items, and X-Ray."

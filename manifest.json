@@ -1,11 +1,12 @@
 {
-  "$comment": "The one list of functions and routes (docs/standards/typescript.md, rule 4). Read by scripts/bundle.mjs for packaging and by terraform/modules/environment for the real functions and routes; nothing declares a function or route anywhere else. `entry` is the handler module relative to the repository root; `export` is the exported handler name; `memoryMb` and `timeoutSeconds` are the function's own and the same in every environment; `http` lists the routes, each behind the environment's JWT authorizer and integrated with the function's `live` alias, or with the alias the route names: `previous` is the deploy before the current one, which verifies the adventures it issued (decision 0030). `sandboxOnly` marks a function that only a sandbox stack deploys, with its routes and its role, and that dev and prod do not have at all (decision 0067). A function with no routes, `migrate`, is invoked by the pipeline alone, after every apply (decision 0068).",
+  "$comment": "The one list of functions and routes (docs/standards/typescript.md, rule 4). Read by scripts/bundle.mjs for packaging and by terraform/modules/environment for the real functions and routes; nothing declares a function or route anywhere else. `entry` is the handler module relative to the repository root; `export` is the exported handler name; `memoryMb` and `timeoutSeconds` are the function's own and the same in every environment; `http` lists the routes, each behind the environment's JWT authorizer and integrated with the function's `live` alias, or with the alias the route names: `previous` is the deploy before the current one, which verifies the adventures it issued (decision 0030). `sandboxOnly` marks a function that only a sandbox stack deploys, with its routes and its role, and that dev and prod do not have at all (decision 0067). `access` is what the function's role may reach, read by Terraform and never inferred from the function's name (docs/standards/typescript.md, rule 35): `hub`, the two tables, the replay bucket's objects and the index; `grant`, the player table's items alone, for a sandboxOnly function (decision 0067); `migrate`, the two tables' items with Scan, and no bucket and no index (decision 0068). A function with no routes, `migrate`, is invoked by the pipeline alone, after every apply, and has no alarms (decision 0068).",
   "functions": {
     "hub": {
       "entry": "packages/hub/src/handler.ts",
       "export": "handler",
       "memoryMb": 1024,
       "timeoutSeconds": 10,
+      "access": "hub",
       "http": [
         { "method": "POST", "path": "/graphql" },
         { "method": "GET", "path": "/graphql" },
@@ -17,6 +18,7 @@
       "export": "handler",
       "memoryMb": 512,
       "timeoutSeconds": 300,
+      "access": "migrate",
       "http": []
     },
     "playtest": {
@@ -25,6 +27,7 @@
       "memoryMb": 512,
       "timeoutSeconds": 10,
       "sandboxOnly": true,
+      "access": "grant",
       "http": [
         { "method": "POST", "path": "/playtest/grant" }
       ]
