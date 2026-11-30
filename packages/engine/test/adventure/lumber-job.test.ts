@@ -1,11 +1,13 @@
-import { countBy } from "es-toolkit";
+import { countBy, sumBy } from "es-toolkit";
 import { describe, expect, it } from "vitest";
 
 import {
   type AdventureResult,
+  BEAT,
   countRange,
   expandStages,
   FACILITIES,
+  type Job,
   JOB_WAREHOUSE_LEVEL,
   JOBS,
   jobsPostedBy,
@@ -17,23 +19,30 @@ import {
   STARTING_LOCATION,
   warehouseCapacity,
 } from "../../src/index.js";
-import { atLargest, battleStage, contentWithJob, haul, hideOf, LUMBER, party, played, RECRUITED_TYPES, rewardOf, SEEDS, seeds, snapshot, STAND, TIMBER, villagers } from "./helpers.js";
+import { atLargest, contentWithJob, haul, hideOf, LUMBER, party, played, RECRUITED_TYPES, rewardOf, SEEDS, seeds, snapshot, STAND, TIMBER, villagers } from "./helpers.js";
 
 // The lumber camp's first job (Issue-291), the first written for decision
 // 0058's shape: three trees or four, and on half its runs a wolf or two among
-// them. The puzzle is a party that covers what may show up, a woodcutter for
-// the trees and a skinner for the wolves, and survives it. Every party here
-// is played over the same seeds, and what it brings home is a range.
+// the last of them; decision 0069's shape since Issue-475, a tree, a beat, a
+// tree or two, a beat, and the last tree with the wolves that may come. The
+// puzzle is a party that covers what may show up, a woodcutter for the trees
+// and a skinner for the wolves, and survives it. Every party here is played
+// over the same seeds, and what it brings home is a range.
 
 const lumber = JOBS[LUMBER];
-const stage = battleStage(lumber, "gather");
-const [trees, wolves] = stage.opponents;
-if (trees?.type !== "tree" || wolves?.type !== "wolf") throw new Error("The lumber job lists its trees, then its wolves");
-const TREES = countRange(trees.count);
-/** The board's timber job, which this one is to beat: its gather, and the most trees it rolls. */
-const boardGather = battleStage(JOBS[TIMBER], "gather");
-const BOARD_TREES = countRange(must(boardGather.opponents[0], "the timber job's trees").count).max;
-const WOLVES = countRange(wolves.count);
+
+/** The least and the most of a type a job's gathers and fights set against a party, every stage's together. */
+function countOf(job: Job, type: string): { readonly min: number; readonly max: number } {
+  const entries = job.stages.flatMap((s) => (s.kind === "gather" || s.kind === "fight" ? s.opponents.filter((o) => o.type === type) : []));
+  return { min: sumBy(entries, (o) => (o.chancePercent === undefined ? countRange(o.count).min : 0)), max: sumBy(entries, (o) => countRange(o.count).max) };
+}
+const TREES = countOf(lumber, "tree");
+/** The most trees the board's timber job rolls, which this one is to beat. */
+const BOARD_TREES = countOf(JOBS[TIMBER], "tree").max;
+const WOLVES = countOf(lumber, "wolf");
+/** The wolves' one entry, in the last gather, beside the last tree. */
+const WOLVES_ENTRY = must(lumber.stages.flatMap((s) => (s.kind === "gather" ? s.opponents : [])).find((o) => o.type === "wolf"), "the lumber job's wolves");
+const WOLVES_ROLLED = countRange(WOLVES_ENTRY.count);
 
 /**
  * Every party this file plays, each test taking its party from here, so that
@@ -58,7 +67,7 @@ const ALWAYS_FALL = LONE.filter((lone) => lone.unitType !== "fighter");
 /** What one adventure of the job meets: its trees and its wolves, as its seed rolls them. */
 function rolled(seed: string): { readonly trees: number; readonly wolves: number } {
   const opponents = expandStages(lumber, seed).flatMap((s) => (s.kind === "gather" ? s.opponents : []));
-  const count = (type: string) => opponents.find((o) => o.type === type)?.count ?? 0;
+  const count = (type: string) => sumBy(opponents.filter((o) => o.type === type), (o) => o.count);
   return { trees: count("tree"), wolves: count("wolf") };
 }
 /** How many of the seeds roll two wolves: about one in four. */
@@ -92,9 +101,17 @@ describe("Lumber from the deep woods", () => {
     expect(jobsPostedBy(STARTING_LOCATION, "job-board").map((j) => j.id)).not.toContain(LUMBER);
   });
 
-  it("is three trees or four, and half the time a wolf or two among them, with no pay", () => {
-    expect(lumber.stages.map((s) => s.kind)).toEqual(["travel", "gather", "arrive"]);
-    expect(stage.opponents).toEqual([{ type: "tree", count: { min: 3, max: 4 } }, { type: "wolf", count: { min: 1, max: 2 }, chancePercent: 50 }]);
+  it("is three trees or four, a beat between each gather, and half the time a wolf or two beside the last, with no pay", () => {
+    expect(lumber.stages).toEqual([
+      { kind: "gather", opponents: [{ type: "tree", count: 1 }], timeLimitMs: 60_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "tree", count: { min: 1, max: 2 } }], timeLimitMs: 90_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "tree", count: 1 }, { type: "wolf", count: { min: 1, max: 2 }, chancePercent: 50 }], timeLimitMs: 90_000 },
+      { kind: "arrive" },
+    ]);
+    expect([TREES.min, TREES.max]).toEqual([3, 4]);
+    expect([WOLVES.min, WOLVES.max]).toEqual([0, 2]);
     expect(lumber.pay).toEqual([]);
   });
 
@@ -102,7 +119,7 @@ describe("Lumber from the deep woods", () => {
     const rolls = seeds.map(rolled);
     const kinds = countBy(rolls, (r) => `${r.trees} trees, ${r.wolves} wolves`);
     expect(Object.keys(kinds).sort()).toEqual(
-      [TREES.min, TREES.max].flatMap((t) => [0, WOLVES.min, WOLVES.max].map((w) => `${t} trees, ${w} wolves`)).sort(),
+      [TREES.min, TREES.max].flatMap((t) => [0, WOLVES_ROLLED.min, WOLVES_ROLLED.max].map((w) => `${t} trees, ${w} wolves`)).sort(),
     );
     const withWolves = rolls.filter((r) => r.wolves > 0).length;
     expect(withWolves).toBeGreaterThan(SEEDS / 2 - 50);
@@ -221,13 +238,14 @@ describe("Lumber from the deep woods", () => {
     for (const { seed, result } of lost) expect(timberOf(result), seed).toBeLessThan(haul("tree", 2, rolled(seed).trees).min);
   });
 
-  it("ends well inside its time limit for every party this file plays, however the run ends", () => {
+  it(`ends every gather well inside its time limit for every party this file plays, however the run ends, on ${SEEDS} seeds`, () => {
     for (const heroes of EVERY_PARTY) {
-      for (const seed of seeds.slice(0, 100)) {
-        const { result, timeline } = replay(snapshot(LUMBER, heroes), seed, []);
-        expect(result.stages.map((s) => s.ended), seed).not.toContain("timeout");
-        const end = timeline.events.at(-1)?.timestamp ?? Infinity;
-        expect(end, seed).toBeLessThan(stage.timeLimitMs / 2);
+      for (const { seed, result } of played(LUMBER, heroes)) {
+        for (const stage of result.stages) {
+          const job = must(lumber.stages[stage.stage], `${seed}: stage ${String(stage.stage)}`);
+          expect(stage.ended, seed).not.toBe("timeout");
+          if (job.kind === "gather") expect(stage.endedAtMs - stage.startedAtMs, seed).toBeLessThan(job.timeLimitMs / 2);
+        }
       }
     }
   });

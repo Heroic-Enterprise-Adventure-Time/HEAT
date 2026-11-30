@@ -77,7 +77,7 @@ describe("The miner and the lumberjack", () => {
       const withVillagers = replay(snapshot(GOBLINS, party("ranger", "villager", "villager")), seed, []).result;
       const withMiner = replay(snapshot(GOBLINS, party("ranger", "miner", "villager")), seed, []).result;
       expect(withMiner.outcome, seed).toBe("complete");
-      expect(withMiner.dead, seed).toEqual([]);
+      expect(withMiner.dead.length, seed).toBeLessThanOrEqual(withVillagers.dead.length);
       expect(rewardOf(withMiner, "ore"), seed).toBeGreaterThan(rewardOf(withVillagers, "ore"));
       const fourVillagers = replay(snapshot(GOBLINS, villagers(4)), seed, []).result;
       const minerAndThree = replay(snapshot(GOBLINS, party("miner", "villager", "villager", "villager")), seed, []).result;

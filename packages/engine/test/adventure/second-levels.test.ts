@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BEAT,
   cartCapacity,
   FACILITIES,
   type FacilityKind,
@@ -20,7 +21,9 @@ import { CARAVAN, GOBLINS, haul, HIGHCRAG, LUMBER, named, ORE, party, played, RE
 // Millbrook's second levels (Issue-357, decision 0059): the mine, the lumber
 // camp and the caravan hub each gain a level that costs stone, which only
 // Highcrag has. The mine's and the lumber camp's each post a job of their
-// own, which needs that level to start; the hub's gives a cart of 200.
+// own, which needs that level to start; the hub's gives a cart of 200. Both
+// jobs are in decision 0069's shape since Issue-475: two gathers with a beat
+// between, the second the larger.
 
 /** The facilities that gain a second level, and what it costs. */
 const SECOND_LEVELS: readonly { readonly kind: FacilityKind; readonly cost: readonly { material: string; amount: number }[] }[] = [
@@ -130,10 +133,13 @@ const has = (heroes: readonly SnapshotHero[], type: string) => heroes.some((h) =
 describe("The deep seam", () => {
   const job = JOBS[SEAM];
 
-  it("is four veins or five with two goblin rock throwers behind them, in one gather", () => {
-    expect(job.stages.map((s) => s.kind)).toEqual(["travel", "gather", "arrive"]);
-    const gather = job.stages[1];
-    expect(gather?.kind === "gather" && gather.opponents).toEqual([{ type: "ore-vein", count: { min: 4, max: 5 } }, { type: "goblin-rock-thrower", count: 2 }]);
+  it("is two veins with a goblin rock thrower, a beat, and two veins or three with two more: four veins or five in all", () => {
+    expect(job.stages).toEqual([
+      { kind: "gather", opponents: [{ type: "ore-vein", count: 2 }, { type: "goblin-rock-thrower", count: 1 }], timeLimitMs: 90_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "ore-vein", count: { min: 2, max: 3 } }, { type: "goblin-rock-thrower", count: 2 }], timeLimitMs: 180_000 },
+      { kind: "arrive" },
+    ]);
     expect(job.pay).toEqual([]);
   });
 
@@ -171,10 +177,13 @@ describe("The deep seam", () => {
 describe("The old-growth stand", () => {
   const job = JOBS[STAND];
 
-  it("is four trees and two bandits, in one gather", () => {
-    expect(job.stages.map((s) => s.kind)).toEqual(["travel", "gather", "arrive"]);
-    const gather = job.stages[1];
-    expect(gather?.kind === "gather" && gather.opponents).toEqual([{ type: "tree", count: 4 }, { type: "bandit", count: 2 }]);
+  it("is two trees with a bandit, a beat, and two trees with a bandit and a wolf: four trees in all", () => {
+    expect(job.stages).toEqual([
+      { kind: "gather", opponents: [{ type: "tree", count: 2 }, { type: "bandit", count: 1 }], timeLimitMs: 90_000 },
+      BEAT,
+      { kind: "gather", opponents: [{ type: "tree", count: 2 }, { type: "bandit", count: 1 }, { type: "wolf", count: 1 }], timeLimitMs: 180_000 },
+      { kind: "arrive" },
+    ]);
     expect(job.pay).toEqual([]);
   });
 

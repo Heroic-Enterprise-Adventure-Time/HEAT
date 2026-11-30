@@ -231,3 +231,28 @@ export const TWO_WOLVES_JOB: Job = {
 
 /** The game's content with the tests' two wolves in it. */
 export const TWO_WOLVES_CONTENT = contentWithJob(TWO_WOLVES_JOB);
+
+/**
+ * The timber job as it was before Issue-475, kept as the tests' own: a
+ * travel, a gather of two trees, a fight of one wolf and the arrival. The
+ * engine's rules of a gather carried into a fight, of a retreat among nodes
+ * and of a gather's time limit are tested on it, apart from the content's
+ * job, which changed shape.
+ */
+export const TREES_THEN_WOLF_JOB: Job = {
+  id: "test-trees-then-wolf",
+  name: "Test trees then wolf",
+  description: "Two trees and a wolf the engine's tests meet.",
+  location: STARTING_LOCATION,
+  stages: [
+    { kind: "travel", lengthMs: 4000 },
+    { kind: "gather", opponents: [{ type: "tree", count: 2 }], timeLimitMs: 90_000 },
+    { kind: "fight", opponents: [{ type: "wolf", count: 1 }], timeLimitMs: 60_000 },
+    { kind: "arrive" },
+  ],
+  pay: [{ material: "cloth", amount: 3 }],
+  bonusXp: 4,
+};
+
+/** The game's content with the tests' trees and wolf in it. */
+export const TREES_THEN_WOLF_CONTENT = contentWithJob(TREES_THEN_WOLF_JOB);

@@ -339,11 +339,11 @@ describe("what verifies an adventure", () => {
   it("settles with the timeline already stored, so the record and the replay agree", async () => {
     const p = player();
     const heroes = await putParty(p, ["fighter", "villager"]);
-    // The timber job, which opens with a travel: a retreat ordered at the
+    // The first job, which opens with a travel: a retreat ordered at the
     // start ends the run at the travel's end, paid nothing, and with no enemy
-    // down, no XP. The wolves job opens with a fight, where the retreat is
-    // rolled and a wolf can go down first (decision 0069).
-    const started = await start(p, heroes, version, timber.id);
+    // down, no XP. Every other job opens with a fight or a gather, where the
+    // retreat is rolled and an enemy can go down first (decision 0069).
+    const started = await start(p, heroes, version, sticks.id);
     // Stored first, as a submit that lost its transaction would have left it.
     const retreat = [{ kind: "party" as const, acceptedAtSimTime: 0, order: "retreat" as const }];
     const stored = replay(started.snapshot, started.seed, retreat);
@@ -392,8 +392,8 @@ describe("what dropped (decision 0058)", () => {
     const heroes = await putParty(p, ["villager", "villager"]);
     const started = await start(p, heroes, version, timber.id);
     const whole = replay(started.snapshot, started.seed, []).result;
-    // Ordered a moment before the last tree falls, so the stage's end makes the retreat certain: both trees are down, and the wolf is never met.
-    const at_ = must(whole.stages[1], "the gather stage").endedAtMs - 100;
+    // Ordered a moment before the last tree falls, in the second gather, so the stage's end makes the retreat certain: both trees are down, and the wolf is never met.
+    const at_ = must(whole.stages[2], "the second gather").endedAtMs - 100;
     const expected = replay(started.snapshot, started.seed, [{ kind: "party", acceptedAtSimTime: at_, order: "retreat" }]).result;
     expect(expected.outcome).toBe("retreat");
 
