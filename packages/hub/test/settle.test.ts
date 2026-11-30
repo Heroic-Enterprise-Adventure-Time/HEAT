@@ -339,10 +339,12 @@ describe("what verifies an adventure", () => {
   it("settles with the timeline already stored, so the record and the replay agree", async () => {
     const p = player();
     const heroes = await putParty(p, ["fighter", "villager"]);
-    const started = await start(p, heroes);
-    // A retreat ordered at the start: the run ends at the first stage's end,
-    // paid nothing, and with no enemy down, no XP. Stored first, as a submit
-    // that lost its transaction would have left it.
+    // The timber job, which opens with a travel: a retreat ordered at the
+    // start ends the run at the travel's end, paid nothing, and with no enemy
+    // down, no XP. The wolves job opens with a fight, where the retreat is
+    // rolled and a wolf can go down first (decision 0069).
+    const started = await start(p, heroes, version, timber.id);
+    // Stored first, as a submit that lost its transaction would have left it.
     const retreat = [{ kind: "party" as const, acceptedAtSimTime: 0, order: "retreat" as const }];
     const stored = replay(started.snapshot, started.seed, retreat);
     expect(stored.result.outcome).toBe("retreat");
