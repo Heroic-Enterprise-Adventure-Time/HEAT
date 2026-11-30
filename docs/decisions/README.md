@@ -93,5 +93,5 @@ The design and architecture documents say what is true now. They are edited as t
 | [0065](0065-a-dialog-over-the-pages-regions.md) | A dialog over the page's regions, and the result of an adventure in one | Decided, amended |
 | [0066](0066-lessons-that-point-and-the-handbook.md) | Lessons that point, accomplished by doing, and the Handbook that lists them | Decided, amended |
 | [0067](0067-a-sandbox-stacks-grant-of-resources.md) | A sandbox stack's grant of resources, a function that dev and prod do not have | Decided |
-| [0068](0068-data-migrations-shipped-with-the-code.md) | Data migrations shipped with the code, and the rename of ore and timber that proves them | Decided |
+| [0068](0068-data-migrations-shipped-with-the-code.md) | Data migrations shipped with the code, and the rename of ore and timber that proves them | Decided, amended |
 | [0069](0069-jobs-that-grow-harder-with-a-beat-between-stages.md) | Jobs of easier stages that grow harder, with a beat between them where a retreat is certain | Decided, amended |

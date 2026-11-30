@@ -38,7 +38,7 @@ resource "aws_apigatewayv2_authorizer" "jwt" {
 }
 
 resource "aws_apigatewayv2_integration" "function" {
-  for_each = local.functions
+  for_each = local.routed_functions
 
   api_id                 = aws_apigatewayv2_api.this.id
   integration_type       = "AWS_PROXY"
@@ -47,7 +47,7 @@ resource "aws_apigatewayv2_integration" "function" {
 }
 
 resource "aws_apigatewayv2_integration" "previous" {
-  for_each = local.functions
+  for_each = local.routed_functions
 
   api_id                 = aws_apigatewayv2_api.this.id
   integration_type       = "AWS_PROXY"
@@ -55,10 +55,15 @@ resource "aws_apigatewayv2_integration" "previous" {
   payload_format_version = "2.0"
 }
 
-# One route per manifest entry, flattened to a map keyed "METHOD /path".
+# One route per manifest entry, flattened to a map keyed "METHOD /path". A
+# function with no routes, the migrate function (decision 0068), has no
+# integration and no permission for the API to invoke it: only the pipeline
+# does, under the apply role.
 locals {
+  routed_functions = { for name, fn in local.functions : name => fn if length(fn.http) > 0 }
+
   routes = merge([
-    for name, fn in local.functions : {
+    for name, fn in local.routed_functions : {
       for route in fn.http : "${route.method} ${route.path}" => { function = name, alias = route.alias }
     }
   ]...)
@@ -75,7 +80,7 @@ resource "aws_apigatewayv2_route" "this" {
 }
 
 resource "aws_lambda_permission" "api" {
-  for_each = local.functions
+  for_each = local.routed_functions
 
   statement_id  = "AllowThisApi"
   action        = "lambda:InvokeFunction"
@@ -86,7 +91,7 @@ resource "aws_lambda_permission" "api" {
 }
 
 resource "aws_lambda_permission" "previous" {
-  for_each = local.functions
+  for_each = local.routed_functions
 
   statement_id  = "AllowThisApi"
   action        = "lambda:InvokeFunction"

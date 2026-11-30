@@ -8,7 +8,9 @@
  *
  * The player table, partitioned by player. Everything the owner asks for is
  * one item collection, read in one Query. Private: read only through the
- * hub, each field under the `self` scope but for the player's id.
+ * hub, each field under the `self` scope but for the player's id; the
+ * migrate function alone reads and writes it besides, and on a sandbox stack
+ * the playtest grant (decisions 0067 and 0068).
  *
  *   PLAYER#<id>    | PROFILE                           the player
  *   PLAYER#<id>    | AT#<location>#CAMP                hall and warehouse levels, the counts of active and living heroes
@@ -31,6 +33,12 @@
  *   PLAYER#<id>    | GRANT#<requestId>                 on a sandbox stack alone, a grant applied: its location and the
  *                                                       resources it asked for, none for a fill; written once, so a
  *                                                       request id is one grant, whatever it credited (decision 0067)
+ *
+ *   MIGRATIONS     | MIGRATION#<name>                  no player's: the journal of data migrations, one item per migration in
+ *                                                       packages/hub/src/migrations/list.ts, which the migrate function alone
+ *                                                       reads and writes; the versions that first and last ran it, its passes
+ *                                                       with what each scanned and changed, a checkpoint, and when it was
+ *                                                       completed (decision 0068). A migration that scans this table skips it
  *
  * The keys and their reasons are decision 0026; an unlock's are decision 0059. The spike's HOLDING#<material>
  * items in dev and prod are no longer read and are left in place.
@@ -77,6 +85,8 @@ export const TEMPLATES = {
   unlock: "UNLOCK#${unlock}",
   ledger: "LEDGER#${cause}#${entry}",
   grant: "GRANT#${requestId}",
+  migrationsPk: "MIGRATIONS",
+  migration: "MIGRATION#${name}",
   adventurePk: "ADVENTURE#${adventureId}",
   adventure: "RECORD",
   locationPk: "LOCATION#${location}",
