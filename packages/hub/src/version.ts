@@ -26,7 +26,8 @@ const PreviousVersionEnv = z.object({ HEAT_PREVIOUS_VERSION: z.optional(z.string
  * The version the previous alias runs (decision 0030), HEAT_PREVIOUS_VERSION,
  * which Terraform reads from the function at live when it plans the deploy;
  * undefined where it is empty, a previous deploy from before Issue-113.
- * Only a discard reads it.
+ * A discard reads it, and the migrate function, to decide when a migration
+ * is complete (decision 0068).
  */
 export function previousVersionFromEnv(env: NodeJS.ProcessEnv = process.env): string | undefined {
   const previous = parseEnv(PreviousVersionEnv, env).HEAT_PREVIOUS_VERSION;

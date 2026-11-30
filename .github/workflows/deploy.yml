@@ -369,6 +369,13 @@ jobs:
           out() { terraform -chdir="terraform/environment/$ROOT" output -raw "$1"; }
           sh scripts/publish-client.sh "$(out client_bucket)" client "/graphql" "$(out user_pool_id)" "$(out browser_client_id)" "$(out login_host)" "$(out password_sign_in)" "$(out app_version)"
 
+      # The environment's data migrations, after the apply and the client
+      # (decision 0068). The function is <name_prefix>-migrate
+      # (terraform/modules/environment/functions.tf). A failure fails the job.
+      - name: Run the data migrations
+        if: matrix.code
+        run: sh scripts/migrate.sh "$STACK-migrate"
+
       - name: Write the environment's URL to the job summary
         id: summary
         if: matrix.code

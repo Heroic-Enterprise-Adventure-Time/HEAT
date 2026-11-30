@@ -253,6 +253,13 @@ jobs:
           app_version="$(node scripts/sandbox.mjs output --issue "$ISSUE" -- -raw app_version)"
           sh scripts/publish-client.sh "$bucket" client "/graphql" "$pool_id" "$client_id" "$login_host" "$password_sign_in" "$app_version"
 
+      # The stack's data migrations, after the apply and the client, so that
+      # a failed one leaves a stack whose code and page are this commit's
+      # (decision 0068). The function is <name_prefix>-migrate
+      # (terraform/modules/environment/functions.tf). A failure fails the job.
+      - name: Run the data migrations
+        run: sh scripts/migrate.sh "$STACK-migrate"
+
       - name: Write the stack's URL to the job summary
         id: summary
         run: |
