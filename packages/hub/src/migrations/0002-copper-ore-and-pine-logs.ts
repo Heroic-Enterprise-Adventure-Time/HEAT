@@ -1,9 +1,13 @@
+import { setTimeout } from "node:timers/promises";
+
 import { TransactionCanceledException } from "@aws-sdk/client-dynamodb";
 import { GetCommand, ScanCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import * as z from "zod/mini";
 
 import { type FormerMaterial, MATERIAL_ALIASES, warehouseCapacity } from "@heat/engine";
 
+import { backoff } from "../conflict.js";
+import { logger } from "../observability.js";
 import type { Migration, MigrationContext } from "./migration.js";
 
 /**
@@ -22,8 +26,9 @@ import type { Migration, MigrationContext } from "./migration.js";
  * saying what was lost. A pass scans each key once, so a holding the previous
  * deploy credits again under its old id after this pass folded it is folded
  * by the next pass, under the next pass's number. A transaction cancelled
- * because something moved is read again and folded again, up to
- * `FOLD_ATTEMPTS` times.
+ * because something moved is read again and folded again after a backoff,
+ * as the hub runs a verb again (graphql.md, rule 18), up to `FOLD_ATTEMPTS`
+ * times, and each fold run again is a warning in the log.
  *
  * Only a camp's holdings move. A ledger entry, a settled result, a caravan's
  * cargo, a feed item, a stored timeline and a sandbox stack's grant record
@@ -91,6 +96,7 @@ async function fold(context: MigrationContext, pk: string, location: string, for
     const current = numberOf(currentItem, "balance");
     const warehouseLevel = numberOf(campItem, "warehouseLevel");
     const sum = (current ?? 0) + old;
+    // A camp with no camp item is read at warehouse level 1, as emptyCamp in src/db/repository.ts reads it; copied, because a migration is frozen.
     const balance = Math.min(sum, warehouseCapacity(warehouseLevel ?? 1));
     const lost = sum - balance;
     const ledgerEntry = `fold#${pass}#${location}#${material}`;
@@ -156,6 +162,8 @@ async function fold(context: MigrationContext, pk: string, location: string, for
       return true;
     } catch (e) {
       if (!moved(e) || attempt >= FOLD_ATTEMPTS) throw e;
+      logger.warn("fold moved; folding again", { migration: NAME, location, material, attempt });
+      await setTimeout(backoff(attempt));
     }
   }
 }
