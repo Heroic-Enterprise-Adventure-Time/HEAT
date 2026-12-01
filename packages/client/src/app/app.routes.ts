@@ -2,14 +2,7 @@ import { inject } from '@angular/core';
 import { type CanActivateFn, Router, type Routes } from '@angular/router';
 
 import { Camp } from './camp/camp';
-import { FacilityPanel } from './camp/panels/facility-panel';
 import { HallPanel } from './camp/panels/hall-panel';
-import { HeroCard } from './camp/panels/hero-card';
-import { JobBoardPanel } from './camp/panels/job-board-panel';
-import { JobPanel } from './camp/panels/job-panel';
-import { JobReplaysPanel } from './camp/panels/job-replays-panel';
-import { RecentPanel } from './camp/panels/recent-panel';
-import { SeenHeroCard } from './camp/panels/seen-hero-card';
 import { Home } from './home/home';
 import { Session } from './session';
 
@@ -49,15 +42,15 @@ export const routes: Routes = [
     children: [
       { path: '', redirectTo: 'heroes-hall', pathMatch: 'full' },
       { path: 'heroes-hall', component: HallPanel },
-      { path: 'heroes-hall/heroes/:hero', component: HeroCard },
-      { path: 'job-board', component: JobBoardPanel },
-      { path: 'job-board/recent', component: RecentPanel },
-      { path: 'job-board/jobs/:job', component: JobPanel },
-      { path: 'job-board/jobs/:job/replays', component: JobReplaysPanel },
-      { path: 'seen/:hero', component: SeenHeroCard },
-      { path: ':facility', component: FacilityPanel },
-      { path: ':facility/jobs/:job', component: JobPanel },
-      { path: ':facility/jobs/:job/replays', component: JobReplaysPanel },
+      { path: 'heroes-hall/heroes/:hero', loadComponent: () => import('./camp/panels/hero-card').then((m) => m.HeroCard) },
+      { path: 'job-board', loadComponent: () => import('./camp/panels/job-board-panel').then((m) => m.JobBoardPanel) },
+      { path: 'job-board/recent', loadComponent: () => import('./camp/panels/recent-panel').then((m) => m.RecentPanel) },
+      { path: 'job-board/jobs/:job', loadComponent: () => import('./camp/panels/job-panel').then((m) => m.JobPanel) },
+      { path: 'job-board/jobs/:job/replays', loadComponent: () => import('./camp/panels/job-replays-panel').then((m) => m.JobReplaysPanel) },
+      { path: 'seen/:hero', loadComponent: () => import('./camp/panels/seen-hero-card').then((m) => m.SeenHeroCard) },
+      { path: ':facility', loadComponent: () => import('./camp/panels/facility-panel').then((m) => m.FacilityPanel) },
+      { path: ':facility/jobs/:job', loadComponent: () => import('./camp/panels/job-panel').then((m) => m.JobPanel) },
+      { path: ':facility/jobs/:job/replays', loadComponent: () => import('./camp/panels/job-replays-panel').then((m) => m.JobReplaysPanel) },
     ],
   },
   // Loaded on first use, so the engine that plays it is a chunk of its own (Issue-15).
