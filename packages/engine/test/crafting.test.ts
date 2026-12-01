@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   batchOf,
+  bonusChance,
   type BuildingCamp,
+  CRAFT_TIERS,
   craftable,
   CRAFTING_TRAITS,
   craftingLevel,
@@ -17,6 +19,7 @@ import {
   location,
   LOCATIONS,
   MATERIALS,
+  MINI_GAMES,
   must,
   nextLevel,
   offersRecipe,
@@ -112,6 +115,20 @@ describe("the recipes", () => {
     }
   });
 
+  it("names a mini game, and gives every tier a whole chance in 100 at every level of its trait, never less for a better play or a higher level", () => {
+    for (const recipe of Object.values(RECIPES)) {
+      expect(MINI_GAMES, recipe.id).toContain(recipe.game);
+      expect(recipe.bonus.length, recipe.id).toBeGreaterThanOrEqual(recipe.traitLevel);
+      for (const [at, row] of recipe.bonus.entries()) {
+        const chances = CRAFT_TIERS.map((tier) => row[tier]);
+        for (const chance of chances) expect(Number.isInteger(chance) && chance >= 0 && chance <= 100, `${recipe.id} level ${at + 1}: ${chance}`).toBe(true);
+        expect(chances, `${recipe.id} level ${at + 1}`).toEqual(chances.toSorted((a, b) => a - b));
+        const below = recipe.bonus[at - 1];
+        if (below) for (const tier of CRAFT_TIERS) expect(row[tier], `${recipe.id} level ${at + 1} ${tier}`).toBeGreaterThanOrEqual(below[tier]);
+      }
+    }
+  });
+
   it("names a known unlock where it needs a discovery, and the first ones need none", () => {
     for (const recipe of Object.values(RECIPES)) {
       if (recipe.unlock !== undefined) expect(UNLOCK_IDS, recipe.id).toContain(recipe.unlock);
@@ -147,6 +164,20 @@ describe("the forge and smelting, by the first numbers (decision 0070)", () => {
     expect(craftingLevel("wizard", SMELT)).toBe(0);
     expect(craftingLevel("miner", { ...SMELT, traitLevel: 2 })).toBe(0);
     expect(UNIT_PROFILES.miner?.stats.traits).toContainEqual({ trait: "smelting", level: 1 });
+  });
+});
+
+describe("what a play buys, by the first numbers (decision 0070)", () => {
+  it("gives smelting 1 an extra ingot on no roll at standard, 10 in 100 at good and 20 at perfect, and smelting 2 on 10, 20 and 35", () => {
+    expect(CRAFT_TIERS.map((tier) => bonusChance(SMELT, 1, tier))).toEqual([0, 10, 20]);
+    expect(CRAFT_TIERS.map((tier) => bonusChance(SMELT, 2, tier))).toEqual([10, 20, 35]);
+  });
+
+  it("reads the last row for a level above it, and no chance for a hero who does not carry the trait", () => {
+    for (const tier of CRAFT_TIERS) {
+      expect(bonusChance(SMELT, SMELT.bonus.length + 3, tier), tier).toBe(bonusChance(SMELT, SMELT.bonus.length, tier));
+      expect(bonusChance(SMELT, 0, tier), tier).toBe(0);
+    }
   });
 });
 
