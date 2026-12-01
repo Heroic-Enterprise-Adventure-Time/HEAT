@@ -130,6 +130,8 @@ Tiers, 2026-11-27 (Issue-428). The loaded documents kept reaching their limits: 
 
 Rule 7, 2026-11-30 (Issue-491). The exception for a craft's input log was written with the hub's replay of a mini game (decision 0070's second amendment). A craft's record keeps the tier the log was played to and not the log, so a repeat has no log to be compared with. Keeping the log, up to 900 numbers on every craft's record, for a comparison that could refuse a repeat and change nothing else, was the other shape and was not taken; the shape was put to the owner when the issue's was agreed that day.
 
+Rule 10, 2026-11-30 (Issue-491). The sentence on a craft's request id came from the review of PR-497, as a candidate rule the owner accepted. The rule said that the hub draws the seed and that the client sends no randomness, and the smelting mini game is seeded by the request id, which the client makes: it is both an id and a seed. Decision 0070 decides it and `docs/architecture/adventure-loop.md`, "What verification proves", explains why it is safe, but the rule a session writing the next mini game reads did not name the exception, as rule 7 names the input log.
+
 ## terraform.md
 
 The document. Written on 2026-10-24 (Issue-145) from the roots and modules on `main`.

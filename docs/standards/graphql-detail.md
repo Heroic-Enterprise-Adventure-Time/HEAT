@@ -14,7 +14,7 @@ Lint `naming-convention` holds types `PascalCase`, fields and arguments `camelCa
 
 ## Rule 4: the enums
 
-An identifier the hub issues stays `ID`; `UUID` is for one the client makes. The hub's own enums are `HeroStatus` and `AdventureStatus`; the engine's are `UnitType`, `Material`, `Trait`, which was `GatheringTrait` until a unit's list carried crafting traits too (Issue-490), `FacilityKind`, `AdventureOutcome`, `StageKind`, `StageEnding` and `Unlock`. The enum definition maps the wire's spelling to the engine's, so that nothing past `game.ts` in the client sees a wire value.
+An identifier the hub issues stays `ID`; `UUID` is for one the client makes. The hub's own enums are `HeroStatus` and `AdventureStatus`; the engine's are `UnitType`, `Material`, `Trait`, which was `GatheringTrait` until a unit's list carried crafting traits too (Issue-490), `FacilityKind`, `AdventureOutcome`, `StageKind`, `StageEnding`, `Unlock` and `CraftTier`, what a play of a mini game came to (Issue-491). The enum definition maps the wire's spelling to the engine's, so that nothing past `game.ts` in the client sees a wire value.
 
 ## Rules 6 to 9: results, repeats and races
 
