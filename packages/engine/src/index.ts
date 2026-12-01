@@ -11,9 +11,11 @@
  * declares the union (typescript.md, rule 18), and its order is the order a
  * result lists what came home. Hide was the first resource nothing cost
  * (Issue-340, decision 0058) until the knight (Issue-356); stone is the first
- * that no party gathers below a trait's second level (decision 0059).
+ * that no party gathers below a trait's second level (decision 0059). Copper
+ * ingots are the first that is made and not brought home (decision 0070,
+ * Issue-490), and pay for nothing until Issue-492.
  */
-export const MATERIALS = ["pine-logs", "copper-ore", "cloth", "hide", "stone"] as const;
+export const MATERIALS = ["pine-logs", "copper-ore", "cloth", "hide", "stone", "copper-ingots"] as const;
 export type Material = (typeof MATERIALS)[number];
 
 /**
@@ -52,6 +54,7 @@ export interface Reward {
 }
 
 export * from "./content.js";
+export * from "./crafting.js";
 export * from "./battle/index.js";
 export * from "./adventure/index.js";
 export * from "./action-art.js";

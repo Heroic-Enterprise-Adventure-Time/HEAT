@@ -6,14 +6,14 @@ import { constantCase } from "es-toolkit";
 import { type GraphQLSchema, isInputObjectType, isObjectType } from "graphql";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { CART_CAPACITY, HALL_CAPACITY, location, MAX_PARTY, must, UNLOCK_IDS } from "@heat/engine";
+import { CART_CAPACITY, HALL_CAPACITY, location, MAX_PARTY, must, UNLOCK_IDS, WAREHOUSE_CAPACITY, warehouseCapacity } from "@heat/engine";
 
 import type { Tables } from "../src/db/client.js";
 import { Repository } from "../src/db/repository.js";
 import { schema } from "../src/schema/schema.js";
 import { MAX_ABILITY_ID, MAX_OVERRIDES } from "../src/submit.js";
 import { type Checked, refusing } from "./checks.js";
-import { connected, emptyResult, player, putRecentAdventure, putSettledAdventure, putUnlock, recentAdventure, settledAdventure } from "./data.js";
+import { build, connected, emptyResult, player, putParty, putRecentAdventure, putSettledAdventure, putUnlock, recentAdventure, settledAdventure, stock } from "./data.js";
 import { event, type Handler, loadHandler } from "./event.js";
 import { locationKeys } from "./keys.js";
 
@@ -114,6 +114,14 @@ const RETIRE = `mutation($id: ID!) {
     ... on RetireHeroSuccess { hero { id status retiredAt } }
   }
 }` as Query<{ retireHero: Result<"hero", { id: string; status: string; retiredAt: string | null }> }>;
+const CRAFT = `mutation($requestId: UUID!, $heroId: ID!, $count: PositiveInt!) {
+  craftRecipe(input: { requestId: $requestId, location: "millbrook", recipe: "smelt-copper", heroId: $heroId, count: $count }) {
+    __typename
+    ... on CraftRecipeSuccess { craft { id location recipe heroId count made { material amount } madeAt camp { location } } }
+    ... on WarehouseFull { material amount room }
+    ... on Error { message }
+  }
+}` as Query<{ craftRecipe: Result<"craft", { id: string; madeAt: string }> }>;
 
 describe("authorization at the field level", () => {
   it("serves public fields to anyone and private fields only to the owner", async () => {
@@ -215,6 +223,43 @@ describe("the camp through the graph", () => {
     const refused = await gql(recruit, { id: randomUUID(), unitType: constantCase(high.unitType) }, player());
     expect(refused.errors).toBeUndefined();
     expect(refused.data?.recruitHero).toEqual({ __typename: "HallLevel", level: high.hallLevel, message: `a ${high.unitType} needs a level ${high.hallLevel} hall` });
+  });
+
+  it("crafts a batch at the forge, answers its repeat in any case of the ids with the same craft, and a craft with no room as WarehouseFull", async () => {
+    const p = player();
+    const [miner] = await putParty(db, tables, p, ["miner"], "millbrook");
+    const heroId = must(miner, "the miner").id;
+    await build(repo, p, "millbrook", "forge");
+    await stock(repo, p, "millbrook", { "copper-ore": 30, "copper-ingots": warehouseCapacity(1) - 2 });
+
+    const requestId = randomUUID();
+    const made = await gql(CRAFT, { requestId, heroId, count: 2 }, p);
+    expect(made.errors).toBeUndefined();
+    expect(made.data?.craftRecipe).toEqual({
+      __typename: "CraftRecipeSuccess",
+      craft: { id: requestId, location: "millbrook", recipe: "smelt-copper", heroId, count: 2, made: { material: "COPPER_INGOTS", amount: 2 }, madeAt: expect.any(String) as unknown, camp: { location: "millbrook" } },
+    });
+    const again = await gql(CRAFT, { requestId: requestId.toUpperCase(), heroId: heroId.toUpperCase(), count: 2 }, p);
+    expect(again.data?.craftRecipe).toEqual(made.data?.craftRecipe);
+    expect((await repo.holdings(p, "millbrook")).find((h) => h.material === "copper-ore")?.balance).toBe(20);
+
+    // The refusal is data, with what the craft makes and the room there is.
+    const full = await gql(CRAFT, { requestId: randomUUID(), heroId, count: 1 }, p);
+    expect(full.errors).toBeUndefined();
+    expect(full.data?.craftRecipe).toEqual({
+      __typename: "WarehouseFull",
+      message: "The warehouse is short of room for copper ingots: this makes 1, and it has room for 0.",
+      material: "COPPER_INGOTS",
+      amount: 1,
+      room: 0,
+    });
+
+    // Another player's hero is not said to exist, and a caller with no token crafts nothing.
+    const theirs = await gql(CRAFT, { requestId: randomUUID(), heroId, count: 1 }, player());
+    expect(theirs.data?.craftRecipe).toBeNull();
+    expect(theirs.errors?.[0]?.extensions?.["code"]).toBe("BAD_USER_INPUT");
+    const anonymous = await gql(CRAFT, { requestId: randomUUID(), heroId, count: 1 });
+    expect(anonymous.errors?.[0]?.extensions?.["code"]).toBe("UNAUTHENTICATED");
   });
 
   it("retires the villager, which frees the next villager", async () => {
@@ -489,6 +534,7 @@ describe("the adventure loop through the graph", () => {
     const hero = randomUUID();
     const largest = Math.max(...CART_CAPACITY);
     const largestHall = Math.max(...HALL_CAPACITY);
+    const largestWarehouse = Math.max(...WAREHOUSE_CAPACITY);
     const PARTY_SIZE = `a party is 1 to ${MAX_PARTY} heroes`;
     const NOT_A_UUID = `${randomUUID()}}`;
 
@@ -503,6 +549,9 @@ describe("the adventure loop through the graph", () => {
      * fails here until it has a case.
      */
     const CHECKS: Record<string, readonly Case[]> = {
+      "CraftRecipeInput.count": [["more than the largest warehouse holds", CRAFT, { requestId: randomUUID(), heroId: hero, count: largestWarehouse + 1 }, `a craft makes at most ${largestWarehouse} at once`]],
+      "CraftRecipeInput.heroId": [],
+      "CraftRecipeInput.requestId": [["what the scalar lets through as a UUID", CRAFT, { requestId: NOT_A_UUID, heroId: hero, count: 1 }, "a request id is a UUID"]],
       "OverrideInput.abilityId": [["an ability id of too many characters", ANY_LOG, { log: [{ ...unitEntry, abilityId: "a".repeat(MAX_ABILITY_ID + 1) }] }, `an ability id is at most ${MAX_ABILITY_ID} characters`]],
       "Query.heroesSeenAt(location)": [["a location the content does not hold", AT("heroesSeenAt"), { location: "nowhere" }, "no location nowhere"]],
       "Query.recentAdventuresAt(location)": [["a location the content does not hold", AT("recentAdventuresAt"), { location: "nowhere" }, "no location nowhere"]],

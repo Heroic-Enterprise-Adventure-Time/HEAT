@@ -122,8 +122,8 @@ export function jobAt(locationId: string, jobId: string): Job | undefined {
   return job?.location === locationId ? job : undefined;
 }
 
-/** Why a hero cannot set out from the location, or nothing if it can. */
-function heroRefusal(hero: Hero, locationId: string): Refusal | undefined {
+/** Why a hero cannot set out from the location, or craft there, or nothing if it can. */
+export function heroRefusal(hero: Hero, locationId: string): Refusal | undefined {
   if (hero.status === "DEAD") return new HeroDead(`${hero.name} is dead`, hero.id);
   if (hero.status === "RETIRED") return new HeroRetired(`${hero.name} has retired`, hero.id);
   if (hero.location !== locationId) return new HeroNotHere(`${hero.name} is not at this camp`, hero.id);

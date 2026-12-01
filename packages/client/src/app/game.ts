@@ -13,24 +13,32 @@ import {
   type AdventureTimeline,
   buildRefusal,
   cartCapacity,
+  craftable,
+  craftingLevel,
+  type CraftingTrait,
+  craftRefusal,
   currentMaterial,
   FACILITY_KINDS,
   type FacilityKind,
-  GATHERING_TRAITS,
   hallCapacity,
   jobFacilityLevel,
   jobsPostedBy,
+  knowsRecipe,
   location,
   type Material,
   materialName,
   MATERIALS,
   must,
   nextLevel,
+  type Recipe,
+  type RecipeId,
+  recipesOfferedBy,
   recruitCost,
   recruitRefusal,
   STAGE_ENDINGS,
   STAGE_KINDS,
   STARTING_LOCATION,
+  TRAITS,
   UNIT_TYPES,
   type UnitType,
   UNLOCK_IDS,
@@ -42,6 +50,8 @@ import {
   BuildFacilityDocument,
   type BuildFacilityMutation,
   type CampFieldsFragment,
+  CraftRecipeDocument,
+  type CraftRecipeMutation,
   DiscardAdventureDocument,
   HeroesSeenAtDocument,
   type HeroFieldsFragment,
@@ -66,10 +76,10 @@ import {
   SubmitAdventureDocument,
   type AdventureOutcome as WireAdventureOutcome,
   type FacilityKind as WireFacilityKind,
-  type GatheringTrait as WireGatheringTrait,
   type Material as WireMaterial,
   type StageEnding as WireStageEnding,
   type StageKind as WireStageKind,
+  type Trait as WireTrait,
   type UnitType as WireUnitType,
   type Unlock as WireUnlock,
 } from './graphql/generated/graphql';
@@ -82,12 +92,12 @@ import { Session } from './session';
  * `graphql/generated/`): the same shape, with the engine's closed sets read
  * back from the schema's UPPER_CASE enum values into the engine's own
  * (`VILLAGER` is `villager`; docs/standards/graphql.md, rule 4). A unit
- * type, a material, a gathering trait, a stage's kind and its ending, and an unlock are `string`, because a
+ * type, a material, a trait, a stage's kind and its ending, and an unlock are `string`, because a
  * value this client's engine lacks passes through (`engineValues`); a
  * facility kind and an outcome keep the engine's type, which the pages
  * switch on. Nothing past this file sees a wire value.
  */
-type Engine<T> = T extends WireUnitType | WireMaterial | WireGatheringTrait | WireStageKind | WireStageEnding | WireUnlock
+type Engine<T> = T extends WireUnitType | WireMaterial | WireTrait | WireStageKind | WireStageEnding | WireUnlock
   ? string
   : T extends WireFacilityKind
     ? FacilityKind
@@ -137,6 +147,7 @@ export type RecruitRefusal = RefusalOf<RecruitHeroMutation['recruitHero']>;
 export type BuildRefusal = RefusalOf<BuildFacilityMutation['buildFacility']>;
 export type RetireRefusal = RefusalOf<RetireHeroMutation['retireHero']>;
 export type StartRefusal = RefusalOf<StartAdventureMutation['startAdventure']>;
+export type CraftRefusal = RefusalOf<CraftRecipeMutation['craftRecipe']>;
 
 /**
  * An adventure just ended, kept until the player leaves its result: the
@@ -185,7 +196,7 @@ const materialValue = engineValues(MATERIALS);
  * (decision 0068, Issue-471).
  */
 const material = (name: string): Material => currentMaterial(materialValue(name));
-const gatheringTrait = engineValues(GATHERING_TRAITS);
+const trait = engineValues(TRAITS);
 const facilityKind = engineValues(FACILITY_KINDS);
 const outcome = engineValues(ADVENTURE_OUTCOMES);
 const stageKind = engineValues(STAGE_KINDS);
@@ -218,7 +229,7 @@ function adventureFromWire(adventure: AdventureFieldsFragment): AdventureView {
     caravan: adventure.caravan ? { ...adventure.caravan, cargo: materials(adventure.caravan.cargo) } : null,
     snapshot: {
       ...adventure.snapshot,
-      heroes: adventure.snapshot.heroes.map((h) => ({ ...h, unitType: unitType(h.unitType), stats: { ...h.stats, traits: h.stats.traits.map((t) => ({ ...t, trait: gatheringTrait(t.trait) })) } })),
+      heroes: adventure.snapshot.heroes.map((h) => ({ ...h, unitType: unitType(h.unitType), stats: { ...h.stats, traits: h.stats.traits.map((t) => ({ ...t, trait: trait(t.trait) })) } })),
     },
   };
 }
@@ -400,11 +411,80 @@ export function upgradeOffer(camp: CampView, kind: FacilityKind): UpgradeOffer |
   return { kind, level: next.level, gives, cost, reason };
 }
 
+/** A hero at the camp who can craft a recipe, and their level in its trait. */
+export interface Crafter {
+  readonly hero: HeroView;
+  readonly level: number;
+}
+
+/**
+ * A recipe a facility of the camp offers (Issue-490): what one of it takes
+ * beside the camp's balance, what it makes beside the room the warehouse has
+ * left, who at the camp can craft it, the most the camp can craft at once
+ * now, and why it cannot craft even one, or null when it can.
+ */
+export interface RecipeOffer {
+  readonly id: RecipeId;
+  readonly name: string;
+  readonly takes: readonly { readonly material: Material; readonly amount: number; readonly balance: number }[];
+  readonly makes: { readonly material: Material; readonly amount: number; readonly room: number };
+  /** The crafting trait the recipe needs of its hero, and at what level. */
+  readonly trait: CraftingTrait;
+  readonly traitLevel: number;
+  /** The heroes at the camp who can craft it, the best at its trait first. */
+  readonly crafters: readonly Crafter[];
+  /** What the count stops at: the facility's batch, what the stock pays for and what the warehouse has room for (`craftable`). */
+  readonly most: number;
+  readonly reason: string | null;
+}
+
+/** What a craft made, as the hub answered it. */
+export type MadeView = Engine<Extract<NonNullable<CraftRecipeMutation['craftRecipe']>, { readonly __typename: 'CraftRecipeSuccess' }>['craft']['made']>;
+
+/** The heroes who can craft the recipe, the best at its trait first; among equals, in the camp's order. */
+function craftersOf(recipe: Recipe, heroes: readonly HeroView[]): Crafter[] {
+  return heroes
+    .map((hero) => ({ hero, level: craftingLevel(hero.unitType as UnitType, recipe) }))
+    .filter((crafter) => crafter.level > 0)
+    .sort((a, b) => b.level - a.level);
+}
+
+/**
+ * The recipes one of a camp's facilities offers a player who holds these
+ * unlocks, each as the panel shows it, by the hub's rules (`craftRefusal`
+ * and `craftingLevel`, which the hub checks too). The heroes are the ones
+ * free to craft: alive, at the camp and on no adventure. The reason is the
+ * hub's order: the facility's level, then the hero, then the stock and the
+ * room.
+ */
+export function recipeOffers(camp: CampView, kind: FacilityKind, heroes: readonly HeroView[], unlocks: ReadonlySet<string>): RecipeOffer[] {
+  const building = { levels: Object.fromEntries(camp.facilities.map((f) => [f.kind, f.level])), holdings: camp.holdings };
+  const balance = (material: Material) => camp.holdings.find((h) => h.material === material)?.balance ?? 0;
+  return recipesOfferedBy(kind)
+    .filter((recipe) => knowsRecipe(unlocks, recipe))
+    .map((recipe) => {
+      const crafters = craftersOf(recipe, heroes);
+      const refusal = craftRefusal(building, recipe, 1);
+      const nobody = crafters.length === 0 ? `No hero here knows ${recipe.trait} at level ${recipe.traitLevel}.` : null;
+      return {
+        id: recipe.id,
+        name: recipe.name,
+        takes: recipe.takes.map(({ material, amount }) => ({ material, amount, balance: balance(material) })),
+        makes: { ...recipe.makes, room: Math.max(0, camp.resourceCapacity - balance(recipe.makes.material)) },
+        trait: recipe.trait,
+        traitLevel: recipe.traitLevel,
+        crafters,
+        most: craftable(building, recipe),
+        reason: refusal?.code === 'REQUIRES' ? refusal.message : (nobody ?? refusal?.message ?? null),
+      };
+    });
+}
+
 /**
  * The signed-in player's game: their camps, their heroes and the open
  * adventure, watched through Apollo from the moment they sign in, and what
- * they can do yet: recruit a hero, retire one, build a facility and start a
- * job from the job board. Joining comes first, because the profile is made
+ * they can do yet: recruit a hero, retire one, build a facility, craft a
+ * recipe and start a job from the job board. Joining comes first, because the profile is made
  * on first sign-in (joinGame, Issue-81), and the player's query follows it.
  * Beside them, a few of other players' heroes seen at the camp's location,
  * read again when the player signs in or changes camps, not after each
@@ -540,6 +620,23 @@ export class Game {
   }
 
   /**
+   * The camp's living heroes who are on no adventure, the ones a craft is
+   * given to: the open adventure's party and its riders are away until it
+   * ends, and the hub refuses them with HeroAdventuring.
+   */
+  readonly freeHere = computed(() => {
+    const open = this.adventure();
+    const away = new Set([...(open?.snapshot.heroes ?? []), ...(open?.caravan?.riders ?? [])].map((h) => h.heroId));
+    return this.livingHere().filter((h) => !away.has(h.id));
+  });
+
+  /** The recipes one of the camp on screen's facilities offers the player, or none before the camp is read (`recipeOffers`). */
+  recipes(kind: FacilityKind): readonly RecipeOffer[] {
+    const camp = this.camp();
+    return camp ? recipeOffers(camp, kind, this.freeHere(), new Set((this.player()?.unlocks ?? []).map((held) => held.unlock))) : [];
+  }
+
+  /**
    * Recruits a hero of the unit type at the camp on screen, with a fresh
    * request id; the hub draws its name and look, and debits its cost. Answers the new hero, or
    * throws the hub's refusal, a `Refusal` named by its type, for the hall to
@@ -567,6 +664,24 @@ export class Game {
       const input = { location: this.location(), kind: wireFacilityKind(kind), level };
       const data = await this.mutate(BuildFacilityDocument, { input });
       answered(must(data.buildFacility, 'buildFacility'), 'BuildFacilitySuccess');
+    } finally {
+      await this.reload();
+    }
+  }
+
+  /**
+   * Crafts a batch of a recipe at the camp on screen, by one of its heroes,
+   * with a fresh request id. Answers what was made, or throws the hub's
+   * refusal, a `Refusal` named by its type, for the recipe to show in place.
+   * The player is read again either way, since a refusal means the view was
+   * stale.
+   */
+  async craft(recipe: RecipeId, heroId: string, count: number): Promise<MadeView> {
+    try {
+      const input = { requestId: crypto.randomUUID(), location: this.location(), recipe, heroId, count };
+      const data = await this.mutate(CraftRecipeDocument, { input });
+      const { made } = answered(must(data.craftRecipe, 'craftRecipe'), 'CraftRecipeSuccess').craft;
+      return { ...made, material: material(made.material) };
     } finally {
       await this.reload();
     }

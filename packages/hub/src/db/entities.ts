@@ -7,7 +7,7 @@ import type { RecentAdventure, RecentHero } from "../recent.js";
 import type { Sighting } from "../seen.js";
 import type { Tables } from "./client.js";
 import { GSI1, ITEM_VERSION, KEY, TEMPLATES } from "./keys.js";
-import type { AdventureRecord, Caravan, EarnedUnlock, Hero, OpenAdventure, Player, SettledResult } from "./repository.js";
+import type { AdventureRecord, Caravan, CraftRecord, EarnedUnlock, Hero, OpenAdventure, Player, SettledResult } from "./repository.js";
 import { ADVENTURE_STATUSES, HERO_STATUSES } from "./statuses.js";
 
 /**
@@ -204,6 +204,36 @@ export function createService(client: DynamoDBDocumentClient, tables: Tables) {
     onPlayer,
   );
   /**
+   * A craft (decision 0070): where, which recipe, by which hero, how many, and
+   * what it made, stored whole as a grant's resources are. It is the craft's
+   * own record, written first in its transaction, so that a request id is one
+   * craft, a repeat is answered from it, and a reuse with other input is told
+   * from a repeat. The recipe is the id as written: a later deploy may not
+   * know it. The tier the mini game earned joins it with Issue-491.
+   */
+  const craft = new Entity(
+    {
+      model: { entity: "craft", service, version },
+      attributes: {
+        playerId,
+        requestId: text,
+        location: text,
+        recipe: text,
+        heroId: text,
+        count,
+        made: { type: CustomAttributeType<Reward>("any"), required: true },
+        madeAt: text,
+      },
+      indexes: {
+        primary: {
+          pk: playerPk,
+          sk: { field: KEY.sk, composite: ["requestId"], template: TEMPLATES.craft, casing: "none" },
+        },
+      },
+    },
+    onPlayer,
+  );
+  /**
    * The snapshot and the result are stored whole, typed from the engine's and
    * the settlement's own types: a `map` would state them a second time, and
    * drops a nested field it does not declare, on a write and on a read.
@@ -303,7 +333,7 @@ export function createService(client: DynamoDBDocumentClient, tables: Tables) {
     },
     onLocation,
   );
-  return new Service({ adventure, camp, facility, grant, hero, holding, ledger, open, profile, recent, sighting, unlock }, { client });
+  return new Service({ adventure, camp, craft, facility, grant, hero, holding, ledger, open, profile, recent, sighting, unlock }, { client });
 }
 
 export type HeatService = ReturnType<typeof createService>;
@@ -316,6 +346,7 @@ export type HeatService = ReturnType<typeof createService>;
 type NothingUndeclared<Undeclared extends never> = Undeclared;
 export type EntitiesCoverTheirItems = [
   NothingUndeclared<Exclude<keyof AdventureRecord, keyof EntityItem<HeatService["entities"]["adventure"]>>>,
+  NothingUndeclared<Exclude<keyof CraftRecord, keyof EntityItem<HeatService["entities"]["craft"]>>>,
   NothingUndeclared<Exclude<keyof Hero, keyof EntityItem<HeatService["entities"]["hero"]>>>,
   NothingUndeclared<Exclude<keyof OpenAdventure, keyof EntityItem<HeatService["entities"]["open"]>>>,
   NothingUndeclared<Exclude<keyof Player, keyof EntityItem<HeatService["entities"]["profile"]>>>,

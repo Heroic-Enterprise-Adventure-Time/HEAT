@@ -133,8 +133,8 @@ describe("static content", () => {
     expect(location(STARTING_LOCATION)?.sharedFacilities).toEqual(["job-board"]);
   });
 
-  it("lets a Millbrook camp build a mine, a lumber camp and a caravan hub, none of them already standing", () => {
-    expect(location(STARTING_LOCATION)?.buildableFacilities).toEqual(["mine", "lumber-camp", "caravan-hub"]);
+  it("lets a Millbrook camp build a mine, a lumber camp, a caravan hub and a forge, none of them already standing", () => {
+    expect(location(STARTING_LOCATION)?.buildableFacilities).toEqual(["mine", "lumber-camp", "caravan-hub", "forge"]);
     for (const l of LOCATIONS) {
       for (const kind of l.buildableFacilities) {
         expect(l.ownFacilities).not.toContain(kind);

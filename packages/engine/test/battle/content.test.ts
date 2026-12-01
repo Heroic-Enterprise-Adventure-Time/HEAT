@@ -66,10 +66,10 @@ describe("The battle's content", () => {
     }
   });
 
-  it("has the first traits: the villager cuts wood and mines at level 1 and cannot skin, a specialist carries its own trait alone at level 2, the ranger skins at level 1, and the fighter and a monster carry none (decision 0058, Issue-340)", () => {
+  it("has the first traits: the villager cuts wood and mines at level 1 and cannot skin, a specialist carries its own gathering trait alone at level 2, the miner smelting at level 1 beside it (decision 0070, Issue-490), the ranger skins at level 1, and the fighter and a monster carry none (decision 0058, Issue-340)", () => {
     expect(must(UNIT_PROFILES.villager, "the villager").stats.traits).toEqual([{ trait: "woodcutting", level: 1 }, { trait: "mining", level: 1 }]);
     expect(must(UNIT_PROFILES.lumberjack, "the lumberjack").stats.traits).toEqual([{ trait: "woodcutting", level: 2 }]);
-    expect(must(UNIT_PROFILES.miner, "the miner").stats.traits).toEqual([{ trait: "mining", level: 2 }]);
+    expect(must(UNIT_PROFILES.miner, "the miner").stats.traits).toEqual([{ trait: "mining", level: 2 }, { trait: "smelting", level: 1 }]);
     expect(must(UNIT_PROFILES.ranger, "the ranger").stats.traits).toEqual([{ trait: "skinning", level: 1 }]);
     for (const profile of [must(UNIT_PROFILES.fighter, "the fighter"), ...Object.values(MONSTERS)]) expect(profile.stats.traits).toEqual([]);
     // Hide is the first drop a party gets nothing of without its carrier: the ranger is the only one.

@@ -212,6 +212,75 @@ type Conflict implements Error {
 }
 
 """
+A craft made (decision 0070): one batch of a recipe, by one hero, at the standard result. The caller's own, answered by the mutation that made it.
+"""
+type Craft {
+  """The camp as it is now, with what the craft took and made."""
+  camp: Camp!
+
+  """How many of the recipe the batch was."""
+  count: Int!
+
+  """The hero who crafted."""
+  heroId: ID!
+
+  """The request's id, which names the craft."""
+  id: ID!
+
+  """The camp's location."""
+  location: ID!
+
+  """
+  What went into the camp's warehouse, all of it: a craft is never cut short.
+  """
+  made: Reward!
+  madeAt: DateTime!
+
+  """The recipe's id in the static content."""
+  recipe: ID!
+}
+
+"""
+Which recipe to craft, where, by whom and how many, and the request's id.
+"""
+input CraftRecipeInput {
+  """
+  How many to make at once: at most what the facility's level crafts in one batch, and never more than 400, which the warehouse at its highest level holds of a resource.
+  """
+  count: PositiveInt!
+
+  """
+  One of the player's heroes at that camp, whose unit type carries the recipe's trait at its level.
+  """
+  heroId: ID!
+
+  """The camp's location, whose facility offers the recipe."""
+  location: ID!
+
+  """
+  A recipe of the static content that a facility of the location offers and the player knows.
+  """
+  recipe: ID!
+
+  """
+  A UUID the client makes, which names the craft; a repeat answers the craft already made.
+  """
+  requestId: UUID!
+}
+
+"""
+What craftRecipe answers: CraftRecipeSuccess, or one of the refusals the union lists, each an Error.
+"""
+union CraftRecipeResult = Conflict | CraftRecipeSuccess | HeroAdventuring | HeroDead | HeroNotHere | HeroRetired | InsufficientResources | Requires | WarehouseFull
+
+"""
+The mutation did its work: the craft made, or already made by this request.
+"""
+type CraftRecipeSuccess {
+  craft: Craft!
+}
+
+"""
 A date-time string at UTC, such as 2007-12-03T10:15:30Z, compliant with the `date-time` format outlined in section 5.6 of the RFC 3339 profile of the ISO 8601 standard for representation of dates and times using the Gregorian calendar.
 """
 scalar DateTime
@@ -267,6 +336,7 @@ A camp's own facilities, the engine's `FacilityKind`, those every camp has and t
 """
 enum FacilityKind {
   CARAVAN_HUB
+  FORGE
   HEROES_HALL
   JOB_BOARD
   LUMBER_CAMP
@@ -279,15 +349,6 @@ enum FacilityKind {
 type FacilityLevel {
   kind: FacilityKind!
   level: Int!
-}
-
-"""
-The gathering traits, the engine's `GatheringTrait`, each named for its craft: what a party must carry for an enemy's drop to fall to it.
-"""
-enum GatheringTrait {
-  MINING
-  SKINNING
-  WOODCUTTING
 }
 
 """The heroes hall holds no more active heroes at its level."""
@@ -434,6 +495,7 @@ type JoinGameSuccess {
 """The resources, the engine's `Material`: there is no currency."""
 enum Material {
   CLOTH
+  COPPER_INGOTS
   COPPER_ORE
   HIDE
   PINE_LOGS
@@ -447,13 +509,18 @@ type MaxLevel implements Error {
 }
 
 """
-What a signed-in player does: joins the game, recruits and retires heroes, builds a facility, and starts, submits and discards an adventure.
+What a signed-in player does: joins the game, recruits and retires heroes, builds a facility, crafts a recipe, and starts, submits and discards an adventure.
 """
 type Mutation {
   """
   Builds the next level of one of the camp's own facilities, at once, paid in resources from the camp's holdings, and answers the camp. The client names the level it is building, so a repeat finds it built and is answered with the camp, charging nothing. Refused with MaxLevel, Requires, InsufficientResources or Conflict; a camp or facility the player has none of, or a level that is not the next, is BAD_USER_INPUT.
   """
   buildFacility(input: BuildFacilityInput!): BuildFacilityResult
+
+  """
+  Crafts a batch of a recipe at the facility of the player's camp that offers it, by one of the player's heroes there, at once and at the standard result: what the batch takes leaves the camp's holdings and what it makes goes into them. The client names the request, so a repeat makes nothing and is answered with the craft already made; the request id with another location, recipe, hero or count is BAD_USER_INPUT. Refused with Requires while the facility is not built to the level that crafts the count, HeroDead, HeroRetired, HeroNotHere or HeroAdventuring for the hero, InsufficientResources, WarehouseFull when what it makes does not fit under the warehouse's cap, or Conflict; a location the player has no camp at, a recipe the location does not offer or the player does not know, a count no level of the facility crafts at once, a hero that is not the player's or one whose unit type does not carry the recipe's trait at its level, is BAD_USER_INPUT.
+  """
+  craftRecipe(input: CraftRecipeInput!): CraftRecipeResult
 
   """
   Discards the caller's open adventure when no deploy can verify it any more: its party comes home and nothing is credited. A discarded adventure answers as it is. Refused with AdventureVerifiable while this deploy or the previous one could still verify it, AdventureSettled, or Conflict; an adventure that is not the player's is BAD_USER_INPUT.
@@ -832,14 +899,24 @@ type SubmitAdventureSuccess {
 }
 
 """
-One gathering trait a unit carries and its level in it, the engine's `TraitLevel`.
+The traits a unit may carry, the engine's `Trait`, each named for its craft: a gathering trait is what a party must carry for an enemy's drop to fall to it, and a crafting trait, SMELTING, is what a hero must carry to craft a recipe that needs it.
+"""
+enum Trait {
+  MINING
+  SKINNING
+  SMELTING
+  WOODCUTTING
+}
+
+"""
+One trait a unit carries, gathering or crafting, and its level in it, the engine's `TraitLevel`.
 """
 type TraitLevel {
   """
-  A whole number from 1. When an enemy goes down, the highest level of its drop's trait among the heroes standing says how much of the drop falls.
+  A whole number from 1. When an enemy goes down, the highest level of its drop's trait among the heroes standing says how much of the drop falls. A recipe is crafted by a hero who carries its trait at its level or above.
   """
   level: Int!
-  trait: GatheringTrait!
+  trait: Trait!
 }
 
 """
@@ -856,7 +933,7 @@ type UnitStats {
   speed: Int!
 
   """
-  The unit's gathering traits, one entry a trait at most; a trait with no entry is not carried, and a party with no carrier of a drop's trait gets none of that drop.
+  The unit's traits, gathering and crafting, one entry a trait at most; a trait with no entry is not carried, and a party with no carrier of a drop's trait gets none of that drop. No battle reads a crafting trait.
   """
   traits: [TraitLevel!]!
 }
@@ -880,4 +957,21 @@ The unlocks, the engine's `UnlockId`: what a player earns once and holds for goo
 """
 enum Unlock {
   ROAD_TO_HIGHCRAG
+}
+
+"""
+What the craft makes does not fit under the warehouse's cap, and a craft is never cut short.
+"""
+type WarehouseFull implements Error {
+  """The amount the craft makes."""
+  amount: Int!
+
+  """The resource the craft makes."""
+  material: Material!
+
+  """In the player's words; the client may show it as it is."""
+  message: String!
+
+  """The room the warehouse has for that resource."""
+  room: Int!
 }

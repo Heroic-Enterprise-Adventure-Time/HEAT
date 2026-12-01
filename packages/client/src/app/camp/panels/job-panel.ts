@@ -15,6 +15,7 @@ import { HeroTile } from '../../primitives/hero-tile';
 import { Icon } from '../../primitives/icon';
 import { type MoreItem, MoreMenu } from '../../primitives/more-menu';
 import { ResourceChip } from '../../primitives/resource-chip';
+import { Stepper } from '../../primitives/stepper';
 import { caravanReason, cargoLines, cargoRows, cartCapacityAt, loadWords, noWayBackWords, roomWords } from './caravan-words';
 import { bonusWords, lockedWords, NO_PAY, retreatWords } from './job-words';
 import { loadLastParty, saveLastParty } from './last-party';
@@ -82,7 +83,7 @@ const NO_RIDERS = 'Nobody else is here to ride.';
  */
 @Component({
   selector: 'heat-job-panel',
-  imports: [BackLink, HeroTile, Icon, LessonTarget, LowerCasePipe, MoreMenu, ResourceChip, RouterLink],
+  imports: [BackLink, HeroTile, Icon, LessonTarget, LowerCasePipe, MoreMenu, ResourceChip, RouterLink, Stepper],
   templateUrl: './job-panel.html',
   styleUrl: './panel.css',
 })

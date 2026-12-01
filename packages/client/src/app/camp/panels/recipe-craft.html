@@ -1,0 +1,50 @@
+@let offer = this.offer();
+@let crafter = this.crafter();
+<section [attr.aria-labelledby]="titleId">
+  <h4 [id]="titleId">{{ offer.name }}</h4>
+  <dl>
+    <dt>Takes</dt>
+    <dd>
+      @for (take of takes(); track take.material) {
+        <span class="pays">
+          <heat-resource-chip [material]="take.material" [amount]="take.amount" [have]="take.balance" />
+          <span>the camp has {{ take.balance }}</span>
+        </span>
+      }
+    </dd>
+    <dt>Makes</dt>
+    <dd>
+      <span class="pays">
+        <heat-resource-chip [material]="makes().material" [amount]="makes().amount" />
+        <span>room for {{ makes().room }} more</span>
+      </span>
+    </dd>
+  </dl>
+  @if (crafter) {
+    <ul class="tiles crafters" [attr.aria-label]="`Who crafts ${offer.name}`">
+      @for (able of offer.crafters; track able.hero.id) {
+        <li>
+          <heat-hero-tile [hero]="able.hero" [picked]="able.hero.id === crafter.hero.id" (toggled)="pick(able.hero.id)" />
+          <span class="detail">{{ crafterWords(offer, able) }}</span>
+        </li>
+      }
+    </ul>
+  }
+  <div class="count">
+    <heat-stepper [name]="`${offer.name} count`" [steps]="steps()" (stepped)="setCount($event)">{{ count() }}</heat-stepper>
+    @if (most(); as most) {
+      <span class="detail">{{ most }}</span>
+    }
+  </div>
+  <button type="button" class="button primary" [disabled]="pending() || offer.reason !== null || !crafter" (click)="crafter && craft(crafter.hero.id)">
+    <heat-icon name="build" />
+    Craft
+  </button>
+  @if (refused(); as refused) {
+    <p class="refusal" role="alert">{{ refused }}</p>
+  } @else if (offer.reason) {
+    <p class="note">{{ offer.reason }}</p>
+  } @else if (made(); as made) {
+    <p role="status">{{ made }}</p>
+  }
+</section>

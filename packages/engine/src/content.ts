@@ -7,7 +7,7 @@
  * code. The design is docs/design/game.md, "Locations and camps", "The heroes
  * hall" and "Resources", and docs/design/battle.md; the numbers are its
  * working assumptions. The jobs, the retreat and the XP table are at the end
- * of this file.
+ * of this file. The recipes a facility offers are `crafting.ts`.
  */
 
 import type { AdventureContent, Job, RetreatRule, Stage } from "./adventure/index.js";
@@ -20,7 +20,7 @@ export const UNIT_TYPES = ["villager", "miner", "lumberjack", "fighter", "knight
 export type UnitType = (typeof UNIT_TYPES)[number];
 
 /** A camp's own facilities: those every camp has and those it may build. */
-export const FACILITY_KINDS = ["heroes-hall", "warehouse", "job-board", "mine", "lumber-camp", "caravan-hub", "quarry"] as const;
+export const FACILITY_KINDS = ["heroes-hall", "warehouse", "job-board", "mine", "lumber-camp", "caravan-hub", "quarry", "forge"] as const;
 export type FacilityKind = (typeof FACILITY_KINDS)[number];
 
 /** A cost in resources: there is no currency (game.md, "Resources"). */
@@ -37,6 +37,12 @@ export interface FacilityLevel {
   cost: Cost;
   /** The facilities the camp needs first. */
   requires: readonly Requirement[];
+  /**
+   * The most of one recipe a craft makes here at this level, where the
+   * facility offers recipes (decision 0070, as amended by Issue-490): a
+   * larger batch is a higher level's.
+   */
+  batch?: number;
 }
 
 export interface Facility {
@@ -60,7 +66,7 @@ const GIVEN: FacilityLevel = { cost: [], requires: [] };
  * camps"), with what each level costs (Issue-93). The mine's first level is
  * the first progression's (decision 0031). The hall and the warehouse go to
  * level 3, the mine, the lumber camp and the caravan hub to level 2, and the
- * quarry to level 1: a camp is not meant to build everything at its first
+ * quarry and the forge to level 1: a camp is not meant to build everything at its first
  * location, so later levels need what other locations have (the owner,
  * Issue-93), and the first that do cost Highcrag's stone (Issue-357).
  */
@@ -134,6 +140,15 @@ export const FACILITIES: Readonly<Record<FacilityKind, Facility>> = {
     name: "Quarry",
     description: "Sends heroes onto the rock face for stone. Only a miner's hand gets anything out of it.",
     levels: [{ cost: [{ material: "pine-logs", amount: 60 }, { material: "copper-ore", amount: 40 }], requires: [] }],
+    art: [0, 1],
+  },
+  // The first facility that offers recipes, and it posts no job (decision
+  // 0070, Issue-490). Its one level crafts five of a recipe at once, a
+  // working assumption: a larger batch is a later level's.
+  forge: {
+    name: "Forge",
+    description: "Where a hero who knows smelting turns ore into ingots.",
+    levels: [{ cost: [{ material: "pine-logs", amount: 60 }, { material: "copper-ore", amount: 40 }], requires: [], batch: 5 }],
     art: [0, 1],
   },
 };
@@ -285,7 +300,7 @@ export const LOCATIONS: readonly Location[] = [
     name: "Millbrook",
     sharedFacilities: ["job-board"],
     ownFacilities: ["heroes-hall", "warehouse"],
-    buildableFacilities: ["mine", "lumber-camp", "caravan-hub"],
+    buildableFacilities: ["mine", "lumber-camp", "caravan-hub", "forge"],
     recruits: [
       // The first progression (decision 0031): one run of "Pick up sticks"
       // pays for a villager, one run of the mine's first job for a fighter.
@@ -573,7 +588,9 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDefinition>> = {
  * standing is enough for a party, and a hit gathers nothing, so a fighter
  * costs a resource run nothing. A ranger stands at the back and shoots
  * whatever is closest, monsters before nodes like any unit, and a node when
- * nothing else is left (decision 0052).
+ * nothing else is left (decision 0052). A crafting trait is in the same list
+ * (decision 0070): the miner smelts at level 1 (Issue-490), which no battle
+ * reads.
  */
 export const UNIT_PROFILES: Readonly<Partial<Record<UnitType, CombatProfile>>> = {
   villager: {
@@ -583,7 +600,7 @@ export const UNIT_PROFILES: Readonly<Partial<Record<UnitType, CombatProfile>>> =
   },
   miner: {
     homeLine: "near",
-    stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "mining", level: 2 }] },
+    stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "mining", level: 2 }, { trait: "smelting", level: 1 }] },
     actions: ["mine", "chop", "strike", "move-up"],
   },
   lumberjack: {

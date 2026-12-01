@@ -339,6 +339,14 @@ describe("a location the player has not unlocked", () => {
     },
   ] as const;
 
+  /**
+   * craftRecipe names a location too, and is not walked with the verbs above:
+   * Highcrag builds no forge, so no craft there passes every other rule. Its
+   * refusals at a location the player has not unlocked, by its read and by its
+   * transaction, are craft.test.ts's.
+   */
+  const TESTED_ELSEWHERE = ["craftRecipe"];
+
   /** A player with a miner and stock at the location, put past the verbs, and no unlock. */
   async function camped(at: string): Promise<string> {
     const p = player();
@@ -354,7 +362,7 @@ describe("a location the player has not unlocked", () => {
     expect((await repo.heroes(p)).map((h) => h.adventureId)).toEqual([null]);
   }
 
-  it("is refused by every mutation whose input names a location, read off the schema: the verbs below are all of them", () => {
+  it("is refused by every mutation whose input names a location, read off the schema: the verbs below and the craft are all of them", () => {
     const takesLocation = (field: { args: readonly { type: GraphQLInputType }[] }) =>
       field.args.some((arg) => {
         const input = getNamedType(arg.type);
@@ -362,7 +370,7 @@ describe("a location the player has not unlocked", () => {
       });
     const mutations = Object.values(must(schema.getMutationType(), "the mutation type").getFields()).filter(takesLocation).map((field) => field.name);
     expect(mutations.length).toBeGreaterThan(0);
-    expect(VERBS.map((verb) => verb.mutation).sort()).toEqual(mutations.sort());
+    expect([...VERBS.map((verb) => verb.mutation), ...TESTED_ELSEWHERE].sort()).toEqual(mutations.sort());
   });
 
   for (const verb of VERBS) {

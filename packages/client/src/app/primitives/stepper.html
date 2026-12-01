@@ -1,0 +1,13 @@
+<div class="stepper" role="group" [attr.aria-label]="name()">
+  @for (step of steps().down; track step.label) {
+    <button type="button" class="button secondary" [attr.aria-label]="`${step.label} ${name()}`" [disabled]="step.disabled" (click)="stepped.emit(step.to)">
+      {{ step.label }}
+    </button>
+  }
+  <span class="amount" role="status"><ng-content /></span>
+  @for (step of steps().up; track step.label) {
+    <button type="button" class="button secondary" [attr.aria-label]="`${step.label} ${name()}`" [disabled]="step.disabled" (click)="stepped.emit(step.to)">
+      {{ step.label }}
+    </button>
+  }
+</div>

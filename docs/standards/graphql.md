@@ -66,7 +66,7 @@ Standards for the API and `packages/hub`, beside `docs/standards/typescript.md`,
 
 ### A condition several transactions carry
 
-28. **A condition that several transactions carry is written once in the repository, and each transaction calls it,** because a copy that differed would be a location open by one verb and closed by the others: `unlockHeld`, which start, recruit and build call (decision 0059), and `cappedCredits` and `warehouseHeld` (the reviews of PR-359 and PR-371).
+28. **A condition that several transactions carry is written once in the repository, and each transaction calls it,** because a copy that differed would be a location open by one verb and closed by the others: `unlockHeld`, which start, recruit, build and craft call (decisions 0059 and 0070), and `cappedCredits` and `warehouseHeld` (the reviews of PR-359 and PR-371).
 
 ### What a request fills
 

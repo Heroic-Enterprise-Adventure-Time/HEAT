@@ -8,10 +8,12 @@ import { CampState } from '../camp-state';
 import { FacilityBuild } from './facility-build';
 import { JobList } from './job-list';
 import { jobsAt } from './job-words';
+import { RecipeCraft } from './recipe-craft';
 
 /**
  * Any other facility's panel, `/camp/<location>/<facility>`: what it does,
- * its level, the jobs it posts once built (Issue-133), and the build of it
+ * its level, the jobs it posts once built (Issue-133), the recipes it
+ * offers once built, each crafted in place (Issue-490), and the build of it
  * or of its next level (Issue-93). The hall and the job board have panels of
  * their own; the warehouse lists the camp's stock as resource chips under its
  * cap (Issue-15, decision 0061). A facility the camp does not have sends the
@@ -19,7 +21,7 @@ import { jobsAt } from './job-words';
  */
 @Component({
   selector: 'heat-facility-panel',
-  imports: [FacilityBuild, JobList, ResourceChip],
+  imports: [FacilityBuild, JobList, RecipeCraft, ResourceChip],
   templateUrl: './facility-panel.html',
   styleUrl: './panel.css',
 })
@@ -34,6 +36,11 @@ export class FacilityPanel {
   protected readonly jobs = computed(() => {
     const facility = this.facility();
     return facility ? jobsAt(this.game.location(), facility.kind) : [];
+  });
+  /** The recipes the facility offers the player, as the camp stands now. */
+  protected readonly recipes = computed(() => {
+    const facility = this.facility();
+    return facility ? this.game.recipes(facility.kind) : [];
   });
 
   constructor() {

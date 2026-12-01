@@ -14,7 +14,7 @@ Lint `naming-convention` holds types `PascalCase`, fields and arguments `camelCa
 
 ## Rule 4: the enums
 
-An identifier the hub issues stays `ID`; `UUID` is for one the client makes. The hub's own enums are `HeroStatus` and `AdventureStatus`; the engine's are `UnitType`, `Material`, `GatheringTrait`, `FacilityKind`, `AdventureOutcome`, `StageKind`, `StageEnding` and `Unlock`. The enum definition maps the wire's spelling to the engine's, so that nothing past `game.ts` in the client sees a wire value.
+An identifier the hub issues stays `ID`; `UUID` is for one the client makes. The hub's own enums are `HeroStatus` and `AdventureStatus`; the engine's are `UnitType`, `Material`, `Trait`, which was `GatheringTrait` until a unit's list carried crafting traits too (Issue-490), `FacilityKind`, `AdventureOutcome`, `StageKind`, `StageEnding` and `Unlock`. The enum definition maps the wire's spelling to the engine's, so that nothing past `game.ts` in the client sees a wire value.
 
 ## Rules 6 to 9: results, repeats and races
 
@@ -52,7 +52,7 @@ The race test runs every point at which the winner can land, not only those that
 
 ## Rules 22 and 25 to 29
 
-Rule 22's third pair is `ReplayEnv` and `replayBucketFromEnv`. Rule 25 holds because a draw is an input like a store, a version or the time, which `startAdventure` already takes as a parameter; rule 26 says how the seed is chosen, and a test that rebuilt `<seed>#1` and `s1-wolf-1` to predict a wolf's hide would fail without saying why. Rule 27 holds the content as rule 25 holds a draw, because the content decides what a run pays and unlocks. Rule 28's conditions: `unlockHeld` in `db/repository.ts`; since the review of PR-371 (Issue-354), the capped credit of a holding with its ledger entry is `cappedCredits`, which settlement's credits, a caravan's deliveries and a discard's returns each call, and the check of a camp's warehouse level beside it `warehouseHeld`. Rule 18 says a rule is held by a condition; rule 28 says the condition has one text. Rule 29 orders what rules 25 and 27 put last.
+Rule 22's third pair is `ReplayEnv` and `replayBucketFromEnv`. Rule 25 holds because a draw is an input like a store, a version or the time, which `startAdventure` already takes as a parameter; rule 26 says how the seed is chosen, and a test that rebuilt `<seed>#1` and `s1-wolf-1` to predict a wolf's hide would fail without saying why. Rule 27 holds the content as rule 25 holds a draw, because the content decides what a run pays and unlocks. Rule 28's conditions: `unlockHeld` in `db/repository.ts`; since the review of PR-371 (Issue-354), the capped credit of a holding with its ledger entry is `cappedCredits`, which settlement's credits, a caravan's deliveries and a discard's returns each call, as a grant does and, since Issue-490, what a craft makes, and the check of a camp's warehouse level beside it `warehouseHeld`. Rule 18 says a rule is held by a condition; rule 28 says the condition has one text. Rule 29 orders what rules 25 and 27 put last.
 
 ## Held back
 

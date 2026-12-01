@@ -21,7 +21,7 @@ import { Conflict } from "./refusals.js";
  */
 
 /** The verbs that retry, the values of the metrics' `verb` dimension. */
-type Verb = "build" | "discard" | "grant" | "recruit" | "retire" | "settle" | "start";
+type Verb = "build" | "craft" | "discard" | "grant" | "recruit" | "retire" | "settle" | "start";
 
 /** Runs of a verb before a TransactionConflict is answered with Conflict. */
 export const CONFLICT_ATTEMPTS = 3;

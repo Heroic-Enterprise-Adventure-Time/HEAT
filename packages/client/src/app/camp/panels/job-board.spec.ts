@@ -95,6 +95,7 @@ function fakeGame(heroes: HeroView[], answer: (heroIds: readonly string[]) => Ad
     }),
     recruits: signal([]),
     upgrade: () => null,
+    recipes: () => [],
     location: signal('millbrook'),
     /** The locations the player has a camp at; a camp is sent away from an address the player has none at. */
     camps,

@@ -24,12 +24,15 @@
  *   PLAYER#<id>    | UNLOCK#<unlock>                   an unlock the player holds: when it was earned and the adventure
  *                                                       that earned it; written once, never deleted, no TTL (decision 0059)
  *   PLAYER#<id>    | LEDGER#<causeId>#<entry>          append-only; the cause is an adventure id, a hero id, a
- *                                                       build-<location>-<kind>-<level> or, on a sandbox stack alone,
+ *                                                       build-<location>-<kind>-<level>, a craft-<requestId>
+ *                                                       (decision 0070) or, on a sandbox stack alone,
  *                                                       grant-<requestId> (decision 0067), and the entry can exist
  *                                                       once, which is what makes settle pay and a build charge once;
  *                                                       an adventure's entries are credit#<material> at its location,
  *                                                       and a caravan's load#, deliver# and return#<material>
- *                                                       (decision 0059); a grant's are grant#<material>;
+ *                                                       (decision 0059); a craft's are debit#<material> for what it
+ *                                                       took and credit#<material> for what it made; a grant's are
+ *                                                       grant#<material>;
  *                                                       a write that meets a holding under its old id (timber, ore)
  *                                                       folds it into the new one under the write's own cause, with
  *                                                       the entry fold-<entry>#<material>, and the migration that
@@ -38,6 +41,9 @@
  *   PLAYER#<id>    | GRANT#<requestId>                 on a sandbox stack alone, a grant applied: its location and the
  *                                                       resources it asked for, none for a fill; written once, so a
  *                                                       request id is one grant, whatever it credited (decision 0067)
+ *   PLAYER#<id>    | CRAFT#<requestId>                 a craft: its location, recipe, hero and count, what it made and
+ *                                                       when; written once, in the craft's own transaction, so a request
+ *                                                       id is one craft and a repeat is answered from it (decision 0070)
  *
  *   MIGRATIONS     | MIGRATION#<name>                  no player's: the journal of data migrations, one item per migration in
  *                                                       packages/hub/src/migrations/list.ts, which the migrate function alone
@@ -90,6 +96,7 @@ export const TEMPLATES = {
   unlock: "UNLOCK#${unlock}",
   ledger: "LEDGER#${cause}#${entry}",
   grant: "GRANT#${requestId}",
+  craft: "CRAFT#${requestId}",
   migrationsPk: "MIGRATIONS",
   migration: "MIGRATION#${name}",
   adventurePk: "ADVENTURE#${adventureId}",

@@ -1,0 +1,17 @@
+mutation CraftRecipe($input: CraftRecipeInput!) {
+  craftRecipe(input: $input) {
+    __typename
+    ... on Error {
+      message
+    }
+    ... on CraftRecipeSuccess {
+      craft {
+        id
+        made {
+          amount
+          material
+        }
+      }
+    }
+  }
+}

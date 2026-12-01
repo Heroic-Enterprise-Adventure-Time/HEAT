@@ -37,7 +37,7 @@ import { retireHero } from "../src/retire.js";
 import { type CaravanRequest, startAdventure } from "../src/start.js";
 import { type OverrideInput, submitAdventure } from "../src/submit.js";
 import { MemoryTimelines, type Timelines } from "../src/timelines.js";
-import { balances, build, connected, ids, player, putOld, putParty, putUnlock, stock, storedItem } from "./data.js";
+import { alterHero, balances, build, connected, ids, player, putOld, putParty, putUnlock, stock, storedItem } from "./data.js";
 import { locationKeys, playerKeys } from "./keys.js";
 import { everyInterleaving, winnerBefore } from "./race.js";
 import { BAD_USER_INPUT, refusal } from "./refusal.js";
@@ -508,17 +508,7 @@ describe("a caravan's settlement", () => {
 // Riders (Issue-391, amending decision 0059): heroes who stay at the destination and are of no party.
 const named = (riders: readonly Hero[]) => riders.map((r) => ({ heroId: r.id, name: r.name }));
 
-/** Changes a hero's item past the repository, as a death or a move leaves its status or its location. */
-async function alter(p: string, heroId: string, to: Partial<Pick<Hero, "status" | "location">>): Promise<void> {
-  const entries = Object.entries(to);
-  await db.send(new UpdateCommand({
-    TableName: tables.player,
-    Key: playerKeys.hero(p, heroId),
-    UpdateExpression: `SET ${entries.map((_, i) => `#k${String(i)} = :v${String(i)}`).join(", ")}`,
-    ExpressionAttributeNames: Object.fromEntries(entries.map(([key], i) => [`#k${String(i)}`, key])),
-    ExpressionAttributeValues: Object.fromEntries(entries.map(([, value], i) => [`:v${String(i)}`, value])),
-  }));
-}
+const alter = (p: string, heroId: string, to: Partial<Pick<Hero, "status" | "location">>) => alterHero(db, tables.player, p, heroId, to);
 
 describe("a caravan's riders at its start", () => {
   it("are named on the record beside everyone who stays, marked with the adventure and no part of the snapshot, and hold a slot at the destination each, more of them than a party holds", async () => {

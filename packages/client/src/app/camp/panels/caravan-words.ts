@@ -1,8 +1,9 @@
-import { clamp, sumBy } from 'es-toolkit';
+import { sumBy } from 'es-toolkit';
 
 import { cartCapacity, type Material, materialName, MATERIALS } from '@heat/engine';
 
 import type { AdventureResultView, AdventureView, CampView } from '../../game';
+import { type Steps, stepsOf } from '../../primitives/steps';
 
 /**
  * A caravan in the player's words (game.md, "Caravans"; decision 0059): what
@@ -44,46 +45,24 @@ export function cargoLines(origin: CampView, destination: CampView): CargoLine[]
   });
 }
 
-/** The steps a cargo's amount moves by, each way, in place of a number field (the owner, 2026-11-27, Issue-386). */
-export const CARGO_STEPS = [1, 10, 100] as const;
-
-/** One stepper button: what it says, the amount it sets, and whether it would change nothing. */
-export interface CargoStep {
-  readonly label: string;
-  readonly to: number;
-  readonly disabled: boolean;
-}
-
 /** A resource's line of the cargo as its stepper draws it: the amount picked, and the buttons below it and above it. */
-export interface CargoRow extends CargoLine {
+export interface CargoRow extends CargoLine, Steps {
   /** The resource's name in the player's words, what its stepper is called. */
   readonly name: string;
   readonly amount: number;
-  readonly down: readonly CargoStep[];
-  readonly up: readonly CargoStep[];
 }
 
 /**
- * Each line's stepper, `−100 −10 −1 [amount] +1 +10 +100`. A step is
- * clamped, never refused: it goes no lower than 0 and no higher than what
- * the camp holds of the resource or what the cart has left, so a camp
- * holding 40 that steps up by 100 loads 40. A step that would change
- * nothing, already at its limit, is disabled.
+ * Each line's stepper (`stepsOf`): a step goes no lower than 0 and no
+ * higher than what the camp holds of the resource or what the cart has left,
+ * so a camp holding 40 that steps up by 100 loads 40.
  */
 export function cargoRows(lines: readonly CargoLine[], amounts: ReadonlyMap<Material, number>, capacity: number): CargoRow[] {
   const loaded = sumBy(lines, (line) => amounts.get(line.material) ?? 0);
   return lines.map((line) => {
     const amount = amounts.get(line.material) ?? 0;
     const most = Math.max(amount, Math.min(line.balance, amount + capacity - loaded));
-    const to = (delta: number) => clamp(amount + delta, 0, most);
-    const step = (delta: number, label: string) => ({ label, to: to(delta), disabled: to(delta) === amount });
-    return {
-      ...line,
-      name: materialName(line.material),
-      amount,
-      down: [...CARGO_STEPS].reverse().map((n) => step(-n, `−${n}`)),
-      up: CARGO_STEPS.map((n) => step(n, `+${n}`)),
-    };
+    return { ...line, name: materialName(line.material), amount, ...stepsOf(amount, 0, most) };
   });
 }
 
