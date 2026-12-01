@@ -212,9 +212,14 @@ type Conflict implements Error {
 }
 
 """
-A craft made (decision 0070): one batch of a recipe, by one hero, at the standard result. The caller's own, answered by the mutation that made it.
+A craft made (decision 0070): one batch of a recipe, by one hero, with the tier the hub played the request's log to and what its rolls added. The caller's own, answered by the mutation that made it.
 """
 type Craft {
+  """
+  How much of what was made the rolls added: one for each roll won, up to the warehouse's cap.
+  """
+  bonus: NonNegativeInt!
+
   """The camp as it is now, with what the craft took and made."""
   camp: Camp!
 
@@ -230,18 +235,24 @@ type Craft {
   """The camp's location."""
   location: ID!
 
+  """How much more the rolls won that the warehouse had no room for."""
+  lost: NonNegativeInt!
+
   """
-  What went into the camp's warehouse, all of it: a craft is never cut short.
+  What went into the camp's warehouse: the standard result, all of it, since a craft is never cut short, and the bonus.
   """
   made: Reward!
   madeAt: DateTime!
 
   """The recipe's id in the static content."""
   recipe: ID!
+
+  """The tier of the play, which bought the odds of the rolls."""
+  tier: CraftTier!
 }
 
 """
-Which recipe to craft, where, by whom and how many, and the request's id.
+Which recipe to craft, where, by whom and how many, the request's id, and what the player did in the recipe's mini game.
 """
 input CraftRecipeInput {
   """
@@ -254,6 +265,11 @@ input CraftRecipeInput {
   """
   heroId: ID!
 
+  """
+  The input log of the recipe's mini game: the ticks at which the player pressed or let go, in order, the first a press. Empty for a craft nobody played, which is the standard tier. At most 900 entries.
+  """
+  inputLog: [NonNegativeInt!]!
+
   """The camp's location, whose facility offers the recipe."""
   location: ID!
 
@@ -263,7 +279,7 @@ input CraftRecipeInput {
   recipe: ID!
 
   """
-  A UUID the client makes, which names the craft; a repeat answers the craft already made.
+  A UUID the client makes, which names the craft and, in lower case, seeds its mini game; a repeat answers the craft already made.
   """
   requestId: UUID!
 }
@@ -271,13 +287,22 @@ input CraftRecipeInput {
 """
 What craftRecipe answers: CraftRecipeSuccess, or one of the refusals the union lists, each an Error.
 """
-union CraftRecipeResult = Conflict | CraftRecipeSuccess | HeroAdventuring | HeroDead | HeroNotHere | HeroRetired | InsufficientResources | Requires | WarehouseFull
+union CraftRecipeResult = Conflict | CraftRecipeSuccess | EngineUpdated | HeroAdventuring | HeroDead | HeroNotHere | HeroRetired | InsufficientResources | Requires | WarehouseFull
 
 """
 The mutation did its work: the craft made, or already made by this request.
 """
 type CraftRecipeSuccess {
   craft: Craft!
+}
+
+"""
+What a play of a recipe's mini game came to, the engine's `CraftTier`: STANDARD for a craft nobody played, and for a play below the game's first threshold.
+"""
+enum CraftTier {
+  GOOD
+  PERFECT
+  STANDARD
 }
 
 """
@@ -313,7 +338,7 @@ type EarnedUnlock {
 }
 
 """
-Another version of the game issued the adventure, so this deploy cannot verify it: try /previous/graphql, and discard it when that deploy says the same (decision 0030).
+This deploy's engine is not the one that ran what the request brings, so it cannot verify it (decision 0030). An adventure another version issued: try /previous/graphql, and discard it when that deploy says the same. A craft's mini game played on a page of another version: nothing was crafted, and the page loads this version and plays again.
 """
 type EngineUpdated implements Error {
   """In the player's words; the client may show it as it is."""
@@ -518,7 +543,7 @@ type Mutation {
   buildFacility(input: BuildFacilityInput!): BuildFacilityResult
 
   """
-  Crafts a batch of a recipe at the facility of the player's camp that offers it, by one of the player's heroes there, at once and at the standard result: what the batch takes leaves the camp's holdings and what it makes goes into them. The client names the request, so a repeat makes nothing and is answered with the craft already made; the request id with another location, recipe, hero or count is BAD_USER_INPUT. Refused with Requires while the facility is not built to the level that crafts the count, HeroDead, HeroRetired, HeroNotHere or HeroAdventuring for the hero, InsufficientResources, WarehouseFull when what it makes does not fit under the warehouse's cap, or Conflict; a location the player has no camp at, a recipe the location does not offer or the player does not know, a count no level of the facility crafts at once, a hero that is not the player's or one whose unit type does not carry the recipe's trait at its level, is BAD_USER_INPUT.
+  Crafts a batch of a recipe at the facility of the player's camp that offers it, by one of the player's heroes there, at once: what the batch takes leaves the camp's holdings and what it makes goes into them. The hub plays the input log again with the engine's core, seeded by the request's id, to a tier, and rolls once for each unit against the chance the recipe gives that tier at the hero's level of its trait; a roll won adds one more, up to the warehouse's cap. An empty log is the standard tier. The client names the request, so a repeat makes nothing, rolls nothing again and is answered with the craft already made, whatever log it brings; the request id with another location, recipe, hero or count is BAD_USER_INPUT. Refused with EngineUpdated when the log is not empty and the page that played it does not say this deploy's version in its heat-version header, Requires while the facility is not built to the level that crafts the count, HeroDead, HeroRetired, HeroNotHere or HeroAdventuring for the hero, InsufficientResources, WarehouseFull when the standard result does not fit under the warehouse's cap, or Conflict; a log that is no play of the recipe's game, a location the player has no camp at, a recipe the location does not offer or the player does not know, a count no level of the facility crafts at once, a hero that is not the player's or one whose unit type does not carry the recipe's trait at its level, is BAD_USER_INPUT.
   """
   craftRecipe(input: CraftRecipeInput!): CraftRecipeResult
 

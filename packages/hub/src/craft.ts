@@ -1,4 +1,22 @@
-import { craftingLevel, craftLevel, craftMakes, craftRefusal, craftTakes, FACILITIES, knowsRecipe, offersRecipe, type Recipe, recipeOf } from "@heat/engine";
+import { randomInt } from "node:crypto";
+
+import { once } from "es-toolkit";
+
+import {
+  bonusChance,
+  craftingLevel,
+  craftLevel,
+  craftMakes,
+  craftRefusal,
+  craftTakes,
+  FACILITIES,
+  knowsRecipe,
+  offersRecipe,
+  playedTier,
+  type Recipe,
+  recipeOf,
+  validInputLog,
+} from "@heat/engine";
 
 import { retryingConflicts } from "./conflict.js";
 import {
@@ -15,23 +33,45 @@ import {
   type Repository,
 } from "./db/repository.js";
 import { campLocation, refuseNoCamp } from "./locations.js";
-import { badInput, Conflict, InsufficientResources, type Refusal, Requires, WarehouseFull } from "./refusals.js";
+import type { Random } from "./random.js";
+import { badInput, Conflict, EngineUpdated, InsufficientResources, type Refusal, Requires, WarehouseFull } from "./refusals.js";
 import { heroRefusal } from "./start.js";
 import { cappedCredits, SETTLE_ATTEMPTS } from "./submit.js";
 
 /**
  * Crafting (decision 0070, Issue-490): the client names the camp's location,
  * a recipe its facility offers, one of the player's heroes there and how many
- * to make, with a request id. One craft makes the whole batch at once, at the
- * standard result: the inputs leave the camp's warehouse and what is made
- * goes into it. Nothing marks the hero, nothing in the game gates on real
- * time (decision 0031), and no XP is given. The mini game, and what its tier
- * buys, are Issue-491's.
+ * to make, with a request id and the input log of the recipe's mini game.
+ * One craft makes the whole batch at once: the inputs leave the camp's
+ * warehouse and what is made goes into it. Nothing marks the hero, nothing in
+ * the game gates on real time (decision 0031), and no XP is given.
+ *
+ * The play (Issue-491). The browser sends what the player did, never how well
+ * it went: the hub plays the log again with the engine's core, the seed being
+ * the request's id as the hub reads it, in lower case, and that gives the
+ * tier. An empty log is the standard tier, with no play. The tier buys odds
+ * and the hub rolls (graphql.md, rule 10): one draw in a hundred for each unit
+ * of the batch, against the chance the recipe gives the tier at the level the
+ * hero's unit type holds of its trait, and each draw won adds one more of
+ * what the recipe makes. The draws are made once for a request, however many
+ * times it reads the camp again. The standard result is sure and is what a
+ * craft that does not fit is refused for; what the rolls add stops at the
+ * warehouse's cap, and the record says the tier, what the rolls added and
+ * what the cap turned away.
+ *
+ * A log is a play only under the engine that ran it, and the hub holds one
+ * engine, its own: a log that is not empty from a page that does not say
+ * this deploy's version is refused with EngineUpdated, before anything is
+ * written, and the page loads the new version. An empty log needs no engine
+ * and is taken from any page, which is how the stack test crafts.
  *
  * The request id names the craft (docs/standards/graphql.md, rule 7): its
  * record is written once, in the craft's own transaction, so a repeat makes
- * nothing and is answered with the craft already made, and the id reused for
- * another location, recipe, hero or count is refused as malformed.
+ * nothing, rolls nothing again and is answered with the craft already made,
+ * and the id reused for another location, recipe, hero or count is refused
+ * as malformed. A repeat's log is not compared with the first's: the record
+ * keeps the tier and not the log, and a log that differed could change
+ * nothing, the craft being made.
  *
  * The rules are the engine's (`craftRefusal`, `craftLevel`, `craftingLevel`),
  * checked twice, on purpose: here, against the camp and the hero as read, to
@@ -48,17 +88,33 @@ import { cappedCredits, SETTLE_ATTEMPTS } from "./submit.js";
  * HeroRetired, HeroNotHere and HeroAdventuring, for the hero;
  * InsufficientResources, each input's amount and the camp's balance;
  * WarehouseFull, when what the batch makes does not fit under the warehouse's
- * cap, with the room there is, since a craft is never cut short; and
- * Conflict, when the camp kept changing. A location the player has no camp at
+ * cap, with the room there is, since a craft is never cut short;
+ * EngineUpdated, above; and Conflict, when the camp kept changing. A log that
+ * is no play of the recipe's game, ticks out of order or past its end, a
+ * location the player has no camp at
  * (locations.ts), a recipe no facility of the location offers or the player
  * does not know, a count no level of the facility crafts at once, a hero that
  * is not the player's, or one whose unit type does not carry the recipe's
  * trait at its level, is BAD_USER_INPUT: the panel offers none of them.
  *
- * The recipes are the engine's; a test passes its own lookup, as it passes a
- * time, to craft a recipe the game does not have: no caller outside a test
- * passes one, and nothing of a request reaches it.
+ * The draw is `node:crypto`'s and the recipes are the engine's; a test
+ * passes its own draw, and its own lookup, as it passes a time, to roll what
+ * it means to and to craft a recipe the game does not have: no caller outside
+ * a test passes either, and nothing of a request reaches them.
  */
+
+/** A play of the recipe's mini game as a request brings it, and what says whether this deploy's engine is the one that ran it. */
+export interface Play {
+  /** The ticks at which the player pressed or let go; empty for a craft nobody played. */
+  inputLog: readonly number[];
+  /** This deploy's version (decision 0030). */
+  version: string;
+  /** The version the page said it runs, if it said one. */
+  clientVersion: string | undefined;
+}
+
+/** A roll is a draw from 0 up to this, won when it is below the chance, which is in a hundred. */
+const ROLL = 100;
 
 /** A craft made, and the camp it was made at as it is now. */
 export interface Crafted {
@@ -110,18 +166,33 @@ export function craftRecipe(
   recipeId: string,
   heroId: string,
   count: number,
+  play: Play,
   now = new Date(),
+  random: Random = randomInt,
   recipes: (id: string) => Recipe | undefined = recipeOf,
 ): Promise<Crafted> {
+  // One draw for each unit, made once for the request and only if it comes to rolling.
+  const rolls = once(() => Array.from({ length: count }, () => random(ROLL)));
   return retryingConflicts("craft", "the camp changed while crafting; nothing was crafted", () =>
-    craftOnce(repo, playerId, requestId, { locationId, recipeId, heroId, count }, now, recipes),
+    craftOnce(repo, playerId, requestId, { locationId, recipeId, heroId, count }, play, now, rolls, recipes),
   );
 }
 
-async function craftOnce(repo: Repository, playerId: string, requestId: string, asked: Asked, now: Date, recipes: (id: string) => Recipe | undefined): Promise<Crafted> {
+async function craftOnce(
+  repo: Repository,
+  playerId: string,
+  requestId: string,
+  asked: Asked,
+  play: Play,
+  now: Date,
+  rolls: () => readonly number[],
+  recipes: (id: string) => Recipe | undefined,
+): Promise<Crafted> {
   const { recipeId, heroId, count } = asked;
   const already = await madeBy(repo, playerId, requestId, asked);
   if (already) return already;
+  // After the repeat, which is answered whatever page asks: its craft is made.
+  if (play.inputLog.length > 0 && play.clientVersion !== play.version) throw new EngineUpdated("The game has been updated since this was played, so nothing was crafted.", play.version);
 
   const at = await campLocation(repo, playerId, asked.locationId);
   const recipe = recipes(recipeId);
@@ -132,12 +203,16 @@ async function craftOnce(repo: Repository, playerId: string, requestId: string, 
   const facility = FACILITIES[recipe.facility].name.toLowerCase();
   const level = craftLevel(recipe, count);
   if (level === undefined) badInput(`no ${facility} makes ${count} of ${recipe.name} at once`);
+  if (!validInputLog(recipe.game, play.inputLog)) badInput(`the log is no play of ${recipe.game}`);
+  const tier = playedTier(recipe.game, requestId, play.inputLog);
+  const standard = craftMakes(recipe, count);
 
   for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt++) {
     const hero = await repo.getHero(playerId, heroId);
     // Another player's hero is not said to exist.
     if (!hero) badInput("not one of your heroes");
-    if (craftingLevel(hero.unitType, recipe) === 0) badInput(`${hero.name} does not know ${recipe.trait} well enough for ${recipe.name}`);
+    const trait = craftingLevel(hero.unitType, recipe);
+    if (trait === 0) badInput(`${hero.name} does not know ${recipe.trait} well enough for ${recipe.name}`);
 
     const camp = await repo.camp(playerId, at.id);
     // The facility first, without which there is no craft to speak of, then the hero, then what the camp has and has room for.
@@ -152,13 +227,16 @@ async function craftOnce(repo: Repository, playerId: string, requestId: string, 
       throw refusal;
     }
 
-    const [makes] = cappedCredits([craftMakes(recipe, count)], camp);
+    // The standard result fits, or the camp refused above; what the rolls won goes in with it, up to the cap.
+    const chance = bonusChance(recipe, trait, tier);
+    const won = rolls().filter((roll) => roll < chance).length;
+    const [makes] = cappedCredits([{ material: standard.material, amount: standard.amount + won }], camp);
     if (!makes) throw new Error(`${recipe.id} makes nothing`);
     try {
       const craft = await repo.craft(
         playerId,
         camp,
-        { requestId, recipe: recipe.id, count, hero, needs: { kind: recipe.facility, level }, takes: craftTakes(recipe, count), makes, unlock: recipe.unlock },
+        { requestId, recipe: recipe.id, count, hero, needs: { kind: recipe.facility, level }, takes: craftTakes(recipe, count), standard: standard.amount, makes, tier, unlock: recipe.unlock },
         now,
       );
       return { craft, camp: await repo.camp(playerId, at.id) };

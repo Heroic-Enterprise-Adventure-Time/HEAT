@@ -122,7 +122,7 @@ describe("the recipes", () => {
       for (const [at, row] of recipe.bonus.entries()) {
         const chances = CRAFT_TIERS.map((tier) => row[tier]);
         for (const chance of chances) expect(Number.isInteger(chance) && chance >= 0 && chance <= 100, `${recipe.id} level ${at + 1}: ${chance}`).toBe(true);
-        expect(chances, `${recipe.id} level ${at + 1}`).toEqual(chances.toSorted((a, b) => a - b));
+        expect(chances, `${recipe.id} level ${at + 1}`).toEqual([...chances].sort((a, b) => a - b));
         const below = recipe.bonus[at - 1];
         if (below) for (const tier of CRAFT_TIERS) expect(row[tier], `${recipe.id} level ${at + 1} ${tier}`).toBeGreaterThanOrEqual(below[tier]);
       }

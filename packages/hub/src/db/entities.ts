@@ -1,7 +1,7 @@
 import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { CustomAttributeType, Entity, type EntityItem, Service } from "electrodb";
 
-import { ADVENTURE_OUTCOMES, type AdventureSnapshot, FACILITY_KINDS, MATERIALS, type Reward, type StageResult, STORED_MATERIALS, UNIT_TYPES, UNLOCK_IDS } from "@heat/engine";
+import { ADVENTURE_OUTCOMES, type AdventureSnapshot, CRAFT_TIERS, FACILITY_KINDS, MATERIALS, type Reward, type StageResult, STORED_MATERIALS, UNIT_TYPES, UNLOCK_IDS } from "@heat/engine";
 
 import type { RecentAdventure, RecentHero } from "../recent.js";
 import type { Sighting } from "../seen.js";
@@ -209,7 +209,8 @@ export function createService(client: DynamoDBDocumentClient, tables: Tables) {
    * own record, written first in its transaction, so that a request id is one
    * craft, a repeat is answered from it, and a reuse with other input is told
    * from a repeat. The recipe is the id as written: a later deploy may not
-   * know it. The tier the mini game earned joins it with Issue-491.
+   * know it. Since Issue-491 it holds the tier of the play and what the rolls
+   * added and lost; a craft made before that holds none of the three.
    */
   const craft = new Entity(
     {
@@ -223,6 +224,9 @@ export function createService(client: DynamoDBDocumentClient, tables: Tables) {
         count,
         made: { type: CustomAttributeType<Reward>("any"), required: true },
         madeAt: text,
+        tier: { type: CRAFT_TIERS, required: true },
+        bonus: count,
+        lost: count,
       },
       indexes: {
         primary: {

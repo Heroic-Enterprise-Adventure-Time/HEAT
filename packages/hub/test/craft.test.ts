@@ -8,6 +8,8 @@ import {
   ADVENTURE_CONTENT,
   type AdventureContent,
   batchOf,
+  bonusChance,
+  CRAFT_TIERS,
   craftMakes,
   craftTakes,
   type FacilityKind,
@@ -19,12 +21,13 @@ import {
   type Recipe,
   recipeOf,
   RECIPES,
+  SMELTING,
   STARTING_LOCATION,
   UNLOCK_IDS,
   warehouseCapacity,
 } from "@heat/engine";
 
-import { craftRecipe } from "../src/craft.js";
+import { craftRecipe, type Play } from "../src/craft.js";
 import { type Tables } from "../src/db/client.js";
 import {
   AlreadyApplied,
@@ -42,23 +45,32 @@ import {
   Repository,
   TransactionConflict,
 } from "../src/db/repository.js";
-import { Conflict, HeroAdventuring, HeroDead, HeroNotHere, HeroRetired, InsufficientResources, Requires, WarehouseFull } from "../src/refusals.js";
+import type { Random } from "../src/random.js";
+import { Conflict, EngineUpdated, HeroAdventuring, HeroDead, HeroNotHere, HeroRetired, InsufficientResources, Requires, WarehouseFull } from "../src/refusals.js";
 import { retireHero } from "../src/retire.js";
 import { startAdventure } from "../src/start.js";
 import { cappedCredits, SETTLE_ATTEMPTS, submitAdventure } from "../src/submit.js";
 import { MemoryTimelines } from "../src/timelines.js";
 import { alterHero, balances as balancesAt, build, connected, ledgerItems, player, putOld, putParty, putUnlock, startOwnJob, stock as stockAt, storedItem, whole } from "./data.js";
 import { playerKeys } from "./keys.js";
+import { smeltingLog } from "./plays.js";
 import { cancelled, everyInterleaving, type Race, winnerBefore } from "./race.js";
 import { BAD_USER_INPUT, refusal } from "./refusal.js";
 import { seedWhere } from "./seeds.js";
-import { VERSION as version } from "./versions.js";
+import { PREVIOUS_VERSION, VERSION as version } from "./versions.js";
 
 /**
  * Crafting against DynamoDB Local (decision 0070, Issue-490): a craft and a
  * batch, each refusal by the verb's read and by the transaction's own
  * condition, a repeated request answered once, and the races, two crafts for
- * one balance and a craft with a settlement for the warehouse's room.
+ * one balance and a craft with a settlement for the warehouse's room. Then
+ * the play (Issue-491): the tier the hub plays a log to, the rolls it buys,
+ * each a draw the test sets (graphql.md, rule 25), and the log and the page
+ * the hub refuses.
+ *
+ * Every craft above the play's own tests is one nobody played, by the page
+ * of this deploy: an empty log is standard, and a miner's standard chance is
+ * none, so what those crafts make is the standard result whatever is drawn.
  *
  * The forge has one level and no recipe needs a discovery yet. A batch that
  * needs a higher level is asked of the transaction directly, and a recipe
@@ -91,7 +103,8 @@ const stock = (p: string, holdings: Partial<Record<Material, number>>) => stockA
 const balances = (p: string) => balancesAt(repo, p, at);
 const ledger = (p: string) => ledgerItems(db, tables.player, p, "LEDGER#craft-");
 const craftRecord = (p: string, requestId: string) => storedItem(db, tables.player, playerKeys.craft(p, requestId));
-const smelt = (r: Repository, p: string, hero: Hero, count = 1, requestId: string = randomUUID(), now?: Date) => craftRecipe(r, p, requestId, at, SMELT.id, hero.id, count, now);
+const UNPLAYED: Play = { inputLog: [], version, clientVersion: version };
+const smelt = (r: Repository, p: string, hero: Hero, count = 1, requestId: string = randomUUID(), now?: Date) => craftRecipe(r, p, requestId, at, SMELT.id, hero.id, count, UNPLAYED, now);
 
 /** A player with a miner at Millbrook, the forge built and this stock; the build leaves none of what it cost. */
 async function smith(holdings: Partial<Record<Material, number>> = {}): Promise<{ p: string; miner: Hero }> {
@@ -117,7 +130,9 @@ function crafting(camp: Camp, hero: Pick<Hero, "id" | "unitType">, count = 1, ov
     hero,
     needs: { kind: SMELT.facility, level: SMELT.facilityLevel },
     takes: craftTakes(SMELT, count),
+    standard: craftMakes(SMELT, count).amount,
     makes: must(makes, "what the batch makes"),
+    tier: "standard",
     ...over,
   };
 }
@@ -135,7 +150,7 @@ describe("craftRecipe: a craft", () => {
     const now = new Date("2026-11-30T12:00:00.000Z");
     const made = await smelt(repo, p, miner, 1, requestId, now);
 
-    const craft = { requestId, location: at, recipe: SMELT.id, heroId: miner.id, count: 1, made: { material: INGOTS, amount: 1 }, madeAt: now.toISOString() };
+    const craft = { requestId, location: at, recipe: SMELT.id, heroId: miner.id, count: 1, made: { material: INGOTS, amount: 1 }, madeAt: now.toISOString(), tier: "standard", bonus: 0, lost: 0 };
     expect(made.craft).toEqual(craft);
     expect(made.camp).toEqual(await repo.camp(p, at));
     expect(await balances(p)).toMatchObject({ "copper-ore": 7, "copper-ingots": 1 });
@@ -231,7 +246,7 @@ describe("craftRecipe: refused by its read, before any transaction", () => {
 
     const theirs = await smith();
     expect(await refusedByRead(p, (id) => smelt(repo, p, theirs.miner, 1, id))).toMatchObject({ ...BAD_USER_INPUT, message: "not one of your heroes" });
-    expect(await refusedByRead(p, (id) => craftRecipe(repo, p, id, at, SMELT.id, randomUUID(), 1))).toMatchObject(BAD_USER_INPUT);
+    expect(await refusedByRead(p, (id) => craftRecipe(repo, p, id, at, SMELT.id, randomUUID(), 1, UNPLAYED))).toMatchObject(BAD_USER_INPUT);
   });
 
   it("with InsufficientResources, saying what the batch takes and what the camp has", async () => {
@@ -261,12 +276,12 @@ describe("craftRecipe: refused by its read, before any transaction", () => {
 
   it("as bad input, for a recipe the content does not have, one the location does not offer, and a count no forge makes at once", async () => {
     const { p, miner } = await smith({ "copper-ore": 100 });
-    expect(await refusedByRead(p, (id) => craftRecipe(repo, p, id, at, "smelt-gold", miner.id, 1))).toMatchObject({ ...BAD_USER_INPUT, message: "Millbrook has no recipe smelt-gold of yours" });
+    expect(await refusedByRead(p, (id) => craftRecipe(repo, p, id, at, "smelt-gold", miner.id, 1, UNPLAYED))).toMatchObject({ ...BAD_USER_INPUT, message: "Millbrook has no recipe smelt-gold of yours" });
     expect(await refusedByRead(p, (id) => smelt(repo, p, miner, most + 1, id))).toMatchObject({ ...BAD_USER_INPUT, message: `no forge makes ${most + 1} of Smelt copper at once` });
 
     // Highcrag builds no forge: its camp is the player's, and it has no recipe to offer.
     await putUnlock(db, tables.player, p, road);
-    expect(await refusedByRead(p, (id) => craftRecipe(repo, p, id, highcrag.id, SMELT.id, miner.id, 1))).toMatchObject({
+    expect(await refusedByRead(p, (id) => craftRecipe(repo, p, id, highcrag.id, SMELT.id, miner.id, 1, UNPLAYED))).toMatchObject({
       ...BAD_USER_INPUT,
       message: `${highcrag.name} has no recipe ${SMELT.id} of yours`,
     });
@@ -274,11 +289,11 @@ describe("craftRecipe: refused by its read, before any transaction", () => {
 
   it("as bad input, at a location the player has no camp at, as every verb that names one", async () => {
     const { p, miner } = await smith({ "copper-ore": 100 });
-    expect(await refusedByRead(p, (id) => craftRecipe(repo, p, id, highcrag.id, SMELT.id, miner.id, 1))).toMatchObject({
+    expect(await refusedByRead(p, (id) => craftRecipe(repo, p, id, highcrag.id, SMELT.id, miner.id, 1, UNPLAYED))).toMatchObject({
       ...BAD_USER_INPUT,
       message: `there is no camp of yours at ${highcrag.id}`,
     });
-    expect(await refusedByRead(p, (id) => craftRecipe(repo, p, id, "atlantis", SMELT.id, miner.id, 1))).toMatchObject(BAD_USER_INPUT);
+    expect(await refusedByRead(p, (id) => craftRecipe(repo, p, id, "atlantis", SMELT.id, miner.id, 1, UNPLAYED))).toMatchObject(BAD_USER_INPUT);
   });
 });
 
@@ -398,7 +413,7 @@ describe("craftRecipe: a recipe that needs a discovery", () => {
   // No recipe of the content names an unlock yet: this one is smelting, known only to a player who has opened the road.
   const discovered: Recipe = { ...SMELT, unlock: road };
   const recipes = (id: string) => (id === discovered.id ? discovered : recipeOf(id));
-  const craftDiscovered = (r: Repository, p: string, hero: Hero, requestId: string = randomUUID()) => craftRecipe(r, p, requestId, at, discovered.id, hero.id, 1, undefined, recipes);
+  const craftDiscovered = (r: Repository, p: string, hero: Hero, requestId: string = randomUUID()) => craftRecipe(r, p, requestId, at, discovered.id, hero.id, 1, UNPLAYED, undefined, undefined, recipes);
 
   /** A repository whose read says the player holds every unlock: what is left to refuse is the transaction's own condition. */
   function trusting(): Repository {
@@ -481,8 +496,8 @@ describe("craftRecipe: a repeated request", () => {
     const reused = { ...BAD_USER_INPUT, message: `request ${requestId} crafted something else` };
     expect(await refusal(smelt(repo, p, miner, 2, requestId))).toMatchObject(reused);
     expect(await refusal(smelt(repo, p, must(other, "another miner"), 1, requestId))).toMatchObject(reused);
-    expect(await refusal(craftRecipe(repo, p, requestId, at, "smelt-gold", miner.id, 1))).toMatchObject(reused);
-    expect(await refusal(craftRecipe(repo, p, requestId, highcrag.id, SMELT.id, miner.id, 1))).toMatchObject(reused);
+    expect(await refusal(craftRecipe(repo, p, requestId, at, "smelt-gold", miner.id, 1, UNPLAYED))).toMatchObject(reused);
+    expect(await refusal(craftRecipe(repo, p, requestId, highcrag.id, SMELT.id, miner.id, 1, UNPLAYED))).toMatchObject(reused);
     expect(await balances(p)).toMatchObject({ "copper-ore": 45, "copper-ingots": 1 });
     expect(await ledger(p)).toHaveLength(2);
   });
@@ -641,6 +656,146 @@ describe("craftRecipe: races", () => {
     expect(refused).toMatchObject({ message: "the camp kept changing while crafting; nothing was crafted" });
     expect(transaction).toHaveBeenCalledTimes(SETTLE_ATTEMPTS);
     await nothingCrafted(p);
+  });
+});
+
+describe("craftRecipe: the play, its tier and the rolls (Issue-491)", () => {
+  /** A play as this deploy's own page sends it. */
+  const played = (inputLog: readonly number[]): Play => ({ inputLog, version, clientVersion: version });
+
+  /** A draw that answers these in turn, and fails the test that asks for one more. */
+  function drawing(values: readonly number[]) {
+    const left = [...values];
+    return vi.fn<Random>(() => must(left.shift(), "a draw the test set"));
+  }
+
+  // No unit holds smelting at level 2 until the blacksmith (Issue-492): the second row is rolled against with a recipe
+  // of the test's own whose first row it is. That a level reads its own row is the engine's test of `bonusChance`.
+  const ROWS = SMELT.bonus.map((_, row): ((id: string) => Recipe | undefined) => (id) => (id === SMELT.id ? { ...SMELT, bonus: SMELT.bonus.slice(row) } : recipeOf(id)));
+  const perfect = bonusChance(SMELT, 1, "perfect");
+
+  it.each(CRAFT_TIERS.flatMap((tier) => ROWS.map((_, row) => [tier, row + 1, row] as const)))("rolls a %s play against that tier's chance in row %i", async (tier, _level, row) => {
+    const chance = must(SMELT.bonus[row], "the row")[tier];
+    const { p, miner } = await smith({ "copper-ore": 10 });
+    const requestId = randomUUID();
+    // One draw just under the chance and one on it: the first is won wherever there is a chance at all, the second never.
+    const random = drawing(chance === 0 ? [0, 99] : [chance - 1, chance]);
+    const won = chance === 0 ? 0 : 1;
+    const made = await craftRecipe(repo, p, requestId, at, SMELT.id, miner.id, 2, played(smeltingLog(requestId, tier)), undefined, random, ROWS[row]);
+    expect(made.craft).toMatchObject({ tier, bonus: won, lost: 0, made: { material: INGOTS, amount: 2 + won } });
+    expect(await balances(p)).toMatchObject({ "copper-ore": 0, "copper-ingots": 2 + won });
+    expect(random.mock.calls).toEqual([[100], [100]]);
+  });
+
+  it("plays an empty log to standard, which rolls as any tier does where its row gives it a chance", async () => {
+    const [first, second] = [await smith({ "copper-ore": 5 }), await smith({ "copper-ore": 5 })];
+    const unplayed = await craftRecipe(repo, first.p, randomUUID(), at, SMELT.id, first.miner.id, 1, played([]), undefined, drawing([0]), ROWS[0]);
+    expect(unplayed.craft).toMatchObject({ tier: "standard", bonus: 0, made: { amount: 1 } });
+    const skilled = await craftRecipe(repo, second.p, randomUUID(), at, SMELT.id, second.miner.id, 1, played([]), undefined, drawing([0]), ROWS[1]);
+    expect(skilled.craft).toMatchObject({ tier: "standard", bonus: 1, made: { amount: 2 } });
+  });
+
+  it("rolls once for each unit of a batch and adds one for each roll won, to the record, the warehouse and the ledger", async () => {
+    const { p, miner } = await smith({ "copper-ore": ORE.amount * most });
+    const requestId = randomUUID();
+    // Every other unit's roll is won.
+    const random = drawing(range(most).map((unit) => (unit % 2 === 0 ? perfect - 1 : perfect)));
+    const won = Math.ceil(most / 2);
+    const made = await craftRecipe(repo, p, requestId, at, SMELT.id, miner.id, most, played(smeltingLog(requestId, "perfect")), undefined, random);
+
+    expect(random.mock.calls).toEqual(range(most).map(() => [100]));
+    expect(made.craft).toMatchObject({ count: most, tier: "perfect", bonus: won, lost: 0, made: { material: INGOTS, amount: most + won } });
+    expect(await repo.craftApplied(p, requestId)).toEqual(made.craft);
+    expect(await balances(p)).toMatchObject({ "copper-ore": 0, "copper-ingots": most + won });
+    expect((await ledger(p)).find((e) => e["material"] === INGOTS)).toMatchObject({ delta: most + won, lost: 0 });
+  });
+
+  it("stops what the rolls add at the warehouse's cap, and says in the record and the ledger what was lost", async () => {
+    // Room for four: the three the batch is sure to make, and one of the three its rolls win.
+    const { p, miner } = await smith({ "copper-ore": 50, "copper-ingots": cap - 4 });
+    const requestId = randomUUID();
+    const made = await craftRecipe(repo, p, requestId, at, SMELT.id, miner.id, 3, played(smeltingLog(requestId, "perfect")), undefined, drawing([0, 0, 0]));
+    expect(made.craft).toMatchObject({ tier: "perfect", bonus: 1, lost: 2, made: { material: INGOTS, amount: 4 } });
+    expect(await balances(p)).toMatchObject({ "copper-ore": 35, "copper-ingots": cap });
+    expect((await ledger(p)).find((e) => e["material"] === INGOTS)).toMatchObject({ delta: 4, lost: 2 });
+
+    // A batch that fills the warehouse by itself is crafted, and all its rolls won are lost.
+    await stock(p, { "copper-ingots": cap - 1 });
+    const next = randomUUID();
+    const filled = await craftRecipe(repo, p, next, at, SMELT.id, miner.id, 1, played(smeltingLog(next, "perfect")), undefined, drawing([0]));
+    expect(filled.craft).toMatchObject({ bonus: 0, lost: 1, made: { amount: 1 } });
+    expect(await balances(p)).toMatchObject({ "copper-ingots": cap });
+  });
+
+  it("answers a repeat with the craft and rolls nothing again, whatever log it brings and whatever page sends it", async () => {
+    const { p, miner } = await smith({ "copper-ore": 50 });
+    const requestId = randomUUID();
+    const log = smeltingLog(requestId, "perfect");
+    const first = await craftRecipe(repo, p, requestId, at, SMELT.id, miner.id, 1, played(log), undefined, drawing([0]));
+    expect(first.craft).toMatchObject({ tier: "perfect", bonus: 1 });
+
+    const random = drawing([]);
+    for (const play of [played(log), played([]), played(smeltingLog(requestId, "standard")), { inputLog: log, version, clientVersion: PREVIOUS_VERSION }]) {
+      expect(await craftRecipe(repo, p, requestId, at, SMELT.id, miner.id, 1, play, undefined, random)).toEqual(first);
+    }
+    expect(random).not.toHaveBeenCalled();
+    expect(await balances(p)).toMatchObject({ "copper-ore": 45, "copper-ingots": 2 });
+    expect(await ledger(p)).toHaveLength(2);
+  });
+
+  it("draws once for a request, however often it reads the camp again", async () => {
+    const { p, miner } = await smith({ "copper-ore": 50 });
+    const transaction = vi.spyOn(Repository.prototype, "craft").mockRejectedValueOnce(new CampChanged("condition failed"));
+    const requestId = randomUUID();
+    const random = drawing([0]);
+    const made = await craftRecipe(repo, p, requestId, at, SMELT.id, miner.id, 1, played(smeltingLog(requestId, "perfect")), undefined, random);
+    expect(transaction).toHaveBeenCalledTimes(2);
+    expect(random).toHaveBeenCalledTimes(1);
+    expect(made.craft).toMatchObject({ bonus: 1 });
+  });
+
+  it.each([
+    ["a tick past the game's last", [SMELTING.ticks]],
+    ["ticks out of order", [5, 4]],
+    ["a tick twice", [7, 7]],
+    ["more entries than the game has ticks", range(SMELTING.ticks + 1)],
+  ])("refuses a log with %s as bad input, before any transaction", async (_what, inputLog) => {
+    const { p, miner } = await smith({ "copper-ore": 50 });
+    const transaction = vi.spyOn(Repository.prototype, "craft");
+    const requestId = randomUUID();
+    const random = drawing([]);
+    expect(await refusal(craftRecipe(repo, p, requestId, at, SMELT.id, miner.id, 1, played(inputLog), undefined, random))).toMatchObject({ ...BAD_USER_INPUT, message: "the log is no play of smelting" });
+    expect(transaction).not.toHaveBeenCalled();
+    expect(random).not.toHaveBeenCalled();
+    await nothingCrafted(p, requestId);
+  });
+
+  it("refuses a play from a page of another version, or of none, with EngineUpdated and this deploy's version, and writes nothing", async () => {
+    const { p, miner } = await smith({ "copper-ore": 50 });
+    const transaction = vi.spyOn(Repository.prototype, "craft");
+    const requestId = randomUUID();
+    const inputLog = smeltingLog(requestId, "perfect");
+    for (const clientVersion of [PREVIOUS_VERSION, undefined]) {
+      const refused = await refusal(craftRecipe(repo, p, requestId, at, SMELT.id, miner.id, 1, { inputLog, version, clientVersion }));
+      expect(refused).toBeInstanceOf(EngineUpdated);
+      expect(refused).toMatchObject({ version, message: "The game has been updated since this was played, so nothing was crafted." });
+    }
+    expect(transaction).not.toHaveBeenCalled();
+    await nothingCrafted(p, requestId);
+
+    // An empty log is no play, so no engine has to match: any page crafts at standard, as the stack test does.
+    const made = await craftRecipe(repo, p, requestId, at, SMELT.id, miner.id, 1, { inputLog: [], version, clientVersion: undefined });
+    expect(made.craft).toMatchObject({ tier: "standard", bonus: 0, lost: 0 });
+  });
+
+  it("reads a craft made before the mini game as standard with no bonus, and answers its repeat", async () => {
+    const { p, miner } = await smith();
+    const requestId = randomUUID();
+    const old = { requestId, location: at, recipe: SMELT.id, heroId: miner.id, count: 1, made: { material: INGOTS, amount: 1 }, madeAt: "2026-11-30T12:00:00.000Z" };
+    await db.send(new PutCommand({ TableName: tables.player, Item: whole("craft", { ...playerKeys.craft(p, requestId), playerId: p, ...old }) }));
+    const read = { ...old, tier: "standard", bonus: 0, lost: 0 };
+    expect(await repo.craftApplied(p, requestId)).toEqual(read);
+    expect((await smelt(repo, p, miner, 1, requestId)).craft).toEqual(read);
   });
 });
 

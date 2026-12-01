@@ -6,6 +6,7 @@ import {
   type AdventureOutcome,
   type AdventureSnapshot,
   type Cost,
+  type CraftTier,
   currentMaterial,
   type FacilityKind,
   type FormerMaterial,
@@ -202,13 +203,25 @@ export interface Crafting {
   needs: Requirement;
   /** What the batch takes, each resource once. */
   takes: Cost;
-  /** What the batch makes, as a credit against the balance read: all of it, since a craft that does not fit is refused. */
+  /** What the batch is sure to make, the standard result, which a craft that does not fit is refused for. */
+  standard: number;
+  /**
+   * What the batch makes, as a credit against the balance read: the standard
+   * result, all of it, and what the rolls of the play added, up to the
+   * warehouse's cap, the rest of that lost (Issue-491).
+   */
   makes: CappedCredit;
+  /** The tier the hub played the request's log to. */
+  tier: CraftTier;
   /** The unlock the recipe needs; none for a recipe everyone knows. */
   unlock?: UnlockId | undefined;
 }
 
-/** A craft as its record holds it (decision 0070): the request's id, where, which recipe, by which hero, how many, and what it made. */
+/**
+ * A craft as its record holds it (decision 0070): the request's id, where,
+ * which recipe, by which hero, how many, what it made, and, since Issue-491,
+ * the tier of its play and what the rolls did.
+ */
 export interface CraftRecord {
   requestId: string;
   location: string;
@@ -216,8 +229,15 @@ export interface CraftRecord {
   recipe: string;
   heroId: string;
   count: number;
+  /** What went into the warehouse: the standard result and the bonus. */
   made: Reward;
   madeAt: string;
+  /** The tier the hub played the request's log to; standard for a craft nobody played. */
+  tier: CraftTier;
+  /** How much of `made` the rolls added. */
+  bonus: number;
+  /** How much more the rolls won that the warehouse's cap turned away. */
+  lost: number;
 }
 
 /** The ledger's cause for a craft (decision 0070): the request's id, so the craft's entries sit under it. */
@@ -604,6 +624,22 @@ function readCaravan(caravan: MayLack<Caravan, "riders">): Caravan {
  */
 function renamed<T extends { material: Material }>(rewards: readonly T[]): T[] {
   return rewards.map((r) => ({ ...r, material: currentMaterial(r.material) }));
+}
+
+/** A craft as this deploy reads it: one made before the mini game (Issue-491) was played by nobody, so it is standard and its rolls added nothing. */
+function toCraft(i: MayLack<Stored<"craft">, "bonus" | "lost" | "tier">): CraftRecord {
+  return {
+    requestId: i.requestId,
+    location: i.location,
+    recipe: i.recipe,
+    heroId: i.heroId,
+    count: i.count,
+    made: i.made,
+    madeAt: i.madeAt,
+    tier: i.tier ?? "standard",
+    bonus: i.bonus ?? 0,
+    lost: i.lost ?? 0,
+  };
 }
 
 /** A record from before Issue-113 has no snapshot and is answered as it is. */
@@ -1618,7 +1654,7 @@ export class Repository {
   /** The craft made under the request id, or undefined (decision 0070). */
   async craftApplied(playerId: string, requestId: string): Promise<CraftRecord | undefined> {
     const { data } = await this.service.entities.craft.get({ playerId, requestId }).go(STRONG);
-    return data ? { requestId: data.requestId, location: data.location, recipe: data.recipe, heroId: data.heroId, count: data.count, made: data.made, madeAt: data.madeAt } : undefined;
+    return data ? toCraft(data) : undefined;
   }
 
   /**
@@ -1635,9 +1671,11 @@ export class Repository {
    * location's unlock, and the recipe's where it needs one, checked. Nothing
    * marks the hero: a craft is done at once.
    *
-   * The credit is all of what the batch makes: the caller refuses a craft the
+   * The credit is all of the standard result: the caller refuses a craft the
    * warehouse has no room for, and the two conditions on the output, its
-   * balance and the warehouse's level, are what keep that true. An input
+   * balance and the warehouse's level, are what keep that true. What the rolls
+   * of the play added is credited with it up to the cap, and the record and
+   * the ledger's entry say what the cap turned away (Issue-491). An input
    * stored under its old id too is folded as it is debited, up to the cap of
    * the warehouse as read (decision 0068). A recipe's facility is one a camp
    * builds, so it has an item of its own.
@@ -1650,7 +1688,7 @@ export class Repository {
    * LocationLocked and RecipeLocked when an unlock is not held.
    */
   async craft(playerId: string, camp: Camp, c: Crafting, now = new Date()): Promise<CraftRecord> {
-    if (c.makes.lost > 0) throw new RangeError("a craft the warehouse has no room for is refused, never cut short");
+    if (c.makes.credit < c.standard) throw new RangeError("a craft the warehouse has no room for is refused, never cut short");
     const { location } = camp;
     const cause = craftCause(c.requestId);
     const record: CraftRecord = {
@@ -1661,6 +1699,9 @@ export class Repository {
       count: c.count,
       made: { material: c.makes.material, amount: c.makes.credit },
       madeAt: now.toISOString(),
+      tier: c.tier,
+      bonus: c.makes.credit - c.standard,
+      lost: c.makes.lost,
     };
     const failures: Failure[] = [];
     const on = failing(failures);
