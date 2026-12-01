@@ -1,4 +1,4 @@
-import { NgOptimizedImage } from '@angular/common';
+import { NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, InjectionToken, type Provider, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -13,11 +13,15 @@ import { LESSON_PLACE, LessonPointer } from '../lessons/lesson-pointer';
 import { LessonTarget } from '../lessons/lesson-target';
 import { Lessons } from '../lessons/lessons';
 import { TARGET } from '../lessons/target-key';
+import { REDUCED_MOTION } from '../reduced-motion';
 import { CampState } from './camp-state';
 import { LAYOUT_SIZES } from './layout-sizes';
 import { iconScale, isSideBySide, menuLabels, stackedStageHeight } from './page-layout';
 import type { CampSceneHandle, SceneCallbacks } from './scene/camp-scene';
+import type { ForgeSceneCallbacks, ForgeSceneHandle } from './scene/forge-scene';
+import { atRest } from './scene/forge-work';
 import { type CampLayout, LAYOUTS } from './scene/layout';
+import { WorkStage } from './work-stage';
 
 export type CampSceneFactory = (
   host: HTMLElement,
@@ -32,6 +36,18 @@ export const CAMP_SCENE_FACTORY = new InjectionToken<CampSceneFactory>('heat.cam
   // Loaded on first use, so PixiJS is a chunk of its own, not in the initial bundle.
   factory: () => async (host, layout, levels, callbacks) => (await import('./scene/camp-scene')).createCampScene(host, layout, levels, callbacks),
 });
+
+export type ForgeSceneFactory = (host: HTMLElement, callbacks: ForgeSceneCallbacks) => Promise<ForgeSceneHandle>;
+
+/** How the camp gets the forge's working scene (Issue-499); a test provides one that draws nothing. */
+export const FORGE_SCENE_FACTORY = new InjectionToken<ForgeSceneFactory>('heat.camp.forge-scene', {
+  providedIn: 'root',
+  // Loaded when the forge's panel is first opened, so the scene and its art's loader are a chunk of their own.
+  factory: () => async (host, callbacks) => (await import('./scene/forge-scene')).createForgeScene(host, callbacks),
+});
+
+/** The facilities whose panel shows their working scene on the stage, once built (game.md, "Crafting"). */
+const WORKING: ReadonlySet<string> = new Set<FacilityKind>(['forge']);
 
 /** The camp's lessons prompt at the camp on screen, and the battle's at none (Issue-453). */
 const CAMP_PLACE: Provider = {
@@ -57,13 +73,19 @@ const CAMP_PLACE: Provider = {
  * While a lesson prompts, its line stands at the top of the content area,
  * above whichever panel is open, and every facility's entry in the menu is a
  * target the lesson can point at (Issue-452; decision 0066).
+ * While the panel open is the forge's, or one under it, and the camp has
+ * built the forge, the stage shows the forge's working scene in place of the
+ * camp, and a recipe's mini game plays in it: the game's controls stand over
+ * the stage, the game's own template drawn here (`WorkStage`; Issue-499;
+ * decision 0070 as amended). The scene before stays on the stage until the
+ * next is drawn, so the stage is never empty between the two.
  */
 @Component({
   selector: 'heat-camp',
-  imports: [LessonLine, LessonTarget, NgOptimizedImage, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [LessonLine, LessonTarget, NgOptimizedImage, NgTemplateOutlet, RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './camp.html',
   styleUrl: './camp.css',
-  providers: [CampState, CAMP_PLACE, LessonPointer],
+  providers: [CampState, WorkStage, CAMP_PLACE, LessonPointer],
   host: {
     '(window:resize)': 'measure()',
   },
@@ -76,8 +98,13 @@ export class Camp {
   private readonly pointer = inject(LessonPointer);
   private readonly router = inject(Router);
   private readonly createScene = inject(CAMP_SCENE_FACTORY);
+  private readonly createForgeScene = inject(FORGE_SCENE_FACTORY);
+  protected readonly workStage = inject(WorkStage);
   private readonly readSizes = inject(LAYOUT_SIZES);
-  private readonly params = toSignal(inject(ActivatedRoute).paramMap);
+  private readonly route = inject(ActivatedRoute);
+  /** Whether the player asked for less motion, read as the page opens. */
+  private readonly still = inject(REDUCED_MOTION)();
+  private readonly params = toSignal(this.route.paramMap);
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
 
   protected readonly location = computed(() => this.params()?.get('location') ?? STARTING_LOCATION);
@@ -104,8 +131,22 @@ export class Camp {
 
   /** Each facility's level, which picks its picture in the scene. */
   private readonly levels = computed(() => Object.fromEntries(this.state.facilities().map((f) => [f.kind, f.level])));
+  /**
+   * Whether the stage shows the forge at work: while the panel open is a
+   * facility's that has a working scene, or a page under it, and the camp
+   * has built it. The panel is this route's child, read again after each
+   * navigation.
+   */
+  private readonly working = computed(() => {
+    this.router.lastSuccessfulNavigation();
+    const kind = this.route.firstChild?.snapshot.paramMap.get('facility');
+    return WORKING.has(kind ?? '') && (this.state.facility(kind)?.level ?? 0) > 0;
+  });
+  /** What the working scene shows: the open game's play, or the forge at rest. */
+  private readonly work = computed(() => this.workStage.work() ?? atRest(this.still));
   private readonly ratioWatch = new AbortController();
   private scene: CampSceneHandle | null = null;
+  private workScene: ForgeSceneHandle | null = null;
   private rendered = false;
   /** Counts the scenes asked for, so one that finishes loading after a newer one was asked for is thrown away. */
   private mounts = 0;
@@ -127,9 +168,10 @@ export class Camp {
       this.rendered = true;
       void this.mount();
     });
-    // Another camp is another scene.
+    // Another camp is another scene, and so is the forge at work.
     effect(() => {
       this.state.layout();
+      this.working();
       untracked(() => {
         if (this.rendered) void this.mount();
       });
@@ -141,11 +183,16 @@ export class Camp {
       const levels = this.levels();
       this.scene?.setLevels(levels);
     });
+    effect(() => {
+      const work = this.work();
+      this.workScene?.show(work);
+    });
     this.watchRatio();
     inject(DestroyRef).onDestroy(() => {
       this.ratioWatch.abort();
       this.mounts++;
       this.scene?.destroy();
+      this.workScene?.destroy();
     });
   }
 
@@ -179,25 +226,40 @@ export class Camp {
 
   private async mount(): Promise<void> {
     const mount = ++this.mounts;
-    this.scene?.destroy();
-    this.scene = null;
+    const host = this.stage().nativeElement;
     const layout = this.state.layout();
-    if (!layout) return;
-    const scene = await this.createScene(this.stage().nativeElement, layout, untracked(this.levels), {
-      onFacility: (kind) => void this.router.navigate(['/camp', this.location(), kind]),
-      onHero: (id) =>
-        void this.router.navigate(
-          this.game.seenHere().some((h) => h.id === id)
-            ? ['/camp', this.location(), 'seen', id]
-            : ['/camp', this.location(), 'heroes-hall', 'heroes', id],
-        ),
-    });
+    let camp: CampSceneHandle | null = null;
+    let work: ForgeSceneHandle | null = null;
+    if (untracked(this.working)) {
+      work = await this.createForgeScene(host, {
+        onView: (view) => {
+          if (mount === this.mounts) this.workStage.view.set(view);
+        },
+      });
+    } else if (layout) {
+      camp = await this.createScene(host, layout, untracked(this.levels), {
+        onFacility: (kind) => void this.router.navigate(['/camp', this.location(), kind]),
+        onHero: (id) =>
+          void this.router.navigate(
+            this.game.seenHere().some((h) => h.id === id)
+              ? ['/camp', this.location(), 'seen', id]
+              : ['/camp', this.location(), 'heroes-hall', 'heroes', id],
+          ),
+      });
+    }
     if (mount !== this.mounts) {
-      scene.destroy();
+      camp?.destroy();
+      work?.destroy();
       return;
     }
-    this.scene = scene;
-    scene.setLevels(untracked(this.levels));
+    // The scene before stood on the stage until now, so the stage was never empty while this one loaded.
+    this.scene?.destroy();
+    this.workScene?.destroy();
+    this.scene = camp;
+    this.workScene = work;
+    if (!work) this.workStage.view.set(null);
+    work?.show(untracked(this.work));
+    camp?.setLevels(untracked(this.levels));
     this.showHeroes(this.campHeroes(), this.game.seenHere(), this.state.arriving(), this.state.leaving());
   }
 

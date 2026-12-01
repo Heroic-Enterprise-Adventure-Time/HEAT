@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, type ElementRef, inject, signal, type TemplateRef, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
@@ -8,9 +8,12 @@ import { Refusal, refusalWords } from '../../hub';
 import { BackLink } from '../../primitives/back-link';
 import { REDUCED_MOTION } from '../../reduced-motion';
 import { CampState } from '../camp-state';
+import { gaugeBox } from '../scene/forge-layout';
+import { atWork, OPEN, stepPump } from '../scene/forge-work';
+import { WorkStage } from '../work-stage';
 import { bonusWords, type CraftOrder, craftOrder, madeWords, oddsWords, orderWords, tierWords } from './crafting-words';
 import { SmeltingGauge } from './smelting-gauge';
-import { SMELTING_SECONDS, SmeltingPlay } from './smelting-play';
+import { MARKS_WORDS, SMELTING_SECONDS, SmeltingPlay } from './smelting-play';
 
 /** The hub's refusals of a craft, by type, in the player's words; any other is shown as the hub put it. */
 const REFUSALS: Readonly<Record<CraftRefusal, string>> = {
@@ -40,7 +43,7 @@ interface Refused {
 /**
  * A recipe's mini game, `/camp/<location>/<facility>/recipes/<recipe>` with
  * the hero and the count in the query (Issue-491; game.md, "Crafting";
- * decision 0070): the panel a recipe's Craft button opens, where the craft
+ * decision 0070): the page a recipe's Craft button opens, where the craft
  * is made. The player holds one button to raise the heat and lets go to let
  * it fall, keeping it in a band that drifts; the play starts at the first
  * press and runs its length, and the page then sends the log of presses to
@@ -48,6 +51,16 @@ interface Refused {
  * sends an empty log, the standard tier, so nobody has to play. Smelting is
  * the one mini game there is, so the page plays that; smithing's is
  * Issue-492's.
+ *
+ * The game plays in the stage (Issue-499; decision 0070 as amended). The
+ * panel keeps the craft's words, "Craft without playing", the result and a
+ * refusal; the gauge and Heat are the template `controls`, which the camp
+ * draws over its stage (`WorkStage`), where the forge's working scene
+ * follows the same play: the fire burns as the heat stands against the band,
+ * the bellows pump while Heat is held, and the hero the craft names stands
+ * at them. A press anywhere on the stage is a press of Heat, the one control
+ * a keyboard and a screen reader meet, so the page moves the focus to Heat
+ * as it opens and keeps it there through a press on the stage.
  *
  * The request's id is made when the page opens, because it seeds the play
  * and the hub's replay of it; a craft sent again after a failure is the same
@@ -57,14 +70,15 @@ interface Refused {
  * Leaving the page before the play ends crafts nothing, since nothing is
  * sent before then. The play is stepped by the page's frame loop, so it
  * stands still in a hidden tab. For a player who asked for less motion the
- * gauge still moves when played, since the motion is the game, and the page
- * leads with the craft that needs none (angular.md, rule 23).
+ * gauge still moves when played, since the motion is the game, the scene
+ * steps between still pictures, and the page leads with the craft that needs
+ * none, which is where its focus goes (angular.md, rule 23).
  */
 @Component({
   selector: 'heat-craft-game',
   imports: [BackLink, SmeltingGauge],
   templateUrl: './craft-game.html',
-  styleUrl: './panel.css',
+  styleUrls: ['./panel.css', './craft-game.css'],
   host: {
     // The button is let go wherever the pointer is when it lifts, and when the window loses the keyboard.
     '(document:pointerup)': 'release()',
@@ -77,6 +91,7 @@ export class CraftGame {
   private readonly game = inject(Game);
   private readonly route = inject(ActivatedRoute);
   private readonly frames = inject(FRAME_LOOP);
+  private readonly workStage = inject(WorkStage);
   /** Whether the player asked for less motion, read as the page opens. */
   protected readonly still = inject(REDUCED_MOTION)();
 
@@ -107,6 +122,9 @@ export class CraftGame {
   private readonly requestId = crypto.randomUUID();
   private readonly play = new SmeltingPlay(this.requestId);
   protected readonly gauge = signal(this.play.view());
+  private readonly place = computed(() => this.gauge().place);
+  /** The bellows, stepped with the play. */
+  private readonly pump = signal(OPEN);
   protected readonly stage = signal<Stage>('ready');
   /** Whether the button is held down now. */
   protected readonly held = signal(false);
@@ -123,6 +141,22 @@ export class CraftGame {
    */
   protected readonly gaugeShown = signal(true);
   protected readonly playable = computed(() => this.stage() === 'ready' || this.stage() === 'playing');
+  /** Where the tiers begin, under the craft's words while the gauge shows their marks. */
+  protected readonly marksWords = MARKS_WORDS;
+
+  /** The play's controls, which the camp draws over its stage. */
+  private readonly controls = viewChild.required<TemplateRef<unknown>>('controls');
+  private readonly heat = viewChild<ElementRef<HTMLButtonElement>>('heat');
+  private readonly unplayed = viewChild<ElementRef<HTMLButtonElement>>('unplayed');
+  /** Where the heat's scale stands on the stage, beside the furnace; null until the working scene has drawn. */
+  protected readonly box = computed(() => {
+    const view = this.workStage.view();
+    return view ? gaugeBox(view) : null;
+  });
+  /** CSS pixels to one of the scene's art pixels, which the controls size their words from; null until the scene has drawn. */
+  protected readonly artPx = computed(() => this.workStage.view()?.cssScale ?? null);
+  /** Whether the page has moved the focus to its leading control, which it does once. */
+  private focused = false;
   /** What the page says under its controls, by where the craft stands. */
   protected readonly line = computed(() => LINES[this.stage()]);
   /** What the craft made, a line for each thing to say; empty until it is made. */
@@ -132,10 +166,40 @@ export class CraftGame {
   });
 
   constructor() {
+    // The stage shows this craft: its controls while there is a gauge to show, and the forge following the play.
+    effect(() => {
+      const order = this.order();
+      this.workStage.controls.set(order && this.gaugeShown() ? this.controls() : null);
+      this.workStage.work.set(
+        order
+          ? atWork({ playing: this.stage() === 'playing', place: this.place(), held: this.held(), pump: this.pump() }, order.crafter.hero.spriteSet, this.still)
+          : null,
+      );
+    });
+    // Craft opened this page, and the play is in the stage: the focus goes to Heat, or to the craft that needs no motion.
+    effect(() => {
+      const leading = (this.still ? this.unplayed() : this.heat())?.nativeElement;
+      if (!leading || this.focused) return;
+      this.focused = true;
+      leading.focus();
+    });
     inject(DestroyRef).onDestroy(() => {
       this.stop();
       this.game.crafting.set(false);
+      this.workStage.controls.set(null);
+      this.workStage.work.set(null);
     });
+  }
+
+  /**
+   * A press on the stage is a press of Heat, so it does not take the focus
+   * from Heat, whose blur lets the button go: the focus stays there, or goes
+   * there, without the page scrolling under the finger.
+   */
+  protected keepFocus(event: Event): void {
+    if (!this.playable()) return;
+    event.preventDefault();
+    this.heat()?.nativeElement.focus({ preventScroll: true });
   }
 
   /** The button goes down: the first press begins the play. */
@@ -175,9 +239,11 @@ export class CraftGame {
   private frame(elapsedMs: number): void {
     this.play.advance(elapsedMs, this.held());
     this.gauge.set(this.play.view());
+    this.pump.set(stepPump(this.pump(), this.held(), elapsedMs));
     if (!this.play.over) return;
     this.stop();
     this.held.set(false);
+    this.pump.set(OPEN);
     void this.send(this.play.log);
   }
 
@@ -199,7 +265,7 @@ export class CraftGame {
 }
 
 const LINES: Readonly<Record<Stage, string | null>> = {
-  ready: `Hold Heat to raise the heat, and let go to let it fall. Keep it in the band: the smelt starts at the first press and lasts ${SMELTING_SECONDS} seconds.`,
+  ready: `Hold Heat, or press and hold anywhere on the forge, to raise the heat, and let go to let it fall. Keep it in the band: the smelt starts at the first press and lasts ${SMELTING_SECONDS} seconds.`,
   playing: 'The smelt is under way, and is crafted when its time runs out.',
   sending: 'Crafting…',
   made: null,

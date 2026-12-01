@@ -4,13 +4,13 @@ import type { FacilityKind } from '@heat/engine';
 
 import { BATTLE_SCENE_FACTORY } from '../adventure/battle-view';
 import { routes } from '../app.routes';
-import { CAMP_SCENE_FACTORY } from '../camp/camp';
+import { CAMP_SCENE_FACTORY, FORGE_SCENE_FACTORY } from '../camp/camp';
 import { FRAME_LOOP } from '../frame-loop';
 import { type CampView, type CraftView, Game, type HeroView, type RecipeOffer, recipeOffers } from '../game';
 import type { Refusal } from '../hub';
 import { Session } from '../session';
 import { CARAVAN_ORIGIN } from './caravan-camps';
-import { fakeCampScene } from './fake-camp-scene';
+import { fakeCampScene, fakeForgeScene } from './fake-camp-scene';
 import { fakeIcons } from './fake-icons';
 import { fakeSession, PLAYER } from './fake-session';
 import { testLayoutSizes } from './layout-sizes';
@@ -97,7 +97,12 @@ export function fakeCraftingGame(start: CampView, heroes: readonly HeroView[] = 
   return fake;
 }
 
-/** Renders an address under Millbrook's camp, `forge` or `forge/recipes/smelt-copper?hero=h1`, with the fake game; a spec that steps frames provides its own loop after the still one here. */
+/**
+ * Renders an address under Millbrook's camp, `forge` or
+ * `forge/recipes/smelt-copper?hero=h1`, with the fake game. A spec that
+ * steps frames provides its own loop after the still one here, and one that
+ * reads what the forge's scene was shown provides its own fake of that.
+ */
 export function renderCrafting(game: ReturnType<typeof fakeCraftingGame>, path = 'forge', providers: (Provider | EnvironmentProviders)[] = []) {
   return renderAt(`/camp/millbrook/${path}`, routes, [
     { provide: Game, useValue: game },
@@ -105,6 +110,7 @@ export function renderCrafting(game: ReturnType<typeof fakeCraftingGame>, path =
     { provide: FRAME_LOOP, useValue: () => () => undefined },
     { provide: BATTLE_SCENE_FACTORY, useValue: async () => Promise.reject(new Error('no WebGL in jsdom')) },
     { provide: CAMP_SCENE_FACTORY, useValue: fakeCampScene },
+    { provide: FORGE_SCENE_FACTORY, useValue: fakeForgeScene().factory },
     fakeIcons,
     testLayoutSizes,
     ...providers,

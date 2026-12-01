@@ -10,6 +10,7 @@ import { fetchJson } from '../../static-json';
 import { sceneView, type SceneView } from '../page-layout';
 import { layGround, TilesetJsonSchema } from './ground';
 import { type CampLayout, cornersAround, MAP_HEIGHT, MAP_WIDTH, TILE } from './layout';
+import { watchSceneBox } from './scene-box';
 import { type Facing, gone, leave, newWalker, randomSpot, step, WALK_SPEED, type Walker } from './wander';
 
 /**
@@ -156,22 +157,12 @@ export async function createCampScene(
     }
   };
 
-  // The box in device pixels, which the browser reports exactly where it
-  // can (`device-pixel-content-box`; not Safari, which falls back to the CSS
-  // size times the ratio), and in CSS pixels for the canvas's own size.
-  const measured = () => ({
-    cssWidth: host.clientWidth,
-    cssHeight: host.clientHeight,
-    width: Math.round(host.clientWidth * window.devicePixelRatio),
-    height: Math.round(host.clientHeight * window.devicePixelRatio),
-  });
-  let box = measured();
+  // Set at once by the watch below, and again whenever the box or the device pixel ratio changes.
+  let view: SceneView = sceneView(1, 1);
   let shown = '';
-  let view: SceneView = sceneView(box.width, box.height, window.devicePixelRatio);
-  const resize = () => {
-    const ratio = window.devicePixelRatio;
-    view = sceneView(box.width, box.height, ratio);
-    const key = `${box.width}x${box.height}@${ratio}`;
+  const stopWatching = watchSceneBox(host, (box) => {
+    view = sceneView(box.width, box.height, box.ratio);
+    const key = `${box.width}x${box.height}@${box.ratio}`;
     app.canvas.style.width = `${box.cssWidth}px`;
     app.canvas.style.height = `${box.cssHeight}px`;
     if (key === shown) return;
@@ -183,43 +174,7 @@ export async function createCampScene(
     app.renderer.resize(box.width / view.scale, box.height / view.scale, view.scale);
     world.position.set(view.mapX, view.mapY);
     layWindow(-view.mapX, -view.mapY, view.width, view.height);
-  };
-  const observer = new ResizeObserver(([entry]) => {
-    if (!entry) return;
-    const ratio = window.devicePixelRatio;
-    const css = entry.contentBoxSize[0];
-    // Safari has no devicePixelContentBoxSize, though the DOM types say every browser does.
-    const device = 'devicePixelContentBoxSize' in entry ? entry.devicePixelContentBoxSize[0] : undefined;
-    const cssWidth = css?.inlineSize ?? entry.contentRect.width;
-    const cssHeight = css?.blockSize ?? entry.contentRect.height;
-    box = {
-      cssWidth,
-      cssHeight,
-      width: device?.inlineSize ?? Math.round(cssWidth * ratio),
-      height: device?.blockSize ?? Math.round(cssHeight * ratio),
-    };
-    resize();
   });
-  try {
-    observer.observe(host, { box: 'device-pixel-content-box' });
-  } catch {
-    observer.observe(host);
-  }
-  // A change of ratio alone, browser zoom or another screen, may leave the
-  // device size as it was; the canvas's CSS size and the heroes' scale follow it.
-  let ratioQuery: MediaQueryList | null = null;
-  const watchRatio = () => {
-    ratioQuery?.removeEventListener('change', onRatio);
-    ratioQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
-    ratioQuery.addEventListener('change', onRatio);
-  };
-  const onRatio = () => {
-    box = measured();
-    resize();
-    watchRatio();
-  };
-  watchRatio();
-  resize();
 
   let destroyed = false;
 
@@ -322,8 +277,7 @@ export async function createCampScene(
     },
     destroy() {
       destroyed = true;
-      observer.disconnect();
-      ratioQuery?.removeEventListener('change', onRatio);
+      stopWatching();
       app.destroy(true, { children: true });
     },
   };

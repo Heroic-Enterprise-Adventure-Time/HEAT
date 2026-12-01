@@ -1,4 +1,4 @@
-import { waitFor, within } from '@testing-library/angular/zoneless';
+import { screen, waitFor, within } from '@testing-library/angular/zoneless';
 import type { UserEvent } from '@testing-library/user-event';
 
 import { replaySmelting, SMELTING } from '@heat/engine';
@@ -8,32 +8,46 @@ import { Refusal } from '../../hub';
 import { REDUCED_MOTION } from '../../reduced-motion';
 import { fakeCraftingGame, forgeCamp, renderCrafting } from '../../testing/crafting-camp';
 import { fakeFrameLoop } from '../../testing/fake-battle';
+import { fakeForgeScene } from '../../testing/fake-camp-scene';
 import { panel } from '../../testing/page';
 import { textsOf } from '../../testing/texts-of';
+import { FORGE_SCENE_FACTORY } from '../camp';
+import type { Fire } from '../scene/forge-work';
 
 /** The game of "Smelt copper" for Bram and a batch of two. */
 const ADDRESS = 'forge/recipes/smelt-copper?hero=h1&count=2';
 
-/** Opens a recipe's mini game, with the page's frames in the test's hands: `run` moves its clock on and waits for the page to draw. */
+/**
+ * Opens a recipe's mini game, with the page's frames in the test's hands:
+ * `run` moves its clock on and waits for the page to draw. The forge's scene
+ * draws nothing, on a phone's stage, and `forge` holds what it was shown.
+ */
 async function open(game: ReturnType<typeof fakeCraftingGame>, { address = ADDRESS, lessMotion = false } = {}) {
   const frames = fakeFrameLoop();
+  const forge = fakeForgeScene();
   const view = await renderCrafting(game, address, [
     { provide: FRAME_LOOP, useValue: frames.loop },
     { provide: REDUCED_MOTION, useValue: () => lessMotion },
+    { provide: FORGE_SCENE_FACTORY, useValue: forge.factory },
   ]);
   const run = async (ms: number) => {
     frames.advance(ms);
     await view.settle();
   };
-  return { ...view, run };
+  return { ...view, run, forge };
 }
 
-const heat = () => panel().getByRole('button', { name: 'Heat' });
+/** The play's controls over the stage, as an element and to query within; they are there while the page has a gauge to show. */
+const playBox = () => screen.getByRole('group', { name: 'Smelting' });
+const play = () => within(playBox());
+const heat = () => play().getByRole('button', { name: 'Heat' });
 const unplayed = () => panel().getByRole('button', { name: 'Craft without playing' });
-const gauge = () => panel().getByRole('meter', { name: 'Heat' });
-const timeInBand = () => panel().getByRole('meter', { name: 'Time in the band' });
-/** The game's own controls, in the page's order; the panel has a lesson's beside them. */
-const controls = () => panel().queryAllByRole('button', { name: /^(Heat|Craft without playing|Try again)$/ });
+const gauge = () => play().getByRole('meter', { name: 'Heat' });
+const timeInBand = () => play().getByRole('meter', { name: 'Time in the band' });
+/** The game's own controls, in the page's order, the stage before the panel; the panel has a lesson's beside them. */
+const controls = () => screen.queryAllByRole('button', { name: /^(Heat|Craft without playing|Try again)$/ });
+/** The fire the scene burns for where the gauge says the heat is. */
+const FIRE_AT: Readonly<Record<string, Fire>> = { 'Below the band': 'cool', 'In the band': 'right', 'Above the band': 'hot' };
 /** Where the page says what a craft made. */
 const crafted = () => panel().getByRole('status', { name: 'Crafted' });
 /** What it says, a line each; none until the craft is made. */
@@ -51,7 +65,7 @@ const SECOND_UP = (SMELTING.ticksPerSecond * SMELTING.rise * 100) / SMELTING.hea
 const SECOND_DOWN = (SMELTING.ticksPerSecond * SMELTING.fall * 100) / SMELTING.heatMax;
 
 describe("A recipe's mini game (Issue-491)", () => {
-  it('opens on the craft the address asks for: who crafts how many, what a tier wins, a cold gauge under the band and both controls', async () => {
+  it('opens on the craft the address asks for: who crafts how many and what a tier wins in the panel, with the craft that needs no play, and a cold gauge under the band and Heat over the stage', async () => {
     const game = fakeCraftingGame(forgeCamp(1, 40));
     await open(game);
     expect(panel().getByRole('heading', { name: 'Smelt copper', level: 2 })).toBeInTheDocument();
@@ -61,10 +75,16 @@ describe("A recipe's mini game (Issue-491)", () => {
     expect(gauge()).toHaveAttribute('aria-valuenow', '0');
     expect(gauge()).toHaveAttribute('aria-valuetext', 'Below the band');
     expect(timeInBand()).toHaveAttribute('aria-valuetext', 'In the band for 0% of the smelt: standard.');
-    expect(panel().getByText('15 seconds left')).toBeInTheDocument();
+    expect(play().getByText('15 seconds left')).toBeInTheDocument();
+    expect(play().getByText('0% in the band: standard.')).toBeInTheDocument();
     expect(heat()).toBeEnabled();
     expect(heat()).toHaveAttribute('aria-pressed', 'false');
     expect(unplayed()).toBeEnabled();
+    // The stage comes before the panel, so Heat is met first; the panel says how to play and where the tiers begin.
+    expect(textsOf(controls())).toEqual(['Heat', 'Craft without playing']);
+    expect(panel().getByText('Hold Heat, or press and hold anywhere on the forge, to raise the heat, and let go to let it fall. Keep it in the band: the smelt starts at the first press and lasts 15 seconds.')).toBeInTheDocument();
+    expect(panel().getByText('Good from 50%, perfect from 80%.')).toBeInTheDocument();
+    expect(panel().queryByRole('meter')).not.toBeInTheDocument();
     // Nothing is said of a craft before one is made, and the region that will say it is already there.
     expect(crafted()).toBeEmptyDOMElement();
     expect(game.crafting()).toBe(false);
@@ -87,6 +107,19 @@ describe("A recipe's mini game (Issue-491)", () => {
     expect(panel().getByRole('heading', { name: 'Crafting', level: 2 })).toBeInTheDocument();
     expect(panel().getByText('The camp cannot make this craft now.')).toBeInTheDocument();
     expect(controls()).toEqual([]);
+    expect(screen.queryByRole('group', { name: 'Smelting' })).not.toBeInTheDocument();
+  });
+
+  it("moves the focus to Heat as the page opens, since Craft began the play's turn in the stage", async () => {
+    await open(fakeCraftingGame(forgeCamp(1, 40)));
+    expect(heat()).toHaveFocus();
+  });
+
+  it("stands the heat's scale beside the furnace of the scene under it, and sizes its words from the scene's scale", async () => {
+    await open(fakeCraftingGame(forgeCamp(1, 40)));
+    // The fake scene drew a phone's stage: the core at 2 CSS pixels to an art pixel, the scale's box 12 by 68 at 154, 18.
+    expect(gauge()).toHaveStyle({ left: '308px', top: '36px', width: '24px', height: '136px' });
+    expect(playBox().style.getPropertyValue('--art-px')).toBe('2px');
   });
 
   it("starts the play at the first press, and the page's frames move it: the heat rises while the button is held and falls when it is let go", async () => {
@@ -94,13 +127,13 @@ describe("A recipe's mini game (Issue-491)", () => {
     const { user, run } = await open(game);
     // The clock does not run before the first press.
     await run(2000);
-    expect(panel().getByText('15 seconds left')).toBeInTheDocument();
+    expect(play().getByText('15 seconds left')).toBeInTheDocument();
 
     await hold(user);
     await run(1000);
     expect(heat()).toHaveAttribute('aria-pressed', 'true');
     expect(gauge()).toHaveAttribute('aria-valuenow', String(SECOND_UP));
-    expect(panel().getByText('14 seconds left')).toBeInTheDocument();
+    expect(play().getByText('14 seconds left')).toBeInTheDocument();
     // The craft is taken: the page holds its reload, and the standard craft waits with the reason beside it.
     expect(game.crafting()).toBe(true);
     expect(unplayed()).toBeDisabled();
@@ -111,6 +144,57 @@ describe("A recipe's mini game (Issue-491)", () => {
     expect(heat()).toHaveAttribute('aria-pressed', 'false');
     expect(gauge()).toHaveAttribute('aria-valuenow', String(SECOND_UP - SECOND_DOWN));
     expect(game.crafted).toEqual([]);
+  });
+
+  it('takes a press anywhere on the stage as a press of Heat, and keeps the focus on Heat through it', async () => {
+    const game = fakeCraftingGame(forgeCamp(1, 40));
+    const { user, run } = await open(game);
+    await user.pointer({ keys: '[MouseLeft>]', target: playBox() });
+    await run(1000);
+    expect(heat()).toHaveAttribute('aria-pressed', 'true');
+    expect(heat()).toHaveFocus();
+    expect(gauge()).toHaveAttribute('aria-valuenow', String(SECOND_UP));
+    await letGo(user);
+    await run(1000);
+    expect(heat()).toHaveAttribute('aria-pressed', 'false');
+    expect(gauge()).toHaveAttribute('aria-valuenow', String(SECOND_UP - SECOND_DOWN));
+    // The readings are part of the stage too.
+    await user.pointer({ keys: '[MouseLeft>]', target: play().getByText('13 seconds left') });
+    await run(1000);
+    expect(gauge()).toHaveAttribute('aria-valuenow', String(2 * SECOND_UP - SECOND_DOWN));
+  });
+
+  it("shows the scene the same play the gauge reads: the craft's hero at the bellows, the fire of where the heat is, the bellows pumping while Heat is held", async () => {
+    const game = fakeCraftingGame(forgeCamp(1, 40));
+    const { user, run, forge } = await open(game);
+    // Before the first press the fire is banked and Bram, a miner, stands at ease.
+    expect(forge.shown.at(-1)).toEqual({ fire: 'banked', still: false, shut: 0, hero: { set: 'miner-01', pose: 'still' } });
+
+    await hold(user);
+    // A quarter of a pump: the bellows are half shut.
+    await run(8000 / 12 / 4);
+    const pressing = forge.shown.at(-1);
+    expect(pressing).toMatchObject({ fire: FIRE_AT[gauge().getAttribute('aria-valuetext') ?? ''], still: false, hero: { set: 'miner-01', pose: 'act' } });
+    expect(pressing?.shut).toBeCloseTo(0.5);
+
+    await letGo(user);
+    await run(1000);
+    expect(forge.shown.at(-1)).toEqual({ fire: FIRE_AT[gauge().getAttribute('aria-valuetext') ?? ''], still: false, shut: 0, hero: { set: 'miner-01', pose: 'stance' } });
+
+    // Held on, the heat passes through the band and over it, and at each frame the page draws the scene burns the fire the gauge names.
+    await hold(user);
+    const burned = new Set<Fire | undefined>();
+    for (let ms = 0; ms < 5000; ms += 100) {
+      await run(100);
+      expect(forge.shown.at(-1)?.fire).toBe(FIRE_AT[gauge().getAttribute('aria-valuetext') ?? '']);
+      burned.add(forge.shown.at(-1)?.fire);
+    }
+    expect(burned).toEqual(new Set<Fire>(['cool', 'right', 'hot']));
+    await run(PLAY_MS);
+    await waitFor(() => { expect(result()).not.toEqual([]); });
+    // The play is over: the fire is banked again, the bellows stand and so does the hero.
+    expect(forge.shown.at(-1)).toEqual({ fire: 'banked', still: false, shut: 0, hero: { set: 'miner-01', pose: 'still' } });
+    expect(forge.standing).toBe(1);
   });
 
   it("sends the log of presses under the page's request id when the time runs out, and says the tier, what was made and what the rolls won", async () => {
@@ -131,8 +215,8 @@ describe("A recipe's mini game (Issue-491)", () => {
     // The engine plays that log again, under that id, to the share of the smelt the gauge showed in the band: what the hub does.
     const [{ requestId, inputLog } = { requestId: '', inputLog: [] }] = game.crafted;
     expect(timeInBand()).toHaveAttribute('aria-valuenow', String(Math.floor((replaySmelting(requestId, inputLog) * 100) / SMELTING.ticks)));
-    // The play is over: its last reading stays, and its controls are gone.
-    expect(panel().getByText('0 seconds left')).toBeInTheDocument();
+    // The play is over: its last reading stays over the stage, and its controls are gone.
+    expect(play().getByText('0 seconds left')).toBeInTheDocument();
     expect(controls()).toEqual([]);
   });
 
@@ -145,11 +229,11 @@ describe("A recipe's mini game (Issue-491)", () => {
 
     await waitFor(() => { expect(result()).toEqual(['A standard craft.', 'Made 2 copper ingots.']); });
     expect(game.crafted).toMatchObject([{ inputLog: [] }]);
-    expect(panel().getByText('0 seconds left')).toBeInTheDocument();
+    expect(play().getByText('0 seconds left')).toBeInTheDocument();
     expect(timeInBand()).toHaveAttribute('aria-valuenow', '0');
   });
 
-  it('crafts without playing: an empty log, the standard tier, no gauge beside the result, and the craft kept on screen though the camp can no longer make it', async () => {
+  it('crafts without playing: an empty log, the standard tier, no gauge over the stage, and the craft kept on screen though the camp can no longer make it', async () => {
     // 10 copper ore pay for the two and no more.
     const game = fakeCraftingGame(forgeCamp(1, 10));
     const { user } = await open(game);
@@ -158,7 +242,9 @@ describe("A recipe's mini game (Issue-491)", () => {
     await waitFor(() => { expect(result()).toEqual(['A standard craft.', 'Made 2 copper ingots.']); });
     expect(game.crafted).toMatchObject([{ recipe: 'smelt-copper', heroId: 'h1', count: 2, inputLog: [] }]);
     expect(panel().getByRole('heading', { name: 'Smelt copper', level: 2 })).toBeInTheDocument();
-    expect(panel().queryByRole('meter')).not.toBeInTheDocument();
+    expect(screen.queryByRole('meter')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Smelting' })).not.toBeInTheDocument();
+    expect(panel().queryByText('Good from 50%, perfect from 80%.')).not.toBeInTheDocument();
     expect(game.crafting()).toBe(true);
   });
 
@@ -171,13 +257,25 @@ describe("A recipe's mini game (Issue-491)", () => {
     await waitFor(() => { expect(result()).toEqual(['A perfect craft.', 'Made 3 copper ingots.', 'The rolls won 1 of them.', 'The rolls won 1 more that the warehouse had no room for.']); });
   });
 
-  it('holds both controls while the hub answers, and says so', async () => {
+  it('holds both controls while the hub answers a play, and says so', async () => {
+    const game = fakeCraftingGame(forgeCamp(1, 40));
+    game.answer = 'never';
+    const { user, run } = await open(game);
+    await hold(user);
+    await run(PLAY_MS);
+    expect(await panel().findByText('Crafting…')).toBeInTheDocument();
+    expect(heat()).toBeDisabled();
+    expect(unplayed()).toBeDisabled();
+    expect(game.crafted).toHaveLength(1);
+  });
+
+  it('holds the craft that needs no play while the hub answers it, with the gauge and Heat gone from the stage', async () => {
     const game = fakeCraftingGame(forgeCamp(1, 40));
     game.answer = 'never';
     const { user } = await open(game);
     await user.click(unplayed());
     expect(await panel().findByText('Crafting…')).toBeInTheDocument();
-    expect(heat()).toBeDisabled();
+    expect(textsOf(controls())).toEqual(['Craft without playing']);
     expect(unplayed()).toBeDisabled();
     expect(game.crafted).toHaveLength(1);
   });
@@ -221,9 +319,9 @@ describe("A recipe's mini game (Issue-491)", () => {
     expect(game.crafting()).toBe(false);
   });
 
-  it('crafts nothing for a player who leaves before the time runs out: the play stops, and the page may reload again', async () => {
+  it('crafts nothing for a player who leaves before the time runs out: the play stops, its controls leave the stage, the forge is at rest, and the page may reload again', async () => {
     const game = fakeCraftingGame(forgeCamp(1, 40));
-    const { user, run, router } = await open(game);
+    const { user, run, router, forge } = await open(game);
     await hold(user);
     await run(1000);
     expect(game.crafting()).toBe(true);
@@ -231,12 +329,16 @@ describe("A recipe's mini game (Issue-491)", () => {
     await run(PLAY_MS);
     expect(game.crafted).toEqual([]);
     expect(game.crafting()).toBe(false);
+    expect(screen.queryByRole('group', { name: 'Smelting' })).not.toBeInTheDocument();
+    // The forge's panel shows the same scene, with nobody at the bellows.
+    expect(forge.shown.at(-1)).toEqual({ fire: 'banked', still: false, shut: 0, hero: null });
+    expect(forge.standing).toBe(1);
   });
 
   it('is played from the keyboard, Space or Enter held on the button, and lets go when the window loses the keyboard', async () => {
     const game = fakeCraftingGame(forgeCamp(1, 40));
     const { user, run } = await open(game);
-    heat().focus();
+    // The focus is on Heat from the page's opening, so the keys go there.
     await user.keyboard('[Space>]');
     await run(1000);
     expect(heat()).toHaveAttribute('aria-pressed', 'true');
@@ -254,13 +356,22 @@ describe("A recipe's mini game (Issue-491)", () => {
     expect(gauge()).toHaveAttribute('aria-valuenow', String(2 * SECOND_UP - 2 * SECOND_DOWN));
   });
 
-  it('leads with the craft that needs no motion for a player who asked for less, and still plays the gauge for one who presses (angular.md, rule 23)', async () => {
+  it('leads with the craft that needs no motion for a player who asked for less, which is where the focus goes, and still plays the gauge for one who presses (angular.md, rule 23)', async () => {
     const game = fakeCraftingGame(forgeCamp(1, 40));
-    const { user, run } = await open(game, { lessMotion: true });
-    expect(panel().getByText('The gauge below moves while it is played. Crafting without playing makes the same batch at the standard tier.')).toBeInTheDocument();
-    expect(textsOf(controls())).toEqual(['Craft without playing', 'Heat']);
+    const { user, run, forge } = await open(game, { lessMotion: true });
+    expect(panel().getByText('The forge moves while the smelt is played. Crafting without playing makes the same batch at the standard tier.')).toBeInTheDocument();
+    expect(unplayed()).toHaveFocus();
+    expect(unplayed()).toHaveClass('primary');
+    expect(heat()).not.toHaveClass('primary');
     await hold(user);
     await run(1000);
     expect(gauge()).toHaveAttribute('aria-valuenow', String(SECOND_UP));
+    // The scene steps between still pictures: the bellows are shut with the button, with no frame between, and open without it.
+    expect(forge.shown.every((work) => work.still)).toBe(true);
+    expect(forge.shown.at(-1)).toMatchObject({ shut: 1, hero: { pose: 'act' } });
+    await letGo(user);
+    await run(100);
+    expect(forge.shown.at(-1)).toMatchObject({ shut: 0, hero: { pose: 'stance' } });
+    expect(new Set(forge.shown.map((work) => work.shut))).toEqual(new Set([0, 1]));
   });
 });
