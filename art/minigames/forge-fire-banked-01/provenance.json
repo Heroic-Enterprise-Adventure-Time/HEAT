@@ -1,0 +1,47 @@
+{
+  "set": "forge-fire-banked-01",
+  "kind": "scene effect",
+  "scene": "forge",
+  "shows": "the fire banked: embers that smoulder in the furnace's mouth, at rest and before the first press",
+  "madeFor": "The forge's working scene, where a mini game plays (decision 0070; Issue-498). Nothing draws it yet: Issue-499 draws the scene.",
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "effectId": "b5c65126-48b6-429a-bdbd-491fb51b62b9",
+    "name": "HEAT forge fire banked 01",
+    "imageId": "6c9f3122-c459-4b94-87b4-80033ebb9782"
+  },
+  "effect": {
+    "tool": "vfx_workbench",
+    "via": "MCP",
+    "createdAt": "2026-12-01",
+    "madeAround": "object:ba15ccee-fecd-463d-bccd-b21ea1646214 (the forge's furnace, art/minigames/forge-furnace-01), started with `start --sprite object:<id>:unknown --fps 12`",
+    "parts": [
+      {
+        "name": "scorch_mark",
+        "around": "subject",
+        "anchor": "feet",
+        "offset": [0, -6],
+        "size": 0.5,
+        "colour": ["#2a0c06", "#5a1208", "#a02c10", "#d0481c", "#f08a24"],
+        "core": true
+      }
+    ],
+    "edits": ["first made as a draft, \"HEAT forge fire banked draft\", around candidate 03 of the furnace's review pack, and judged by the owner in the mock-up; made again from the same parts around the kept furnace, whose mouth is the same 18 by 12 pixels, and exported with --replace into the same effect under its kept name"],
+    "export": ["export", "--name", "HEAT forge fire banked 01", "--game-pack"],
+    "generations": 0
+  },
+  "files": {
+    "whole.png": "the game pack's whole clip: the effect without the sprite, a sheet of frames",
+    "manifest.json": "the game pack's manifest: the frame size, the sheet's layout, the fps and the offset from the feet of what it stands on"
+  },
+  "frames": 12,
+  "fps": 10,
+  "chosenBy": "The owner, 2026-12-01, as a draft of the same parts around another furnace of the pack, at each heat in a mock-up of a phone's stage, 352×225 with the scene at 2× (art/mockups/forge-working-fire-drafts-352x225-2x.png); around the kept furnace it is in art/mockups/forge-working-352x225-2x.png and art/mockups/forge-working-1416x1020-6x.png, for the owner's judgement on the pull request of Issue-498.",
+  "verified": "whole.png and manifest.json are byte-identical to the same files in PixelLab's game pack of the effect, downloaded 2026-12-01."
+}

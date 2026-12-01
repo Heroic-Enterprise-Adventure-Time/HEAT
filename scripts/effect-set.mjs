@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// Writes an action effect from PixelLab's game pack of a vfx_workbench effect,
-// its sheet and manifest, and its provenance (docs/process/assets.md, rules 32
-// to 35).
+// Writes an effect from PixelLab's game pack of a vfx_workbench effect, its
+// sheet and manifest, and its provenance: an action's effect (docs/process/assets.md,
+// rules 32 to 35), or a scene's, which loops on what stands in a mini game's
+// scene (rule 45).
 //
 //   node scripts/effect-set.mjs --out art/effects/<set> --record <file> [--zip <file>]
+//   node scripts/effect-set.mjs --out art/minigames/<set> --record <file> [--zip <file>]
 //
 // The game pack is downloaded from the export's link (the record's `imageId`
 // and `file`) unless --zip names a copy already on disk. Of its pieces these
@@ -20,6 +22,10 @@
 //     "file": "heat-slash-01-game.zip", "createdAt": "...", "madeAround": "...",
 //     "parts": [{ "name": "slash_trail", "size": 0.7, "colour": [...], ... }], "edits": ["..."] }
 // "madeFor" says what a set is for while its "abilities" are still empty, before the engine has the ability.
+// A scene's effect names its "scene" in place of "abilities", and what it "shows" there:
+//   { "name": "HEAT forge fire right 01", "scene": "forge", "shows": "the fire at the right heat", "madeFor": "...", ... }
+// It loops, where an action's plays once; a pack that does the other is refused.
+// "chosenBy" says who chose a set that was judged in a mock-up, when, and in which file (rule 19).
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -108,8 +114,12 @@ for (const file of readdirSync(values.out)) {
 }
 const whole = manifest.clips?.find((c) => c.name === "whole");
 if (!whole) failures.push("the manifest has no whole clip");
-if (manifest.loop) failures.push("the effect loops; an action's effect plays once");
-if (manifest.anchor?.kind !== "feet") failures.push(`the anchor is the ${manifest.anchor?.kind}, not the target's feet`);
+// A scene's effect stands in its scene for as long as the scene shows it; an action's is one blow.
+const scene = record.scene !== undefined;
+const feet = scene ? "the feet of what it stands on" : "the target's feet";
+if (scene && !manifest.loop) failures.push("the effect plays once; a scene's effect loops");
+if (!scene && manifest.loop) failures.push("the effect loops; an action's effect plays once");
+if (manifest.anchor?.kind !== "feet") failures.push(`the anchor is the ${manifest.anchor?.kind}, not ${feet}`);
 
 // The plan and terms, as in scripts/hero-sprite-set.mjs (decision 0025).
 const SERVICE = {
@@ -127,8 +137,8 @@ if (failures.length) {
 }
 const provenance = {
   set,
-  kind: "action effect",
-  abilities: record.abilities,
+  kind: scene ? "scene effect" : "action effect",
+  ...(scene ? { scene: record.scene, shows: record.shows } : { abilities: record.abilities }),
   ...(record.madeFor ? { madeFor: record.madeFor } : {}),
   service: SERVICE,
   pixellab: { effectId: record.effectId, name: record.name, imageId: record.imageId },
@@ -144,11 +154,12 @@ const provenance = {
   },
   files: {
     "whole.png": "the game pack's whole clip: the effect without the sprite, a sheet of frames",
-    "manifest.json": "the game pack's manifest: the frame size, the sheet's layout, the fps and the offset from the target's feet",
+    "manifest.json": `the game pack's manifest: the frame size, the sheet's layout, the fps and the offset from ${feet}`,
     ...roleFiles,
   },
   frames: whole?.frames,
   fps: manifest.fps,
+  ...(record.chosenBy ? { chosenBy: record.chosenBy } : {}),
   verified: `${["whole.png", ...Object.keys(roleFiles)].join(", ")} and manifest.json are byte-identical to the same files in PixelLab's game pack of the effect, downloaded ${new Date().toISOString().slice(0, 10)}.`,
 };
 const json = JSON.stringify(provenance, null, 2).replace(/\[\s+([^[\]{}]*?)\s+\]/g, (_, items) => `[${items.split(/,\s+/).join(", ")}]`);
