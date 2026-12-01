@@ -32,7 +32,7 @@
         "core": true
       }
     ],
-    "edits": ["first made as a draft, \"HEAT forge fire banked draft\", around candidate 03 of the furnace's review pack, and judged by the owner in the mock-up; made again from the same parts around the kept furnace, whose mouth is the same 18 by 12 pixels, and exported with --replace into the same effect under its kept name"],
+    "edits": ["`start` was given `--fps 12`, as every fire's was, and the tool has played this effect at 10 frames a second since its `scorch_mark` part was added: its report then read 12 frames at 10 fps. No call set a rate, so 10 is the tool's own for the part and is what the manifest holds", "first made as a draft, \"HEAT forge fire banked draft\", around candidate 03 of the furnace's review pack, and judged by the owner in the mock-up; made again from the same parts around the kept furnace, whose mouth is the same 18 by 12 pixels, and exported with --replace into the same effect under its kept name"],
     "export": ["export", "--name", "HEAT forge fire banked 01", "--game-pack"],
     "generations": 0
   },
@@ -42,6 +42,6 @@
   },
   "frames": 12,
   "fps": 10,
-  "chosenBy": "The owner, 2026-12-01, as a draft of the same parts around another furnace of the pack, at each heat in a mock-up of a phone's stage, 352×225 with the scene at 2× (art/mockups/forge-working-fire-drafts-352x225-2x.png); around the kept furnace it is in art/mockups/forge-working-352x225-2x.png and art/mockups/forge-working-1416x1020-6x.png, for the owner's judgement on the pull request of Issue-498.",
+  "chosenBy": "The owner, 2026-12-01, as a draft of the same parts around another furnace of the pack, at each heat in a mock-up of a phone's stage, 352×225 with the scene at 2× (art/mockups/forge-working-fire-drafts-352x225-2x.png); around the kept furnace the owner judged it good with the kept parts together, 2026-12-01, in art/mockups/forge-working-352x225-2x.png and art/mockups/forge-working-1416x1020-6x.png.",
   "verified": "whole.png and manifest.json are byte-identical to the same files in PixelLab's game pack of the effect, downloaded 2026-12-01."
 }

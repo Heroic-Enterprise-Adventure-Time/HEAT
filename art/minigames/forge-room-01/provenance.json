@@ -175,6 +175,6 @@
     }
   ],
   "chosenBy": "The owner, 2026-12-01, as room D of three in a mock-up of a phone's stage, 352×225 with the scene at 2× (art/mockups/forge-working-rooms-352x225-2x.png).",
-  "shownIn": "The kept parts together, at rest and at each heat, for the owner's judgement on the pull request of Issue-498: art/mockups/forge-working-352x225-2x.png, a phone's stage with the scene at 2×, and art/mockups/forge-working-1416x1020-6x.png, the wide page's stage with the scene at 6×.",
+  "shownIn": "The kept parts together, at rest and at each heat, which the owner judged good on 2026-12-01: art/mockups/forge-working-352x225-2x.png, a phone's stage with the scene at 2×, and art/mockups/forge-working-1416x1020-6x.png, the wide page's stage with the scene at 6×.",
   "verified": "tileset.png (/mcp/tilesets/<id>/image) and tileset.json (/mcp/tilesets/<id>/metadata) are byte-identical to a second download of each, 2026-12-01; the metadata holds 16 tiles, one for each set of four corners, each box a whole tile inside the sheet."
 }

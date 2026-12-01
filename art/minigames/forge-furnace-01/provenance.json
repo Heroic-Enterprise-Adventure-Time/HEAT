@@ -141,6 +141,6 @@
   ],
   "rejectedTags": ["heat", "minigame", "forge-furnace", "rejected"],
   "chosenBy": "The owner, 2026-12-01, as furnace 13 of 17 in a mock-up of room D with the scene at 3× (art/mockups/forge-working-furnaces-3x.png).",
-  "shownIn": "The kept parts together, at rest and at each heat, for the owner's judgement on the pull request of Issue-498: art/mockups/forge-working-352x225-2x.png, a phone's stage with the scene at 2×, and art/mockups/forge-working-1416x1020-6x.png, the wide page's stage with the scene at 6×.",
+  "shownIn": "The kept parts together, at rest and at each heat, which the owner judged good on 2026-12-01: art/mockups/forge-working-352x225-2x.png, a phone's stage with the scene at 2×, and art/mockups/forge-working-1416x1020-6x.png, the wide page's stage with the scene at 6×.",
   "verified": "standing.png is byte-identical to two downloads of the object (/mcp/objects/<id>/download), 2026-12-01, and to candidate 13 as the review pack served it."
 }

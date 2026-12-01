@@ -113,6 +113,16 @@ Rules 43 to 46, the forge's working scene. Made on 2026-11-30 and 2026-12-01 (Is
 
 The scene cost 63 generations, 6 for tilesets, 11 for single objects, 25 for the two packs and 21 for the press, and left 1,641 of 2,000.
 
+The owner judged the kept parts together, at rest, at each heat and with the press, on 2026-12-01: "the art looks good". The hero in those mock-ups is a placeholder, miner-01 in its act, and of it the owner said: "the action pose for the hero looks a bit off, but we can iterate on that later"; the hero at the bellows is Issue-499's to draw.
+
+The review of PR-500, on 2026-12-01, found one note, four nits and two candidate rules, and the owner accepted all seven:
+
+- Rule 34, read alone, still said every effect is committed in `art/effects/` and names its `abilities`. It now says which effect goes where and what each provenance names.
+- `scripts/effect-set.mjs` wrote a set wherever `--out` said, and a scene's record with no `shows`. A set in the other kind's directory is read by that directory's tests as the wrong kind, so the script now refuses both, and a record that names a `scene` and `abilities`, before it downloads anything (rules 34 and 45).
+- `packages/engine/test/provenance.test.ts` read every kind under `art/minigames/` that was not `scene fixture` as a list of names, so a fire whose kind was misspelt would have lost the check of its frames and rate against its manifest. The kinds became one list that the test refuses a kind outside of, which is the second candidate rule, written into rule 43.
+- The banked fire's provenance said it was started with `--fps 12`, and its manifest says 10. The session's calls set no rate after `start`: the tool's own report read 12 frames at 10 fps as soon as the `scorch_mark` part was added. The provenance's `edits` now say so, and rule 36 says a rate is read from the manifest.
+- The first candidate rule: the two mock-ups of the kept parts together are evidence of a judgement and of no choice, which rule 19 had no place for. It now names `shownIn`.
+
 ## deployment.md
 
 The first release. Run on 2026-10-18 (Issue-64), after Issue-41 built the path.

@@ -169,7 +169,7 @@
         }
       ],
       "replacedNote": "Every roll is still an animation of the object in PixelLab, found by its group id; an animation takes no tags. The six made from words alone, with no state to end in, moved the handle and left the wedge open, which is why the squeezed state was made.",
-      "chosenBy": "The agent, 2026-12-01, of the five rolls to the squeezed state, frame by frame at 4× and 6×: the one whose handle stays one stick. The owner has not judged it yet; it is in the mock-ups of the kept parts together."
+      "chosenBy": "The agent, 2026-12-01, of the five rolls to the squeezed state, frame by frame at 4× and 6×: the one whose handle stays one stick. The owner judged it good with the kept parts together, 2026-12-01, in art/mockups/forge-working-352x225-2x.png, whose last panels show the press."
     }
   },
   "animationGenerations": 21,
@@ -267,6 +267,6 @@
   "rejectedNote": "None of the six single objects reads as a bellows: they came out as a cart, barrels, a cannon and a gun. Not shown to the owner.",
   "rejectedTags": ["heat", "minigame", "forge-bellows", "rejected"],
   "chosenBy": "The owner, 2026-12-01, as bellows 0 of 16 in a mock-up of room D between a hero's hand and the furnace, with the scene at 4× (art/mockups/forge-working-bellows-4x.png).",
-  "shownIn": "The kept parts together, at rest and at each heat, for the owner's judgement on the pull request of Issue-498: art/mockups/forge-working-352x225-2x.png, a phone's stage with the scene at 2×, and art/mockups/forge-working-1416x1020-6x.png, the wide page's stage with the scene at 6×.",
+  "shownIn": "The kept parts together, at rest and at each heat, which the owner judged good on 2026-12-01: art/mockups/forge-working-352x225-2x.png, a phone's stage with the scene at 2×, and art/mockups/forge-working-1416x1020-6x.png, the wide page's stage with the scene at 6×.",
   "verified": "Every PNG here is byte-identical to the same file in two downloads of PixelLab's own export of the object, 2026-12-01."
 }
