@@ -1,0 +1,18 @@
+@let view = this.view();
+<div class="gauge">
+  <div class="scale" role="meter" aria-label="Heat" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="heat()" [attr.aria-valuetext]="place()">
+    <span class="band" [class.met]="view.place === 'in'" [style.block-size.%]="view.bandSize" [style.inset-block-end.%]="view.bandLow"></span>
+    <span class="heat" [style.block-size.%]="view.heat"></span>
+  </div>
+  <div class="readings">
+    <p class="place">{{ place() }}</p>
+    <p>{{ view.secondsLeft }} seconds left</p>
+    <div class="share" role="meter" aria-label="Time in the band" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="view.inBand" [attr.aria-valuetext]="share()">
+      <span class="fill" [style.inline-size.%]="view.inBand"></span>
+      <span class="mark" [style.inset-inline-start.%]="marks.good"></span>
+      <span class="mark" [style.inset-inline-start.%]="marks.perfect"></span>
+    </div>
+    <p>{{ share() }}</p>
+    <p class="detail">{{ marksWords }}</p>
+  </div>
+</div>

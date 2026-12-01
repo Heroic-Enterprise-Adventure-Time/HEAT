@@ -518,25 +518,36 @@ if (mineLevel(atMine) === 0) {
   check(success(letGo, "retireHero", "hero")?.status === "RETIRED", `the fighter retired, leaving the hall as it was (${letGo.ms} ms)`);
 }
 
-// Crafting (Issue-490, decision 0070): "Smelt copper" at Millbrook's forge.
+// Crafting (Issue-490, Issue-491, decision 0070): "Smelt copper" at
+// Millbrook's forge, crafted as an adventure is submitted, with an empty
+// input log: nobody played the mini game, which is the standard tier.
 // On every stack the villager, who carries no smelting, is refused as the
-// client's defect, which writes nothing. The craft itself is a sandbox
+// client's defect, which writes nothing; and a log that is not empty, from a
+// page that says another version than the deploy's, is refused with
+// EngineUpdated before anything else is asked, since a play is a play only
+// under the engine that ran it (decision 0030). The craft itself is a sandbox
 // stack's alone, because it starts from a forge and a miner, which the
 // playtest grant (decision 0067) pays for and dev has no grant: the grant
 // gives what the forge, while the camp has none, a miner and one smelt cost,
 // so the camp's stock of what they are paid in ends each run where it began;
 // the miner is refused while the camp has no forge, which is a stack's first
 // run, and the forge is built; then one craft takes the recipe's copper ore
-// and makes its ingot, the hub's answer checked against the engine's recipe,
-// or is refused whole at the warehouse's cap once a stack's runs have filled
-// it. A repeat of the request answers the same craft and moves nothing. The
+// and makes its ingot at the standard tier, where smelting 1 wins nothing
+// more, the hub's answer checked against the engine's recipe, or is refused
+// whole at the warehouse's cap once a stack's runs have filled it. A repeat of the request answers the same craft and moves nothing. The
 // miner is retired at once, so the hall never fills.
-const craftMutation = `mutation($input: CraftRecipeInput!) { craftRecipe(input: $input) { __typename ... on Error { message } ... on Requires { missing { kind level } } ... on WarehouseFull { material amount room } ... on CraftRecipeSuccess { craft { id recipe count heroId location madeAt made { material amount } camp { location holdings { material balance } facilities { kind level } } } } } }`;
-const crafting = (heroId, requestId = crypto.randomUUID()) => graphql(token, craftMutation, { input: { requestId, location: at, recipe: smelt.id, heroId, count: 1 } });
+const craftMutation = `mutation($input: CraftRecipeInput!) { craftRecipe(input: $input) { __typename ... on Error { message } ... on Requires { missing { kind level } } ... on WarehouseFull { material amount room } ... on EngineUpdated { version } ... on CraftRecipeSuccess { craft { id recipe count heroId location madeAt made { material amount } tier bonus lost camp { location holdings { material balance } facilities { kind level } } } } } }`;
+const crafting = (heroId, requestId = crypto.randomUUID(), inputLog = [], headers = {}) => graphql(token, craftMutation, { input: { requestId, location: at, recipe: smelt.id, heroId, count: 1, inputLog } }, headers);
 const smeltless = (await graphql(token, heroQuery)).data?.me?.heroes?.find((h) => h.status === "ALIVE" && h.location === at && h.unitType === "VILLAGER");
 check(smeltless, `a villager is alive at ${at} to be refused the craft`);
 const untrained = await crafting(smeltless.id);
 check(untrained.data?.craftRecipe === null && untrained.errors?.[0]?.extensions?.code === "BAD_USER_INPUT", `a craft by the villager, who carries no ${smelt.trait}, is BAD_USER_INPUT: ${JSON.stringify(untrained.errors?.[0]?.message)} (${untrained.ms} ms)`);
+const elsewhere = await crafting(smeltless.id, crypto.randomUUID(), [0], { "heat-version": "0".repeat(40) });
+const updated = elsewhere.data?.craftRecipe;
+check(
+  !elsewhere.errors && updated?.__typename === "EngineUpdated" && updated.version === config.version && elsewhere.extensions?.outdated === true,
+  `a craft with a play's log from a page on another version is refused with EngineUpdated, naming the deploy's: ${JSON.stringify(updated ?? elsewhere.errors)} (${elsewhere.ms} ms)`,
+);
 if (sandbox) {
   const levelOf = (camp, kind) => camp?.facilities?.find((f) => f.kind === kind)?.level ?? 0;
   const takes = craftTakes(smelt, 1);
@@ -577,13 +588,14 @@ if (sandbox) {
       !crafted.errors && craft?.id === requestId && craft.recipe === smelt.id && craft.count === 1 && craft.heroId === smelter.id && craft.location === at && craft.made.material === made && craft.made.amount === makes.amount,
       `craftRecipe made ${makes.amount} ${makes.material} at the forge, by the miner: ${JSON.stringify(crafted.data?.craftRecipe?.craft?.made ?? crafted.data ?? crafted.errors)} (${crafted.ms} ms)`,
     );
+    check(craft.tier === "STANDARD" && craft.bonus === 0 && craft.lost === 0, `the craft nobody played is at the standard tier, and its rolls won nothing: ${craft.tier}, ${craft.bonus} added, ${craft.lost} lost`);
     check(
       takes.every((t) => stockOf(craft.camp, wire(t.material)) === stockOf(ready, wire(t.material)) - t.amount) && stockOf(craft.camp, made) === stockOf(ready, made) + makes.amount,
       `the camp paid ${priced(takes)} for it and holds ${stockOf(craft.camp, made)} ${makes.material}: ${held(ready, takes)} before, ${held(craft.camp, takes)} after`,
     );
     const again = await crafting(smelter.id, requestId);
     const same = success(again, "craftRecipe", "craft");
-    check(!again.errors && same?.id === requestId && same.madeAt === craft.madeAt && JSON.stringify(same.camp.holdings) === JSON.stringify(craft.camp.holdings), `a repeat of the request answers the same craft and moves nothing (${again.ms} ms)`);
+    check(!again.errors && same?.id === requestId && same.madeAt === craft.madeAt && same.tier === craft.tier && same.bonus === craft.bonus && JSON.stringify(same.camp.holdings) === JSON.stringify(craft.camp.holdings), `a repeat of the request answers the same craft and moves nothing (${again.ms} ms)`);
   }
   const letGo = await graphql(token, retireShort, { id: smelter.id });
   check(success(letGo, "retireHero", "hero")?.status === "RETIRED", `the miner retired, leaving the hall as it was (${letGo.ms} ms)`);

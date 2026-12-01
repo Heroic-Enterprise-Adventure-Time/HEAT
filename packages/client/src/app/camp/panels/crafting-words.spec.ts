@@ -1,5 +1,7 @@
-import type { HeroView, RecipeOffer } from '../../game';
-import { batchMakes, batchTakes, countOf, countSteps, crafterWords, madeWords, mostWords } from './crafting-words';
+import { must } from '@heat/engine';
+
+import type { Crafter, CraftView, HeroView, RecipeOffer } from '../../game';
+import { batchMakes, batchTakes, bonusWords, countOf, countSteps, crafterWords, craftOrder, madeWords, mostWords, oddsWords, orderWords, tierWords } from './crafting-words';
 
 const bram: HeroView = { id: 'h1', name: 'Bram', unitType: 'miner', spriteSet: 'miner-01', location: 'millbrook', recruitedAt: '2026-10-20T07:00:00.000Z', level: 2, xp: 30, status: 'ALIVE', retiredAt: null };
 
@@ -11,9 +13,10 @@ const smelt: RecipeOffer = {
   makes: { material: 'copper-ingots', amount: 1, room: 100 },
   trait: 'smelting',
   traitLevel: 1,
-  crafters: [{ hero: bram, level: 1 }],
+  crafters: [{ hero: bram, level: 1, odds: { standard: 0, good: 10, perfect: 20 } }],
   most: 5,
   reason: null,
+  game: 'smelting',
 };
 
 describe('A craft in words (Issue-490)', () => {
@@ -47,7 +50,69 @@ describe('A craft in words (Issue-490)', () => {
   });
 
   it("says a hero's level in the recipe's trait, and what a craft made", () => {
-    expect(crafterWords(smelt, { hero: bram, level: 2 })).toBe('smelting 2');
+    expect(crafterWords(smelt, { hero: bram, level: 2, odds: { standard: 10, good: 20, perfect: 35 } })).toBe('smelting 2');
     expect(madeWords({ material: 'copper-ingots', amount: 3 })).toBe('Made 3 copper ingots.');
+  });
+});
+
+describe("A craft's mini game in words (Issue-491)", () => {
+  /** Bram, at smelting 1, and Cora as a hero of the trait's second level would be offered. */
+  const first = must(smelt.crafters[0], 'Bram');
+  const second: Crafter = { hero: { ...bram, id: 'h3', name: 'Cora' }, level: 2, odds: { standard: 10, good: 20, perfect: 35 } };
+  const offer: RecipeOffer = { ...smelt, crafters: [second, first] };
+
+  it('reads the craft an address asks for against what the facility offers now, and one where it gives no count', () => {
+    expect(craftOrder([offer], 'smelt-copper', 'h1', '3')).toEqual({ offer, crafter: first, count: 3 });
+    expect(craftOrder([offer], 'smelt-copper', 'h3', null)).toEqual({ offer, crafter: second, count: 1 });
+    // The most the camp can craft at once is still a craft.
+    expect(craftOrder([offer], 'smelt-copper', 'h1', '5')?.count).toBe(5);
+  });
+
+  it.each<[string, string | null, string | null, string | null]>([
+    ['a recipe the facility does not offer', 'forge-sword', 'h1', '1'],
+    ['no recipe', null, 'h1', '1'],
+    ['a hero who cannot craft it here', 'smelt-copper', 'h2', '1'],
+    ['no hero', 'smelt-copper', null, '1'],
+    ['a count past the most the camp can craft at once', 'smelt-copper', 'h1', '6'],
+    ['a count of none', 'smelt-copper', 'h1', '0'],
+    ['a count below none', 'smelt-copper', 'h1', '-1'],
+    ['a count that is no whole number', 'smelt-copper', 'h1', '2.5'],
+    ['a count that is no number', 'smelt-copper', 'h1', 'two'],
+    ['an empty count', 'smelt-copper', 'h1', ''],
+  ])('answers no craft for %s', (_what, recipeId, heroId, count) => {
+    expect(craftOrder([offer], recipeId, heroId, count)).toBeNull();
+  });
+
+  it('answers no craft where the camp cannot craft even one of the recipe', () => {
+    const short: RecipeOffer = { ...offer, most: 0, reason: 'Smelt copper takes 5 copper ore, and the camp has 3.' };
+    expect(craftOrder([short], 'smelt-copper', 'h1', '1')).toBeNull();
+    expect(craftOrder([], 'smelt-copper', 'h1', '1')).toBeNull();
+  });
+
+  it('says who crafts how many, and with what level of the trait', () => {
+    expect(orderWords({ offer, crafter: first, count: 3 })).toBe('Bram crafts 3, with smelting 1.');
+  });
+
+  it("says what each tier wins at the hero's level, leaving out a tier that wins nothing", () => {
+    expect(oddsWords(first)).toBe('Each one crafted wins one more on 10 rolls in 100 at good and 20 at perfect.');
+    expect(oddsWords(second)).toBe('Each one crafted wins one more on 10 rolls in 100 at standard, 20 at good and 35 at perfect.');
+    expect(oddsWords({ ...first, odds: { standard: 0, good: 0, perfect: 20 } })).toBe('Each one crafted wins one more on 20 rolls in 100 at perfect.');
+    expect(oddsWords({ ...first, odds: { standard: 0, good: 0, perfect: 0 } })).toBe('At this level of the trait the play wins nothing more.');
+  });
+
+  it('names the tier the hub played a craft to, and a tier it does not know as the hub named it', () => {
+    expect([tierWords('standard'), tierWords('good'), tierWords('perfect')]).toEqual(['A standard craft.', 'A good craft.', 'A perfect craft.']);
+    expect(tierWords('masterwork')).toBe('A craft of the tier masterwork.');
+  });
+
+  it("says what the hub's rolls added and what the warehouse turned away, and nothing of rolls the tier gave no chance", () => {
+    const craft = (tier: string, bonus: number, lost: number): CraftView => ({ id: 'r1', made: { material: 'copper-ingots', amount: 2 + bonus }, tier, bonus, lost });
+    expect(bonusWords(craft('good', 1, 0), first)).toEqual(['The rolls won 1 of them.']);
+    expect(bonusWords(craft('perfect', 1, 2), first)).toEqual(['The rolls won 1 of them.', 'The rolls won 2 more that the warehouse had no room for.']);
+    expect(bonusWords(craft('perfect', 0, 2), first)).toEqual(['The rolls won 2 more that the warehouse had no room for.']);
+    expect(bonusWords(craft('good', 0, 0), first)).toEqual(['The rolls won nothing more this time.']);
+    // Standard wins nothing at smelting 1, which the page said before the craft; and a tier this client does not know has no chance it can name.
+    expect(bonusWords(craft('standard', 0, 0), first)).toEqual([]);
+    expect(bonusWords(craft('masterwork', 0, 0), first)).toEqual([]);
   });
 });

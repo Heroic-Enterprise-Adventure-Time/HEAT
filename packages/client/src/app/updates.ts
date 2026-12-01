@@ -19,6 +19,8 @@ export const RELOADED_FROM = 'heat.reloadedFrom';
  * and the player has left its result (Issue-15), so a player mid-adventure
  * finishes on the client they loaded, submits to the previous route and
  * reads the result. The owner's call on Issue-115: a reload, not a prompt.
+ * A craft's mini game holds the reload the same way, while it is played and
+ * while its result, or the hub's refusal of it, is on screen (Issue-491).
  *
  * A tab reloads away from a version once. If the page it gets is still
  * outdated, as when `config.json` and the hub are briefly out of step during
@@ -37,7 +39,7 @@ export class Updates {
       if (!this.hub.outdated()) return;
       const player = this.game.player();
       // Before the player is read, an open adventure cannot be ruled out.
-      if (!player || player.openAdventure || this.game.settled()) return;
+      if (!player || player.openAdventure || this.game.settled() || this.game.crafting()) return;
       const version = this.config.value()?.version;
       if (!version) return;
       untracked(() => { this.reloadOnce(version); });

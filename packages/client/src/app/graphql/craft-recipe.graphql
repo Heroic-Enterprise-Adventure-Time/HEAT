@@ -7,6 +7,9 @@ mutation CraftRecipe($input: CraftRecipeInput!) {
     ... on CraftRecipeSuccess {
       craft {
         id
+        bonus
+        lost
+        tier
         made {
           amount
           material

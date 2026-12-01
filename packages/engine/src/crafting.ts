@@ -10,8 +10,12 @@
  * pay for and what its warehouse has room for. A craft that does not fit is
  * refused, never cut short.
  *
- * Every craft gives the standard result here: the mini game, its tiers and
- * the rolls they buy are Issue-491's.
+ * A recipe names the mini game of its kind of craft and, for each level of
+ * its trait, the chance each tier of a play buys (Issue-491). The tier buys
+ * odds and the hub rolls: once for each unit crafted, and a roll won adds one
+ * of what the recipe makes. What a batch is sure to make is the standard
+ * result (`craftMakes`), which is what must fit in the warehouse; what the
+ * rolls add stops at its cap.
  */
 
 import { type CraftingTrait, traitLevel } from "./battle/unit.js";
@@ -29,11 +33,15 @@ import {
   warehouseCapacity,
 } from "./content.js";
 import { type Material, materialName, type Reward } from "./index.js";
+import type { CraftTier, MiniGame } from "./mini-game/index.js";
 import { must } from "./must.js";
 
 /** The recipes. The list declares the union (typescript.md, rule 18). */
 export const RECIPE_IDS = ["smelt-copper"] as const;
 export type RecipeId = (typeof RECIPE_IDS)[number];
+
+/** The chance of a roll won, in 100, that each tier of a play buys. */
+export type TierChances = Readonly<Record<CraftTier, number>>;
 
 export interface Recipe {
   readonly id: RecipeId;
@@ -50,6 +58,15 @@ export interface Recipe {
   readonly trait: CraftingTrait;
   /** at this level or above. */
   readonly traitLevel: number;
+  /** The mini game of its kind of craft, played once for a batch. */
+  readonly game: MiniGame;
+  /**
+   * What a play buys: a row for each level of the trait, index 0 for level 1,
+   * as a drop has (`Drop.levels`), each giving every tier its chance in 100
+   * that a unit crafted comes with one more. There is no formula between the
+   * levels or the tiers; a row below the recipe's own level is never read.
+   */
+  readonly bonus: readonly TierChances[];
   /**
    * The unlock a player must hold to craft it, a discovery; a recipe with
    * none is known to everyone. No recipe names one yet, and nothing earns a
@@ -62,7 +79,9 @@ export interface Recipe {
 /**
  * Every recipe. "Smelt copper" is the first (Issue-490): 5 copper ore for 1
  * copper ingot at the forge, by a hero who smelts at level 1, a working
- * assumption.
+ * assumption. Its chances are decision 0070's first numbers, working
+ * assumptions too: a miner, at smelting 1, wins nothing without a play; the
+ * second row is the blacksmith's, who is Issue-492's.
  */
 export const RECIPES: Readonly<Record<RecipeId, Recipe>> = {
   "smelt-copper": {
@@ -74,6 +93,11 @@ export const RECIPES: Readonly<Record<RecipeId, Recipe>> = {
     makes: { material: "copper-ingots", amount: 1 },
     trait: "smelting",
     traitLevel: 1,
+    game: "smelting",
+    bonus: [
+      { standard: 0, good: 10, perfect: 20 },
+      { standard: 10, good: 20, perfect: 35 },
+    ],
   },
 };
 
@@ -121,6 +145,16 @@ export function craftingLevel(unitType: UnitType, recipe: Recipe): number {
   const profile = UNIT_PROFILES[unitType];
   const level = profile ? traitLevel(profile.stats, recipe.trait) : 0;
   return level >= recipe.traitLevel ? level : 0;
+}
+
+/**
+ * The chance, in 100, that one unit of a batch comes with one more, for a
+ * hero at this level of the recipe's trait after a play of this tier: the
+ * level's own row, the last row for a level above it, and nothing below
+ * level 1, as `dropRow` reads a drop.
+ */
+export function bonusChance(recipe: Recipe, level: number, tier: CraftTier): number {
+  return level < 1 ? 0 : (recipe.bonus[Math.min(level, recipe.bonus.length) - 1]?.[tier] ?? 0);
 }
 
 /** What a batch of the recipe takes: each input, count times. */

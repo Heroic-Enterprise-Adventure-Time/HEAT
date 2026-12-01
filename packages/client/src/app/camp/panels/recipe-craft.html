@@ -36,15 +36,11 @@
       <span class="detail">{{ most }}</span>
     }
   </div>
-  <button type="button" class="button primary" [disabled]="pending() || offer.reason !== null || !crafter" (click)="crafter && craft(crafter.hero.id)">
+  <button type="button" class="button primary" [disabled]="offer.reason !== null || !crafter" (click)="crafter && craft(crafter.hero.id)">
     <heat-icon name="build" />
     Craft
   </button>
-  @if (refused(); as refused) {
-    <p class="refusal" role="alert">{{ refused }}</p>
-  } @else if (offer.reason) {
+  @if (offer.reason) {
     <p class="note">{{ offer.reason }}</p>
-  } @else if (made(); as made) {
-    <p role="status">{{ made }}</p>
   }
 </section>

@@ -185,3 +185,9 @@ dd {
   margin-top: var(--space-xs);
   font-size: var(--text-sm);
 }
+
+/* A button held down, a mini game's: a finger held on it neither scrolls the panel nor selects its label (Issue-491). */
+.hold {
+  touch-action: none;
+  user-select: none;
+}
