@@ -3,7 +3,7 @@
   "kind": "scene fixture",
   "scene": "forge",
   "fixture": "bellows",
-  "madeFor": "The forge's working scene, where a mini game plays (decision 0070; Issue-498). Nothing draws it yet: Issue-499 draws the scene.",
+  "madeFor": "The forge's working scene, where a mini game plays (decision 0070; Issue-498). Drawn by packages/client/src/app/camp/scene/forge-scene.ts (Issue-499).",
   "service": {
     "name": "PixelLab",
     "plan": "Tier 1: Pixel Apprentice",
@@ -64,7 +64,7 @@
         "tags": ["heat", "minigame", "forge-bellows"],
         "generations": 10
       },
-      "plays": "Frame 0 is the bellows open and frame 4 pressed shut. A pump is the frames there and back, 0 to 4 and 4 to 0; how the page ties it to the button is Issue-499's.",
+      "plays": "Frame 0 is the bellows open and frame 4 pressed shut. A pump is the frames there and back, 0 to 4 and 4 to 0; the page pumps for as long as the Heat button is held, at 12 frames a second, and opens them when it is let go (packages/client/src/app/camp/scene/forge-work.ts, Issue-499).",
       "handles": [
         [2, 13],
         [2, 16],

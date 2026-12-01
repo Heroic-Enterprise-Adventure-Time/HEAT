@@ -2,7 +2,7 @@
   "set": "forge-room-01",
   "kind": "scene ground tileset",
   "scene": "forge",
-  "madeFor": "The forge's working scene, where a mini game plays (decision 0070; Issue-498). Nothing draws it yet: Issue-499 draws the scene.",
+  "madeFor": "The forge's working scene, where a mini game plays (decision 0070; Issue-498). Drawn by packages/client/src/app/camp/scene/forge-scene.ts (Issue-499).",
   "terrains": {
     "lower": "the floor, bare packed earth",
     "upper": "the back wall, grey stone blocks"
@@ -50,7 +50,7 @@
     "generations": 1
   },
   "laidAs": {
-    "what": "How the mock-up lays the sheet as a room seen from inside, in art pixels; the page's own layout is Issue-499's to settle.",
+    "what": "How the mock-up lays the sheet as a room seen from inside, in art pixels; the page lays the scene by the same numbers (packages/client/src/app/camp/scene/forge-layout.ts, Issue-499).",
     "core": [176, 112],
     "wall": "the upper terrain on every corner of the top three rows of corners, so two rows of whole wall tiles and a third whose lower half is the floor: the wall's foot is at y 40",
     "floor": "the lower terrain on every corner below, laid on past the core for as far as the stage shows",
