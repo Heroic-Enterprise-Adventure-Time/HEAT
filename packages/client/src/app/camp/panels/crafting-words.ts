@@ -1,16 +1,18 @@
 import { clamp } from 'es-toolkit';
 
-import { materialName } from '@heat/engine';
+import { CRAFT_TIERS, materialName } from '@heat/engine';
 
-import type { Crafter, MadeView, RecipeOffer } from '../../game';
+import type { Crafter, CraftView, MadeView, RecipeOffer } from '../../game';
 import { type Steps, stepsOf } from '../../primitives/steps';
 
 /**
  * A craft in the player's words (game.md, "Crafting"; decision 0070): the
  * count a recipe's stepper shows and where its steps land, what a batch of
- * that count takes and makes, and what the recipe says of its heroes and of
- * a craft done. The rules are the engine's, read through the recipe's offer
- * (`recipeOffers` in `game.ts`); the hub checks them again.
+ * that count takes and makes, what the recipe says of its heroes, the craft
+ * the mini game's page was opened for, and what that page says of the odds
+ * and of a craft done (Issue-491). The rules are the engine's, read through
+ * the recipe's offer (`recipeOffers` in `game.ts`); the hub checks them
+ * again.
  */
 
 /**
@@ -51,4 +53,72 @@ export function crafterWords(offer: RecipeOffer, crafter: Crafter): string {
 /** What a craft made: "Made 3 copper ingots." */
 export function madeWords(made: MadeView): string {
   return `Made ${made.amount} ${materialName(made.material)}.`;
+}
+
+/** The craft a mini game's page was opened for: the recipe as the camp offers it now, the hero who crafts and how many. */
+export interface CraftOrder {
+  readonly offer: RecipeOffer;
+  readonly crafter: Crafter;
+  readonly count: number;
+}
+
+/**
+ * The craft an address asks for, `recipes/<recipe>?hero=<id>&count=<n>`,
+ * against the recipes the facility offers now: null where the camp cannot
+ * make it, because the facility offers no such recipe, the camp cannot craft
+ * even one, the hero is not one who can craft it here, or the count is not a
+ * whole number from 1 to the most the camp can craft at once. An address
+ * with no count asks for one.
+ */
+export function craftOrder(offers: readonly RecipeOffer[], recipeId: string | null, heroId: string | null, count: string | null): CraftOrder | null {
+  const offer = offers.find((o) => o.id === recipeId);
+  const crafter = offer?.crafters.find((c) => c.hero.id === heroId);
+  if (!offer || !crafter || offer.reason !== null) return null;
+  const asked = /^[1-9]\d*$/.test(count ?? '1') ? Number(count ?? '1') : 0;
+  return asked >= 1 && asked <= offer.most ? { offer, crafter, count: asked } : null;
+}
+
+const listWords = (items: readonly string[]) => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+
+/** Who crafts how many, and with what: "Bram crafts 3, with smelting 1." */
+export function orderWords(order: CraftOrder): string {
+  return `${order.crafter.hero.name} crafts ${order.count}, with ${crafterWords(order.offer, order.crafter)}.`;
+}
+
+/**
+ * What the mini game can win at the hero's level of the trait, tier by tier,
+ * leaving out a tier that wins nothing: "Each one crafted wins one more on
+ * 10 rolls in 100 at good and 20 at perfect."; where no tier wins anything,
+ * that the play wins nothing more.
+ */
+export function oddsWords(crafter: Crafter): string {
+  const [first, ...rest] = CRAFT_TIERS.filter((tier) => crafter.odds[tier] > 0);
+  if (first === undefined) return 'At this level of the trait the play wins nothing more.';
+  return `Each one crafted wins one more on ${listWords([`${crafter.odds[first]} rolls in 100 at ${first}`, ...rest.map((tier) => `${crafter.odds[tier]} at ${tier}`)])}.`;
+}
+
+/** The tier the hub played a craft to, in the player's words; a tier this client does not know, from a newer deploy, as the hub named it. */
+const TIERS: Readonly<Record<(typeof CRAFT_TIERS)[number], string>> = {
+  standard: 'A standard craft.',
+  good: 'A good craft.',
+  perfect: 'A perfect craft.',
+};
+
+export function tierWords(tier: string): string {
+  return Object.hasOwn(TIERS, tier) ? TIERS[tier as keyof typeof TIERS] : `A craft of the tier ${tier}.`;
+}
+
+/**
+ * What the hub's rolls did to a craft, a line for each: what they added to
+ * what was made, and what they won beyond the warehouse's room; where they
+ * won nothing, that, unless the tier had no chance to, which the odds said
+ * before the craft.
+ */
+export function bonusWords(craft: CraftView, crafter: Crafter): string[] {
+  const chance = Object.hasOwn(crafter.odds, craft.tier) ? crafter.odds[craft.tier as keyof typeof TIERS] : 0;
+  if (craft.bonus === 0 && craft.lost === 0) return chance > 0 ? ['The rolls won nothing more this time.'] : [];
+  return [
+    ...(craft.bonus > 0 ? [`The rolls won ${craft.bonus} of them.`] : []),
+    ...(craft.lost > 0 ? [`The rolls won ${craft.lost} more that the warehouse had no room for.`] : []),
+  ];
 }

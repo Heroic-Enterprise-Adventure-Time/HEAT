@@ -15,6 +15,7 @@ const result: PossibleTypesResultData = {
     "CraftRecipeResult": [
       "Conflict",
       "CraftRecipeSuccess",
+      "EngineUpdated",
       "HeroAdventuring",
       "HeroDead",
       "HeroNotHere",

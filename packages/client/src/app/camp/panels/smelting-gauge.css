@@ -1,0 +1,93 @@
+/*
+ * The smelting gauge (Issue-491): an upright scale, with the band and the
+ * heat placed on it as shares of its height, and the readings beside it.
+ * The scale's size is in rem, so it follows the player's font size, and what
+ * moves is bound from the play, a share in 100 each (angular.md, rule 12).
+ * Nothing here is animated: the page's frame loop moves the play, and the
+ * gauge is drawn where the play is.
+ */
+:host {
+  display: block;
+  margin-bottom: var(--space-lg);
+}
+
+.gauge {
+  display: flex;
+  gap: var(--space-lg);
+}
+
+.scale {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 3rem;
+  block-size: 12rem;
+  overflow: hidden;
+  border: var(--border) solid var(--line-frame);
+  background: var(--gauge-track);
+}
+
+/* The band is outlined as well as filled, so that it reads against the scale without its colour. */
+.band {
+  position: absolute;
+  inset-inline: 0;
+  box-sizing: border-box;
+  border-block: var(--border) solid var(--line-frame);
+  background: var(--gauge-band);
+}
+
+.band.met {
+  background: var(--gauge-band-met);
+}
+
+/* The heat is see-through, so the band shows under it, and its upper edge is the line the player reads. */
+.heat {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  box-sizing: border-box;
+  border-block-start: var(--border-thick) solid var(--gauge-heat-edge);
+  background: var(--gauge-heat);
+}
+
+.readings {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-inline-size: 0;
+}
+
+.readings p {
+  margin: 0;
+}
+
+.place {
+  font-weight: bold;
+}
+
+.detail {
+  font-size: var(--text-sm);
+}
+
+.share {
+  position: relative;
+  box-sizing: border-box;
+  block-size: var(--space-xl);
+  border: var(--border) solid var(--line-frame);
+  background: var(--gauge-track);
+}
+
+.fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: var(--gauge-share);
+}
+
+.mark {
+  position: absolute;
+  inset-block: 0;
+  inline-size: var(--border);
+  background: var(--line-frame);
+}

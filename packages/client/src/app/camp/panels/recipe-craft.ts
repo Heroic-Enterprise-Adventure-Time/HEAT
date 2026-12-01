@@ -1,24 +1,12 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 
-import { type CraftRefusal, Game, type RecipeOffer } from '../../game';
-import { refusalWords } from '../../hub';
+import type { RecipeOffer } from '../../game';
 import { HeroTile } from '../../primitives/hero-tile';
 import { Icon } from '../../primitives/icon';
 import { ResourceChip } from '../../primitives/resource-chip';
 import { Stepper } from '../../primitives/stepper';
-import { batchMakes, batchTakes, countOf, countSteps, crafterWords, madeWords, mostWords } from './crafting-words';
-
-/** The hub's refusals of a craft, by type, in the player's words; any other is shown as the hub put it. */
-const REFUSALS: Readonly<Record<CraftRefusal, string>> = {
-  Requires: 'The camp needs a higher level of this facility first.',
-  HeroDead: 'The hero picked is dead.',
-  HeroRetired: 'The hero picked has retired.',
-  HeroNotHere: 'The hero picked is not at this camp.',
-  HeroAdventuring: 'The hero picked is on an adventure.',
-  InsufficientResources: 'The camp cannot pay for this now.',
-  WarehouseFull: 'The warehouse has no room for what this makes.',
-  Conflict: 'The camp changed while crafting, and nothing was crafted. Try again.',
-};
+import { batchMakes, batchTakes, countOf, countSteps, crafterWords, mostWords } from './crafting-words';
 
 /** Numbers each recipe's ids, unique on the page. */
 let recipes = 0;
@@ -29,8 +17,10 @@ let recipes = 0;
  * beside the room the warehouse has left, the heroes here who can craft it,
  * the best at its trait first and picked until the player picks another, the
  * count, set by steps as a caravan's cargo is, and the control, disabled with
- * the reason when the camp cannot craft even one. A refusal from the hub is
- * shown in place, and a craft done says what it made.
+ * the reason when the camp cannot craft even one. The control crafts nothing
+ * itself: it opens the recipe's mini game, a panel under this one, with the
+ * hero and the count in the address, where the craft is made, played or not
+ * (Issue-491).
  */
 @Component({
   selector: 'heat-recipe-craft',
@@ -39,7 +29,8 @@ let recipes = 0;
   styleUrl: './panel.css',
 })
 export class RecipeCraft {
-  private readonly game = inject(Game);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   readonly offer = input.required<RecipeOffer>();
   protected readonly titleId = `recipe-${++recipes}-title`;
   protected readonly crafterWords = crafterWords;
@@ -60,13 +51,6 @@ export class RecipeCraft {
     return crafters.find((c) => c.hero.id === this.picked()) ?? crafters[0] ?? null;
   });
 
-  /** Whether a craft is under way, while the hub answers. */
-  protected readonly pending = signal(false);
-  /** The hub's last refusal; cleared by the next try. */
-  protected readonly refused = signal<string | null>(null);
-  /** What the last craft made, in words; cleared by the next try. */
-  protected readonly made = signal<string | null>(null);
-
   protected pick(heroId: string): void {
     this.picked.set(heroId);
   }
@@ -76,16 +60,8 @@ export class RecipeCraft {
     this.asked.set(count);
   }
 
+  /** Opens the recipe's mini game for this hero and this count: `recipes/<id>` under the facility's panel. */
   protected async craft(heroId: string): Promise<void> {
-    this.refused.set(null);
-    this.made.set(null);
-    this.pending.set(true);
-    try {
-      this.made.set(madeWords(await this.game.craft(this.offer().id, heroId, this.count())));
-    } catch (e) {
-      this.refused.set(refusalWords(e, REFUSALS));
-    } finally {
-      this.pending.set(false);
-    }
+    await this.router.navigate(['recipes', this.offer().id], { relativeTo: this.route, queryParams: { hero: heroId, count: this.count() } });
   }
 }
