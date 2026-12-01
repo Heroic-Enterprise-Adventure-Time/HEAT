@@ -90,6 +90,8 @@ Rule 5, a provenance checked against its files. A rule the owner accepted on 202
 
 Rule 19, a mock-up is evidence. A rule the owner accepted on 2026-11-09, from the same checkup, which had read `art/mockups/first-camp-4x.png` and `millbrook-400x225-3x.png` as assets with no provenance under rule 4; written into rule 19 by Issue-271.
 
+Rule 19, a facility checked for stray pixels. A rule the owner accepted on 2026-11-30, from the review of PR-495 (Issue-489): the forge's rejected level 1 c was turned down for pieces detached from the building, and its `why` cited rule 13, which is written for a hero set, because no rule said a facility is checked that way. It is a sentence of rule 19, where a facility's candidates are chosen, rather than a rule of its own, so that the rules after it keep their numbers.
+
 Rules 19 and 27, the picks of PR-92. Four `chosenBy` records, of the mine, the lumber camp, the caravan hub and the second icon pack, said until Issue-271 that the picks were the agent's "for the owner to review on PR-92". The owner merged PR-92 on 2026-10-21 with every pick as it stood, and each record now says so.
 
 Rule 30, the tree's `down`. `tree-01`'s kept `down` is the fourth take, described to hold the crown still while the drawer fades it, and its description does not end "no particles, no effects" as the rule asks and as the set's `hit` does. Its frames draw neither, so it was not rolled again for the words, and its provenance says so since Issue-271.
