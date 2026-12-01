@@ -24,7 +24,8 @@
 // "madeFor" says what a set is for while its "abilities" are still empty, before the engine has the ability.
 // A scene's effect names its "scene" in place of "abilities", and what it "shows" there:
 //   { "name": "HEAT forge fire right 01", "scene": "forge", "shows": "the fire at the right heat", "madeFor": "...", ... }
-// It loops, where an action's plays once; a pack that does the other is refused.
+// It loops, where an action's plays once; a pack that does the other is refused, and so is a scene's record
+// with no "shows" or with "abilities", and a set written outside its kind's directory.
 // "chosenBy" says who chose a set that was judged in a mock-up, when, and in which file (rule 19).
 
 import { createHash } from "node:crypto";
@@ -39,6 +40,19 @@ if (!values.out || !values.record) {
   process.exit(2);
 }
 const record = JSON.parse(readFileSync(values.record, "utf8"));
+// The record says which kind the effect is, and each kind has its directory, whose tests read a set as that
+// kind: one written to the other's would be held to neither's. Refused before anything is downloaded or written.
+const [area, set] = values.out.split(/[\\/]/).filter(Boolean).slice(-2);
+const scene = record.scene !== undefined;
+const refused = [];
+if (scene && area !== "minigames") refused.push(`a scene's effect is written under art/minigames, not ${area}`);
+if (!scene && area !== "effects") refused.push(`an action's effect is written under art/effects, not ${area}`);
+if (scene && [record.scene, record.shows].some((said) => typeof said !== "string" || !said)) refused.push("a scene's effect names its scene and says what it shows");
+if (scene && record.abilities !== undefined) refused.push("the record names a scene and abilities; an effect is a scene's or an action's");
+if (refused.length) {
+  console.log(JSON.stringify({ set, failures: refused }, null, 2));
+  process.exit(1);
+}
 
 // The same reader as scripts/hero-sprite-set.mjs: PixelLab's zips are stored or deflated, nothing else.
 function unzip(buf) {
@@ -115,7 +129,6 @@ for (const file of readdirSync(values.out)) {
 const whole = manifest.clips?.find((c) => c.name === "whole");
 if (!whole) failures.push("the manifest has no whole clip");
 // A scene's effect stands in its scene for as long as the scene shows it; an action's is one blow.
-const scene = record.scene !== undefined;
 const feet = scene ? "the feet of what it stands on" : "the target's feet";
 if (scene && !manifest.loop) failures.push("the effect plays once; a scene's effect loops");
 if (!scene && manifest.loop) failures.push("the effect loops; an action's effect plays once");
@@ -129,7 +142,6 @@ const SERVICE = {
   termsLastUpdated: "2025-11-23",
   rights: "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity.",
 };
-const set = values.out.split(/[\\/]/).filter(Boolean).pop();
 // The provenance says every file is the pack's own, so it is written only when every check passed.
 if (failures.length) {
   console.log(JSON.stringify({ set, frames: whole?.frames, fps: manifest.fps, failures }, null, 2));

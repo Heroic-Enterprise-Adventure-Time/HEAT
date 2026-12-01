@@ -61,8 +61,21 @@ const pictured =
 /** The files a provenance describes by name, with no canvas of their own: an effect's pack, a ground's sheet. */
 const named = (provenance: Provenance): Said => new Map(Object.keys(provenance["files"] as object).map((file) => [file, undefined]));
 
-/** A mini game's scene keeps its parts side by side (assets.md, rule 43): a fixture says its files as a prop does, its room as a ground does and a fire as an effect does. */
-const scenePart = (provenance: Provenance): Said => (provenance["kind"] === "scene fixture" ? object(provenance) : named(provenance));
+/**
+ * A mini game's scene keeps its parts side by side, told apart by their provenance's kind (assets.md, rule 43):
+ * a fixture says its files as a prop does, its room as a ground does and a fire as an effect does. The kinds are
+ * this one list, so that a misspelt kind fails here and is not read as another kind's shape.
+ */
+const SCENE_PARTS: Readonly<Record<string, (provenance: Provenance) => Said>> = {
+  "scene effect": named,
+  "scene fixture": object,
+  "scene ground tileset": named,
+};
+
+function scenePart(provenance: Provenance): Said {
+  const kind = provenance["kind"] as string;
+  return must(SCENE_PARTS[kind], `the kind of scene part "${kind}"`)(provenance);
+}
 
 /** Every set made in the effects tool, which keeps the pack's manifest beside its sheet: an action's effect, and a scene's. */
 const EFFECTS = [...artSets("effects"), ...artSets("minigames").filter(({ provenance }) => provenance["kind"] === "scene effect")];
