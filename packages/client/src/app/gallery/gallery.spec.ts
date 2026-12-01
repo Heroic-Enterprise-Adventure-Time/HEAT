@@ -10,12 +10,18 @@ describe('the gallery', () => {
   it('opens without sign-in and shows every primitive', async () => {
     const { user } = await renderAt('/gallery', routes, [fakeIcons]);
     expect(await screen.findByRole('heading', { name: 'Gallery' })).toBeInTheDocument();
-    for (const name of ['Buttons', 'Action icons', 'Panel frame', 'Resource chips', 'Slot circles', 'Hero tiles', 'Ways out and the more menu', 'Gains', 'Dialog', 'Beside the scene']) {
+    for (const name of ['Buttons', 'Action icons', 'Panel frame', 'Resource chips', 'Slot circles', 'Stepper', 'Hero tiles', 'Ways out and the more menu', 'Gains', 'Dialog', 'Beside the scene']) {
       expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     }
     expect(screen.getAllByRole('button', { name: 'primary, disabled' })[0]).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Depart' })).toHaveLength(2);
+    const logs = within(screen.getByRole('group', { name: 'pine logs' }));
+    await user.click(logs.getByRole('button', { name: '+100 pine logs' }));
+    expect(logs.getByRole('status')).toHaveTextContent('140');
+    expect(within(screen.getByRole('group', { name: 'count at its least' })).getByRole('button', { name: '−1 count at its least' })).toBeDisabled();
+    expect(within(screen.getByRole('group', { name: 'count at its most' })).getByRole('button', { name: '+1 count at its most' })).toBeDisabled();
+    for (const button of within(screen.getByRole('group', { name: 'count of nothing' })).getAllByRole('button')) expect(button).toBeDisabled();
     const [bram, beyond] = screen.getAllByRole('button', { name: 'Bram' });
     expect(bram).toHaveAttribute('aria-pressed', 'false');
     await user.click(must(bram, 'the first Bram'));

@@ -68,6 +68,22 @@
     </div>
   </section>
 
+  <section aria-labelledby="stepper">
+    <h2 id="stepper">Stepper</h2>
+    <p>An amount set by steps in place of a number field, as a caravan's cargo and a craft's count are. A step is clamped at the least and the most, and a button that would change nothing is disabled.</p>
+    <div class="row frame">
+      <heat-stepper name="pine logs" [steps]="steps()" (stepped)="stepped.set($event)">
+        <heat-resource-chip material="pine-logs" [amount]="stepped()" />
+      </heat-stepper>
+    </div>
+    <h3>At its least, at its most and with nowhere to go</h3>
+    <div class="row frame">
+      @for (held of heldSteppers; track held.name) {
+        <heat-stepper [name]="held.name" [steps]="held.steps">{{ held.amount }}</heat-stepper>
+      }
+    </div>
+  </section>
+
   <section aria-labelledby="tiles">
     <h2 id="tiles">Hero tiles</h2>
     <div class="row frame">

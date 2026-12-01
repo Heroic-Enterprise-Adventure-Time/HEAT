@@ -533,7 +533,9 @@ if (mineLevel(atMine) === 0) {
 // miner is retired at once, so the hall never fills.
 const craftMutation = `mutation($input: CraftRecipeInput!) { craftRecipe(input: $input) { __typename ... on Error { message } ... on Requires { missing { kind level } } ... on WarehouseFull { material amount room } ... on CraftRecipeSuccess { craft { id recipe count heroId location madeAt made { material amount } camp { location holdings { material balance } facilities { kind level } } } } } }`;
 const crafting = (heroId, requestId = crypto.randomUUID()) => graphql(token, craftMutation, { input: { requestId, location: at, recipe: smelt.id, heroId, count: 1 } });
-const untrained = await crafting(miner.id);
+const smeltless = (await graphql(token, heroQuery)).data?.me?.heroes?.find((h) => h.status === "ALIVE" && h.location === at && h.unitType === "VILLAGER");
+check(smeltless, `a villager is alive at ${at} to be refused the craft`);
+const untrained = await crafting(smeltless.id);
 check(untrained.data?.craftRecipe === null && untrained.errors?.[0]?.extensions?.code === "BAD_USER_INPUT", `a craft by the villager, who carries no ${smelt.trait}, is BAD_USER_INPUT: ${JSON.stringify(untrained.errors?.[0]?.message)} (${untrained.ms} ms)`);
 if (sandbox) {
   const levelOf = (camp, kind) => camp?.facilities?.find((f) => f.kind === kind)?.level ?? 0;

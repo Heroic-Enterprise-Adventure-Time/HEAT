@@ -6,7 +6,7 @@ import { constantCase } from "es-toolkit";
 import { type GraphQLSchema, isInputObjectType, isObjectType } from "graphql";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { CART_CAPACITY, HALL_CAPACITY, location, MAX_PARTY, must, UNLOCK_IDS, WAREHOUSE_CAPACITY } from "@heat/engine";
+import { CART_CAPACITY, HALL_CAPACITY, location, MAX_PARTY, must, UNLOCK_IDS, WAREHOUSE_CAPACITY, warehouseCapacity } from "@heat/engine";
 
 import type { Tables } from "../src/db/client.js";
 import { Repository } from "../src/db/repository.js";
@@ -230,7 +230,7 @@ describe("the camp through the graph", () => {
     const [miner] = await putParty(db, tables, p, ["miner"], "millbrook");
     const heroId = must(miner, "the miner").id;
     await build(repo, p, "millbrook", "forge");
-    await stock(repo, p, "millbrook", { "copper-ore": 30, "copper-ingots": 98 });
+    await stock(repo, p, "millbrook", { "copper-ore": 30, "copper-ingots": warehouseCapacity(1) - 2 });
 
     const requestId = randomUUID();
     const made = await gql(CRAFT, { requestId, heroId, count: 2 }, p);
