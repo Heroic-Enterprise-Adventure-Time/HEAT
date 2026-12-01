@@ -1,0 +1,146 @@
+{
+  "set": "forge-furnace-01",
+  "kind": "scene fixture",
+  "scene": "forge",
+  "fixture": "furnace",
+  "madeFor": "The forge's working scene, where a mini game plays (decision 0070; Issue-498). Nothing draws it yet: Issue-499 draws the scene.",
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "objectId": "ba15ccee-fecd-463d-bccd-b21ea1646214",
+    "name": "forge furnace candidates",
+    "tags": ["heat", "minigame", "forge-furnace"]
+  },
+  "object": {
+    "tool": "create_1_direction_object",
+    "via": "MCP",
+    "createdAt": "2026-12-01T05:02Z",
+    "parameters": {
+      "description": "stone smelting furnace seen from the front, standing alone on nothing: a round furnace of grey fieldstones with one large arched mouth in its front, the inside of the mouth plain flat black, cold and empty, a short clay chimney on top, no fire, no flames, no embers, no smoke, no grass, no ground, no base, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+      "name": "forge furnace candidates",
+      "view": "top-down",
+      "style_images": ["the picture of the single furnace d7f4f480-4a19-4612-9751-727b195ff45d, 64×80, as base64: the one of five that drew no fire and no ground"]
+    },
+    "candidates": 16,
+    "canvas": [80, 80],
+    "canvasNote": "No size was passed: the style image sets it, and a 64×80 picture gave candidates of 80×80, the square of its longer side.",
+    "generations": 15
+  },
+  "pick": {
+    "reviewObjectId": "296bea79-1b74-4fe1-a73a-b4322d7c31bc",
+    "index": 13,
+    "promotedWith": "select_object_frames"
+  },
+  "files": {
+    "standing": {
+      "file": "standing.png",
+      "canvas": [80, 80],
+      "from": "the promoted object's one rotation, candidate 13 of the review pack"
+    }
+  },
+  "measured": {
+    "what": "Read from standing.png's pixels, in its own canvas, for whatever draws the scene.",
+    "box": {
+      "x": [12, 67],
+      "y": [7, 66]
+    },
+    "feet": [40, 67],
+    "feetNote": "The middle of the opaque box and the row under its lowest: the point the effects tool anchored each fire at, so a fire's frame is drawn at the feet plus its manifest's offset.",
+    "mouth": {
+      "x": [31, 48],
+      "y": [49, 60]
+    },
+    "mouthNote": "The dark of the arch, 18 px wide and 12 tall, its foot 6 px above the feet; every candidate of the pack has the same mouth."
+  },
+  "rejected": [
+    {
+      "reviewObjectId": "296bea79-1b74-4fe1-a73a-b4322d7c31bc",
+      "tags": ["heat", "minigame", "forge-furnace", "rejected"],
+      "why": "The other 15 candidates of the pack, which stay in its review object: the owner chose candidate 13 from all 16 and the first single furnace."
+    },
+    {
+      "objectId": "d7f4f480-4a19-4612-9751-727b195ff45d",
+      "tool": "create_map_object",
+      "parameters": {
+        "description": "stone smelting furnace seen from the front: a squat round bloomery furnace of grey fieldstones with one wide arched mouth low in its front, the mouth dark and empty with no fire, a short brick chimney on top, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 64,
+        "height": 80,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail"
+      },
+      "generations": 1,
+      "why": "Furnace A of the mock-up, the one single furnace with a cold mouth and no ground, and the pack's style image: the owner chose candidate 13 of the pack."
+    },
+    {
+      "objectId": "f9883a8b-5706-4902-8ddf-ca5c48ced9f1",
+      "tool": "create_map_object",
+      "parameters": {
+        "description": "blacksmith's smelting furnace seen from the front: a square furnace built of large grey stone blocks with one big arched opening in the middle of its front wall, the opening black and empty with no fire and no embers, a stone hood and a short chimney above, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 64,
+        "height": 80,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail"
+      },
+      "generations": 1,
+      "why": "Drew a fire or a patch of ground in spite of the description, as four of the five single furnaces did; the fire is a sprite of its own. Not shown to the owner."
+    },
+    {
+      "objectId": "e7699e29-c987-4252-8e14-92772a48b455",
+      "tool": "create_map_object",
+      "parameters": {
+        "description": "tall beehive-shaped smelting furnace of red-brown clay bricks seen from the front, bound with two iron bands, one wide arched fire mouth low in its front, the mouth dark and empty with no fire and no smoke, a short chimney on top, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 64,
+        "height": 80,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail"
+      },
+      "generations": 1,
+      "why": "Drew a fire or a patch of ground in spite of the description. Not shown to the owner."
+    },
+    {
+      "objectId": "2be8a779-14d2-433d-87d4-b63b3fb0204b",
+      "tool": "create_map_object",
+      "parameters": {
+        "description": "stone smelting furnace seen from the front: a tall round shaft furnace of grey fieldstones, narrower at the top, with one tall wide arched mouth in its front reaching up from the ground, the inside of the mouth plain black, cold and empty, an open round top with a low stone rim, no grass, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 64,
+        "height": 80,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail"
+      },
+      "generations": 1,
+      "why": "Drew a fire or a patch of ground in spite of the description. Not shown to the owner."
+    },
+    {
+      "objectId": "641d2000-2d1c-4e1e-a677-09f64c36bc10",
+      "tool": "create_map_object",
+      "parameters": {
+        "description": "stone smelting furnace seen from the front: a broad squat kiln of rough brown and grey stones with a heavy stone lintel over one large arched mouth in the middle of its front, the inside of the mouth plain black, cold and empty, a short clay chimney on top, no grass, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 64,
+        "height": 80,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail"
+      },
+      "generations": 1,
+      "why": "Drew a fire or a patch of ground in spite of the description. Not shown to the owner."
+    }
+  ],
+  "rejectedTags": ["heat", "minigame", "forge-furnace", "rejected"],
+  "chosenBy": "The owner, 2026-12-01, as furnace 13 of 17 in a mock-up of room D with the scene at 3× (art/mockups/forge-working-furnaces-3x.png).",
+  "shownIn": "The kept parts together, at rest and at each heat, which the owner judged good on 2026-12-01: art/mockups/forge-working-352x225-2x.png, a phone's stage with the scene at 2×, and art/mockups/forge-working-1416x1020-6x.png, the wide page's stage with the scene at 6×.",
+  "verified": "standing.png is byte-identical to two downloads of the object (/mcp/objects/<id>/download), 2026-12-01, and to candidate 13 as the review pack served it."
+}

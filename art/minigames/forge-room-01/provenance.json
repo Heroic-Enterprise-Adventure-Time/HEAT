@@ -1,0 +1,180 @@
+{
+  "set": "forge-room-01",
+  "kind": "scene ground tileset",
+  "scene": "forge",
+  "madeFor": "The forge's working scene, where a mini game plays (decision 0070; Issue-498). Nothing draws it yet: Issue-499 draws the scene.",
+  "terrains": {
+    "lower": "the floor, bare packed earth",
+    "upper": "the back wall, grey stone blocks"
+  },
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "tilesetId": "d7183137-3eb5-4030-ac96-f798e17bf2cd",
+    "baseTileIds": {
+      "lower": "00f58ca2-6ecb-49f0-83b0-c7100c305a0e",
+      "upper": "22fc4236-84e2-4131-80a6-b2a5e1fa85b9"
+    }
+  },
+  "generation": {
+    "tool": "create_topdown_tileset",
+    "via": "MCP",
+    "createdAt": "2026-12-01T05:04:08Z",
+    "parameters": {
+      "mode": "standard",
+      "tile_size": {
+        "width": 16,
+        "height": 16
+      },
+      "shading": "flat shading",
+      "detail": "low detail",
+      "transition_size": 0,
+      "raggedness": 0,
+      "shape_style": "square",
+      "lower_walkable": true,
+      "upper_walkable": false,
+      "lower_description": "plain bare floor of worn packed earth, even and smooth, warm earthy tones, NES-era retro pixel art, few colors",
+      "upper_description": "wall of large squared grey stone blocks laid in courses with dark mortar lines, warm earthy tones, NES-era retro pixel art, few colors"
+    },
+    "drawnAs": {
+      "why": "Standard rewrites the descriptions before drawing (its `enhance`, on by default) and always draws high top-down; tileset.json keeps both texts, under metadata.user_prompts and metadata.terrain_prompts.",
+      "view": "high top-down",
+      "lower_description": "even smooth floor of worn packed earth in flat uniform warm brown with sparse simple scuff marks",
+      "upper_description": "large squared grey stone blocks laid in neat courses with dark mortar lines in flat solid tones, no gradients"
+    },
+    "generations": 1
+  },
+  "laidAs": {
+    "what": "How the mock-up lays the sheet as a room seen from inside, in art pixels; the page's own layout is Issue-499's to settle.",
+    "core": [176, 112],
+    "wall": "the upper terrain on every corner of the top three rows of corners, so two rows of whole wall tiles and a third whose lower half is the floor: the wall's foot is at y 40",
+    "floor": "the lower terrain on every corner below, laid on past the core for as far as the stage shows",
+    "standingLine": 84,
+    "furnaceFeetX": 116,
+    "bellowsBoxLeftX": 48,
+    "heroFeetX": 38,
+    "heroHand": [48, 64]
+  },
+  "files": {
+    "tileset.png": "The 64×64 sheet of 16 tiles, 16×16 each.",
+    "tileset.json": "PixelLab's metadata for the sheet: each tile's corners (NW, NE, SW, SE as lower or upper) and its bounding_box on the sheet. Whatever draws the room picks each tile by its four corners and cuts it out by its bounding_box, never by its wang_N name or original_position."
+  },
+  "rejectedTags": "Tilesets cannot be tagged in PixelLab; this list is how the rejects are found.",
+  "rejected": [
+    {
+      "tilesetId": "aa4be45d-cef7-44f4-911c-6288547e44e9",
+      "generations": 1,
+      "parameters": {
+        "mode": "standard",
+        "tile_size": {
+          "width": 16,
+          "height": 16
+        },
+        "shading": "flat shading",
+        "detail": "low detail",
+        "transition_size": 0,
+        "raggedness": 0,
+        "shape_style": "square",
+        "lower_walkable": true,
+        "upper_walkable": false,
+        "lower_description": "forge floor of worn packed earth with a few flat flagstones, warm earthy tones, NES-era retro pixel art, few colors",
+        "upper_description": "wall of large squared grey stone blocks laid in courses with dark mortar lines, warm earthy tones, NES-era retro pixel art, few colors"
+      },
+      "why": "A floor is one terrain, so its one all-lower tile repeats: the flagstone on it came out as a pattern of dots across the room. Not shown to the owner."
+    },
+    {
+      "tilesetId": "1599eae2-386d-4df9-b5b3-5927e2fe0788",
+      "generations": 1,
+      "parameters": {
+        "mode": "standard",
+        "tile_size": {
+          "width": 16,
+          "height": 16
+        },
+        "shading": "flat shading",
+        "detail": "low detail",
+        "transition_size": 1,
+        "raggedness": 0,
+        "shape_style": "square",
+        "lower_walkable": true,
+        "upper_walkable": false,
+        "lower_description": "forge floor of worn packed earth with a few flat flagstones, warm earthy tones, NES-era retro pixel art, few colors",
+        "upper_description": "dark flat top of a thick stone wall, warm earthy tones, NES-era retro pixel art, few colors",
+        "transition_description": "front face of a wall of large squared grey stone blocks laid in courses with dark mortar lines"
+      },
+      "why": "The wall as a transition band between its top and the floor: a wall face one tile tall, 16 px, under a wide dark top, and the same dotted floor. Not shown to the owner."
+    },
+    {
+      "tilesetId": "4b1098c9-6152-48e7-9d83-04afac1b56b5",
+      "generations": 1,
+      "parameters": {
+        "mode": "standard",
+        "tile_size": {
+          "width": 32,
+          "height": 32
+        },
+        "shading": "flat shading",
+        "detail": "low detail",
+        "transition_size": 1,
+        "raggedness": 0,
+        "shape_style": "square",
+        "lower_walkable": true,
+        "upper_walkable": false,
+        "lower_description": "forge floor of worn packed earth with a few flat flagstones, warm earthy tones, NES-era retro pixel art, few colors",
+        "upper_description": "dark flat top of a thick stone wall, warm earthy tones, NES-era retro pixel art, few colors",
+        "transition_description": "front face of a wall of large squared grey stone blocks laid in courses with dark mortar lines"
+      },
+      "why": "The same at 32 px tiles: a brown wall top and a patterned floor. Not shown to the owner."
+    },
+    {
+      "tilesetId": "ac8a57c1-576c-4eb9-9518-0d9268108ae9",
+      "generations": 1,
+      "parameters": {
+        "mode": "standard",
+        "tile_size": {
+          "width": 16,
+          "height": 16
+        },
+        "shading": "flat shading",
+        "detail": "low detail",
+        "transition_size": 0,
+        "raggedness": 0,
+        "shape_style": "square",
+        "lower_walkable": true,
+        "upper_walkable": false,
+        "lower_description": "floor paved with large flat flagstones, grey-brown slabs with thin dark joints, warm earthy tones, NES-era retro pixel art, few colors",
+        "upper_description": "wall of large squared grey stone blocks laid in courses with dark mortar lines, warm earthy tones, NES-era retro pixel art, few colors"
+      },
+      "why": "Room E of the mock-up, flagstone paving under a dark wall: the owner chose room D."
+    },
+    {
+      "tilesetId": "f2119f8d-454f-469e-a547-8b7d1a805b52",
+      "generations": 1,
+      "parameters": {
+        "mode": "standard",
+        "tile_size": {
+          "width": 16,
+          "height": 16
+        },
+        "shading": "flat shading",
+        "detail": "low detail",
+        "transition_size": 0,
+        "raggedness": 0,
+        "shape_style": "square",
+        "lower_walkable": true,
+        "upper_walkable": false,
+        "lower_description": "plain bare floor of worn packed earth, even and smooth, warm earthy tones, NES-era retro pixel art, few colors",
+        "upper_description": "dark soot-stained wall of rough brown-grey stone blocks laid in courses, warm earthy tones, NES-era retro pixel art, few colors"
+      },
+      "why": "Room F of the mock-up, a brown stone wall over orange earth: the owner chose room D."
+    }
+  ],
+  "chosenBy": "The owner, 2026-12-01, as room D of three in a mock-up of a phone's stage, 352×225 with the scene at 2× (art/mockups/forge-working-rooms-352x225-2x.png).",
+  "shownIn": "The kept parts together, at rest and at each heat, which the owner judged good on 2026-12-01: art/mockups/forge-working-352x225-2x.png, a phone's stage with the scene at 2×, and art/mockups/forge-working-1416x1020-6x.png, the wide page's stage with the scene at 6×.",
+  "verified": "tileset.png (/mcp/tilesets/<id>/image) and tileset.json (/mcp/tilesets/<id>/metadata) are byte-identical to a second download of each, 2026-12-01; the metadata holds 16 tiles, one for each set of four corners, each box a whole tile inside the sheet."
+}
