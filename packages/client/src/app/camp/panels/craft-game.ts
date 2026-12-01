@@ -116,8 +116,12 @@ export class CraftGame {
 
   protected readonly made = signal<CraftView | null>(null);
   protected readonly refused = signal<Refused | null>(null);
-  /** The gauge is shown until a craft is sent unplayed: a play's last reading stays beside its result. */
-  protected readonly gaugeShown = computed(() => this.sent()?.length !== 0);
+  /**
+   * The gauge is shown until a craft is sent unplayed: a play's last reading
+   * stays beside its result, whatever its log holds, since a press shorter
+   * than a tick is a play with an empty log.
+   */
+  protected readonly gaugeShown = signal(true);
   protected readonly playable = computed(() => this.stage() === 'ready' || this.stage() === 'playing');
   /** What the page says under its controls, by where the craft stands. */
   protected readonly line = computed(() => LINES[this.stage()]);
@@ -149,7 +153,9 @@ export class CraftGame {
 
   /** Crafts at the standard tier, with no play: an empty log. */
   protected async craftUnplayed(): Promise<void> {
-    if (this.stage() === 'ready' && this.take()) await this.send([]);
+    if (this.stage() !== 'ready' || !this.take()) return;
+    this.gaugeShown.set(false);
+    await this.send([]);
   }
 
   /** Sends the same request again, after a refusal that may not stand: the hub makes a craft once for a request id. */

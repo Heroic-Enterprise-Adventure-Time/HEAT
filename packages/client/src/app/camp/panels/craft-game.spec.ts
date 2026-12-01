@@ -136,6 +136,19 @@ describe("A recipe's mini game (Issue-491)", () => {
     expect(controls()).toEqual([]);
   });
 
+  it('plays out a press let go before a frame came: the log is empty, the craft standard, and the gauge stays beside the result (seen on the stack, Issue-491)', async () => {
+    const game = fakeCraftingGame(forgeCamp(1, 40));
+    const { user, run } = await open(game);
+    await hold(user);
+    await letGo(user);
+    await run(PLAY_MS);
+
+    await waitFor(() => { expect(result()).toEqual(['A standard craft.', 'Made 2 copper ingots.']); });
+    expect(game.crafted).toMatchObject([{ inputLog: [] }]);
+    expect(panel().getByText('0 seconds left')).toBeInTheDocument();
+    expect(timeInBand()).toHaveAttribute('aria-valuenow', '0');
+  });
+
   it('crafts without playing: an empty log, the standard tier, no gauge beside the result, and the craft kept on screen though the camp can no longer make it', async () => {
     // 10 copper ore pay for the two and no more.
     const game = fakeCraftingGame(forgeCamp(1, 10));
