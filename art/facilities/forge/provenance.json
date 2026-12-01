@@ -109,7 +109,7 @@
         "background_image": null
       },
       "generations": 1,
-      "why": "Level 1 c, a round furnace with a tall chimney: loose pieces detached to its left, a grey shard and a barrel (assets rule 13's stray pixels)."
+      "why": "Level 1 c, a round furnace with a tall chimney: loose pieces detached to its left, a grey shard and a barrel, which fail assets rule 19's check for stray pixels."
     },
     {
       "mapObjectId": "d18959b1-b162-4f38-97d5-71d89ad6cae0",
@@ -130,7 +130,7 @@
       "why": "Level 0 a: a ring of blue-grey stones around a small roofed furnace, which reads as a well and has the roof the description ruled out."
     }
   ],
-  "chosenBy": "The owner's picks, 2026-11-30 (Issue-489), from a mock-up of Millbrook's ground at 3× with each candidate standing beside the mine and the lumber camp (art/mockups/millbrook-forge-3x.png, the level 1 candidates above and the level 0 candidates below), taking the agent's recommendation of level 1 a, a furnace under a roof the size of the lumber camp's, and level 0 b, a cleared site of fieldstones with an anvil on the same grass patch.",
+  "chosenBy": "The owner's picks, 2026-11-30 (Issue-489), taking the agent's recommendation of level 1 a, a furnace under a roof the size of the lumber camp's, and level 0 b, a cleared site of fieldstones with an anvil on the same grass patch. The candidates were compared side by side at 3× on Millbrook's ground beside the mine and the lumber camp, with a villager on the road (art/mockups/millbrook-forge-3x.png, the level 1 candidates above and the level 0 candidates below); the two kept are shown on the 400×225 Millbrook map at 3×, on a stand-in site in the grass across the road from the mine and the lumber camp, since the forge's place in the camp's layout is Issue-490's (art/mockups/millbrook-forge-400x225-3x.png, level 1 above and level 0 below).",
   "verified": "Each level-<n>.png is byte-identical to its download from /mcp/map-objects/<id>/download and to a second download of it, 2026-11-30.",
   "generations": {
     "kept": 2,
