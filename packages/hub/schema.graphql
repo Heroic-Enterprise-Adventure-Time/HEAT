@@ -967,6 +967,7 @@ type UnitStats {
 The unit types, the engine's `UnitType`: what a hero is and what the hall recruits.
 """
 enum UnitType {
+  BLACKSMITH
   FIGHTER
   KNIGHT
   LUMBERJACK

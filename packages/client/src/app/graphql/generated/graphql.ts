@@ -171,6 +171,7 @@ export type Trait =
 
 /** The unit types, the engine's `UnitType`: what a hero is and what the hall recruits. */
 export type UnitType =
+  | 'BLACKSMITH'
   | 'FIGHTER'
   | 'KNIGHT'
   | 'LUMBERJACK'

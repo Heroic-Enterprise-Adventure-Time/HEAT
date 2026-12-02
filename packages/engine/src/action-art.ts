@@ -24,6 +24,7 @@ export const WEAPON_SPRITES: Readonly<Partial<Record<UnitType | MonsterType, str
   knight: "longsword-01",
   bandit: "dagger-01",
   ranger: "bow-01",
+  blacksmith: "hammer-01",
 };
 
 export const ABILITY_EFFECTS: Readonly<Partial<Record<AbilityId, string>>> = {
