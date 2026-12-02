@@ -446,6 +446,57 @@
           "copper-ingots"
         ]
       }
+    },
+    "smithy": {
+      "file": "smithy.png",
+      "canvas": [
+        32,
+        32
+      ],
+      "pack": "seventhPack",
+      "candidate": 26,
+      "pixellab": {
+        "objectId": "aae7b91b-fb8d-44ce-8142-0e5a89037bf5",
+        "tags": [
+          "heat",
+          "ui-icon",
+          "smithy"
+        ]
+      }
+    },
+    "copper-swords": {
+      "file": "copper-swords.png",
+      "canvas": [
+        32,
+        32
+      ],
+      "pack": "seventhPack",
+      "candidate": 6,
+      "pixellab": {
+        "objectId": "a1f0dfcf-6375-4d92-bc75-ab2152b074c4",
+        "tags": [
+          "heat",
+          "ui-icon",
+          "copper-swords"
+        ]
+      }
+    },
+    "fine-copper-swords": {
+      "file": "fine-copper-swords.png",
+      "canvas": [
+        32,
+        32
+      ],
+      "pack": "seventhPack",
+      "candidate": 11,
+      "pixellab": {
+        "objectId": "7bf8a22e-fd53-46c2-b607-3c27cbb8a6ae",
+        "tags": [
+          "heat",
+          "ui-icon",
+          "fine-copper-swords"
+        ]
+      }
     }
   },
   "secondPack": {
@@ -706,9 +757,9 @@
     "candidates": 64,
     "candidatesNote": "Indices 0 to 15 follow itemDescriptions; 16 to 63 were drawn by the service from the description alone.",
     "generations": 10,
-    "note": "Crafting's icons (Issue-489, decision 0070): copper ingots, which no earlier pack held, and, rolled in the same pack so that they share its style, the copper sword, the fine copper sword and the blacksmith's, which Issue-492 picks from here. Besides those, the service drew an anvil (26) and a stone furnace (25) among its own.",
-    "chosenBy": "The owner’s pick from a numbered sheet of candidates 0 to 63 at 3× and the copper ingots’ six at 4× beside the resources’ icons, 2026-11-30 (Issue-489): copper ingots 1, the agent’s recommendation, three bars stacked, plural as pine logs and stone are.",
-    "verified": "copper-ingots.png is byte-identical to its download from /mcp/objects/<id>/download and to candidate 1's frame, saved before it was promoted, 2026-11-30.",
-    "rejects": "The 63 candidates not kept stay in the review object 8f5d2bd9-e122-4d4c-8104-df9a626120c7, tagged heat, ui-icon and rejected, with their indices as rolled: Issue-492’s copper sword is among 6 to 9, its fine copper sword among 10 to 13, and the blacksmith’s icon among 14, 15 and 26."
+    "note": "Crafting's icons (Issue-489, decision 0070): copper ingots, which no earlier pack held, and, rolled in the same pack so that they share its style, the copper sword, the fine copper sword and the blacksmith's, which Issue-504 picked from here. Besides those, the service drew an anvil (26) and a stone furnace (25) among its own.",
+    "chosenBy": "The owner’s pick from a numbered sheet of candidates 0 to 63 at 3× and the copper ingots’ six at 4× beside the resources’ icons, 2026-11-30 (Issue-489): copper ingots 1, the agent’s recommendation, three bars stacked, plural as pine logs and stone are. Then the owner’s picks from the whole pack numbered at 3× and candidates 6 to 13 numbered at 4× beside the copper ingots, 2026-12-01 (Issue-504): the smithy 26, the anvil, which the service drew among its own; the copper sword 6 and the fine copper sword 11, the agent’s recommendations.",
+    "verified": "copper-ingots.png is byte-identical to its download from /mcp/objects/<id>/download and to candidate 1's frame, saved before it was promoted, 2026-11-30. smithy.png, copper-swords.png and fine-copper-swords.png are each byte-identical to its download and to candidate 26's, 6's and 11's frame, saved before it was promoted, 2026-12-01.",
+    "rejects": "The 60 candidates not kept stay in the review object 8f5d2bd9-e122-4d4c-8104-df9a626120c7, tagged heat, ui-icon and rejected, with their indices as rolled: every index from 0 to 63 but 1, 6, 11 and 26."
   }
 }
