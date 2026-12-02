@@ -1,0 +1,50 @@
+{
+  "set": "smithy-sparks-near-01",
+  "kind": "scene effect",
+  "scene": "smithy",
+  "shows": "a blow near the mark: a small burst of sparks off the piece on the anvil, about half as wide as the burst of a blow on the mark",
+  "plays": "once",
+  "madeFor": "The smithy's working scene, where the smithing game plays (decision 0070; Issue-505). Issue-506 draws the scene and adds the set to WORK_SETS.",
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "effectId": "34f07ad5-1efc-4c70-a4f0-dc48dcd77aa3",
+    "name": "HEAT smithy sparks near 01",
+    "imageId": "0d65fa1a-4786-407b-8d75-6d9e6456af53"
+  },
+  "effect": {
+    "tool": "vfx_workbench",
+    "via": "MCP",
+    "createdAt": "2026-12-02",
+    "madeAround": "object:0ae0251d-119f-43dd-97ba-89293eb72245 (the smithy's anvil, art/minigames/smithy-anvil-01), started with `start --sprite object:<id>:unknown --fps 12`",
+    "parts": [
+      {
+        "name": "cooling_sparks",
+        "around": "subject",
+        "anchor": "feet",
+        "offset": [5, -21],
+        "size": 0.32,
+        "amount": 0.8,
+        "cooling": 0.5,
+        "colour": ["#a02c10", "#f08a24", "#f8c850", "#fff4c0", "#ffffff"],
+        "core": true
+      }
+    ],
+    "edits": ["the part's offset, 5 right of the anvil's feet and 21 above them, is where the hammer's head meets the piece: 3 above the top row of the anvil's face, which is 18 above the feet, and 1 right of the face's middle, which is 4 right of them (art/minigames/smithy-anvil-01, `measured`)", "the effect was started with `--fps 12` and plays at 14 frames a second, the rate of its first part, as the manifest says (docs/process/assets.md, rule 36)"],
+    "export": ["export", "--name", "HEAT smithy sparks near 01", "--game-pack"],
+    "generations": 0
+  },
+  "files": {
+    "whole.png": "the game pack's whole clip: the effect without the sprite, a sheet of frames",
+    "manifest.json": "the game pack's manifest: the frame size, the sheet's layout, the fps and the offset from the feet of what it stands on"
+  },
+  "frames": 12,
+  "fps": 14,
+  "chosenBy": "The agent made it, 2026-12-02, and put it before the owner with the kept parts together: art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png. The owner's judgement of it is the review of the pull request that closes Issue-505.",
+  "verified": "whole.png and manifest.json are byte-identical to the same files in PixelLab's game pack of the effect, downloaded 2026-12-02."
+}

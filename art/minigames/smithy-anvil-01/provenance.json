@@ -1,0 +1,75 @@
+{
+  "set": "smithy-anvil-01",
+  "kind": "scene fixture",
+  "scene": "smithy",
+  "fixture": "anvil",
+  "madeFor": "The smithy's working scene, where the smithing game plays (decision 0070; Issue-505). Issue-506 draws the scene and adds the set to WORK_SETS.",
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "objectId": "0ae0251d-119f-43dd-97ba-89293eb72245",
+    "name": "low wide anvil in flat side pr",
+    "tags": ["heat", "minigame", "smithy-anvil"]
+  },
+  "object": {
+    "tool": "create_1_direction_object",
+    "via": "MCP",
+    "createdAt": "2026-12-02",
+    "parameters": {
+      "description": "blacksmith's anvil in flat side profile, standing alone on nothing: a dark iron anvil with a flat top face and a pointed horn at its right end, on a short squat wooden block, nothing lying on it, no hammer, no tools, no sparks, no fire, no ground, no base, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+      "name": "smithy anvil candidates",
+      "view": "sidescroller",
+      "style_images": ["art/weapons/hammer-01/icon.png, 32×32, as base64"],
+      "item_descriptions": ["blacksmith's anvil in flat side profile: a dark iron anvil with a flat top face and a pointed horn at its right end, on a short squat wooden block", "low wide anvil in flat side profile with no stand: a long dark iron anvil sitting flat, broad flat top face, a horn at the right end, a narrow waist and a wide iron foot", "blacksmith's anvil on a wide tree stump, flat side profile: a grey iron anvil with a flat face and a horn pointing right, the stump short and wide with bark", "blacksmith's quench tub in flat side profile: a low wide wooden tub, half a barrel of upright staves bound with two iron hoops, filled to the brim with still dark water", "upright wooden water barrel seen from the side: brown staves bound with two dark iron hoops, open at the top and full of water"]
+    },
+    "candidates": 64,
+    "canvas": [32, 32],
+    "generations": 10,
+    "generationsNote": "One pack of 64 candidates, 10 generations, which the anvil and the barrel (art/minigames/smithy-barrel-01) were both taken from; the 10 are counted here and not there.",
+    "packNote": "Five item descriptions were given for 64 slots: the first 40 candidates are eight of each, and the last 24, with no description of their own, drew other things a smithy might hold, grindstones (40 to 47), stacks of iron stock (48 to 55) and coal in sacks, crates and heaps (56 to 63). Every anvil's horn points left, though the words say right."
+  },
+  "pick": {
+    "reviewObjectId": "490110de-814b-45f9-bd48-5fb8c854c8a0",
+    "index": 12,
+    "itemDescription": "low wide anvil in flat side profile with no stand: a long dark iron anvil sitting flat, broad flat top face, a horn at the right end, a narrow waist and a wide iron foot",
+    "promotedWith": "select_object_frames"
+  },
+  "files": {
+    "standing": {
+      "file": "standing.png",
+      "canvas": [32, 32],
+      "from": "the promoted object's one rotation, candidate 12 of the review pack"
+    }
+  },
+  "measured": {
+    "what": "Read from standing.png's pixels, in its own canvas, for whatever draws the scene.",
+    "box": {
+      "x": [2, 29],
+      "y": [11, 28]
+    },
+    "feet": [16, 29],
+    "feetNote": "The middle of the opaque box and the row under its lowest: the point the effects tool anchors an effect at, so an effect's frame is drawn at the feet plus its manifest's offset, and the point that stands on the fixtures' line (art/minigames/smithy-room-01, `laidAs`).",
+    "face": {
+      "x": [11, 29],
+      "y": 11,
+      "middle": 20
+    },
+    "faceNote": "The top row of the anvil, flat from the horn's root to the heel: 19 px wide, its middle 4 right of the feet, and 18 above them. The piece lies on it (art/minigames/smithy-piece-01), and the sparks fly from 3 above its middle and 1 right of it (art/minigames/smithy-sparks-mark-01)."
+  },
+  "rejected": [
+    {
+      "reviewObjectId": "490110de-814b-45f9-bd48-5fb8c854c8a0",
+      "tags": ["heat", "minigame", "smithy-anvil", "rejected"],
+      "why": "The other 62 candidates of the pack, which stay in its review object: the owner chose anvil 12 of the 24 anvils, one of the eight that stand on no block or stump, and barrel 33; nothing of the tubs, grindstones, iron stock or coal was kept."
+    }
+  ],
+  "rejectedTags": ["heat", "minigame", "smithy-anvil", "rejected"],
+  "chosenBy": "The owner, 2026-12-02, as anvil 12 of 24 in a mock-up of room A with the smith at the anvil, with the scene at 3× (art/mockups/smithy-working-anvils-3x.png).",
+  "shownIn": "The kept parts together, at rest, with the hammer lifted, at each kind of blow and with the blade done: art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png. The owner's judgement of the parts together is the review of the pull request that closes Issue-505.",
+  "verified": "standing.png is byte-identical to two downloads of the object (/mcp/objects/<id>/download), 2026-12-02, and to candidate 12 as the review pack served it."
+}

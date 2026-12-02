@@ -1,0 +1,126 @@
+{
+  "set": "smithy-piece-01",
+  "kind": "scene fixture",
+  "scene": "smithy",
+  "fixture": "piece",
+  "madeFor": "The smithy's working scene, where the smithing game plays (decision 0070; Issue-505). Issue-506 draws the scene and adds the set to WORK_SETS.",
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "objectId": "f4866d25-832c-4dcb-9464-49337e940639",
+    "name": "a short thick billet of orange",
+    "tags": ["heat", "minigame", "smithy-piece"]
+  },
+  "object": {
+    "tool": "create_1_direction_object",
+    "via": "MCP",
+    "createdAt": "2026-12-02",
+    "parameters": {
+      "description": "a short thick billet of orange-hot glowing metal lying flat and level in flat side profile, a plain straight bar seen from the side, standing alone on nothing: nothing else, no anvil, no tongs, no hammer, no sparks, no flames, no ground, no base, black outline, warm tones, NES-era retro pixel art, few colors",
+      "name": "smithy piece candidates",
+      "view": "sidescroller",
+      "size": 16,
+      "item_descriptions": ["a short thick billet of orange-hot glowing metal lying flat and level in flat side profile, a plain straight rectangular bar seen from the side", "a long thin flat bar of yellow-hot glowing metal lying level, flat side profile, perfectly horizontal, a thin straight strip seen edge on", "a short bar of red-brown copper lying flat and level, flat side profile, its right half glowing orange with heat, a plain straight ingot seen from the side"]
+    },
+    "candidates": 64,
+    "canvas": [16, 16],
+    "generations": 10,
+    "packNote": "Three item descriptions were given for 64 slots: the first 24 candidates are eight of each, and the last 40, with no description of their own, were drawn from the pack's. Candidates 16 to 19 and 24 to 39 drew two things in one picture, a second bar or a small anvil under it. No style image was given: a 16 px bar has little to take a style from."
+  },
+  "pick": {
+    "reviewObjectId": "3c21192a-9b88-4adf-9db4-d921752ed2dc",
+    "index": 4,
+    "itemDescription": "a short thick billet of orange-hot glowing metal lying flat and level in flat side profile, a plain straight rectangular bar seen from the side",
+    "promotedWith": "select_object_frames"
+  },
+  "files": {
+    "standing": {
+      "file": "standing.png",
+      "canvas": [16, 16],
+      "from": "the promoted object's one rotation, candidate 4 of the review pack"
+    }
+  },
+  "animations": {
+    "shape": {
+      "tool": "animate_object",
+      "mode": "v3",
+      "via": "MCP",
+      "groupId": "4f6a2ba4-cb33-47ce-8cfa-7a31820cea4b",
+      "displayName": "draw out 4 a",
+      "exportFolder": "hammered_flat_a_step_at_a_time_the_glowing_hot_b",
+      "animationDescription": "hammered flat, a step at a time: the glowing hot bar is beaten thinner and a little longer in even steps, its top sinking lower each frame while its underside stays on the same row, until it is a thin flat blade; the bar does not move, lift, turn or bounce; nothing else in the picture, no hammer, no sparks, no anvil",
+      "frameCount": 4,
+      "frames": 5,
+      "canvas": [16, 16],
+      "endFrame": {
+        "objectId": "ea3b1f92-e758-4609-9500-8deab617567e",
+        "tool": "create_object_state",
+        "stateName": "blade",
+        "editDescription": "hammer the glowing bar out flatter and longer into a sword blade: the same glowing orange-hot metal, now a long thin flat blade as wide as the picture, half as thick as the bar was, its right end drawn to a sharp point and its left end a short narrow tang; lying flat and level in the same place, its underside on the same row as before; the same orange and yellow glow and the same dark red edge; no hilt, no guard, no anvil, no hammer, no sparks",
+        "tags": ["heat", "minigame", "smithy-piece"],
+        "generations": 10,
+        "given": "The state's blade lies on rows 7 to 8 of its canvas, its underside two rows above the billet's, rows 5 to 10. The end frame given to `animate_object` was the state's picture moved down two rows, so that the piece ends lying where it began; no committed file is that picture, and frame 4 is the service's own.",
+        "failed": {
+          "objectId": "93751a6f-ed63-4532-a03d-dc0edd4aff6a",
+          "generations": 0,
+          "why": "The first try at the state came back with every pixel transparent, and the service did not charge for it. Its edit description asked for the bar 'hammered out into a thin flat sword blade' in fewer words; the second try's is above."
+        }
+      },
+      "plays": "Frame 0 is the billet and frame 4 the blade drawn out. The piece does not play as a clip: the scene shows the frame the work has reached, a step after a blow that moves it on (Issue-506 says which blows do).",
+      "thickness": [6, 6, 4, 3, 2],
+      "thicknessNote": "The opaque rows of each frame, read from its pixels: every frame's underside is row 10 and every pixel is opaque. Frame 1 is as thick as frame 0 and differs from it in its colours; frames 0 to 3 are 14 px long, columns 1 to 14, and frame 4 is 13, columns 2 to 14.",
+      "files": "shape-<0..4>.png",
+      "frame0": "shape-0.png is byte-identical to standing.png.",
+      "generations": 1,
+      "replaced": [
+        {
+          "groupId": "3c884410-c3e0-4e50-963d-86ca7a713a10",
+          "displayName": "draw out 4 b",
+          "frameCount": 4,
+          "animationDescription": "flattening evenly: each frame the glowing hot bar is one pixel thinner than the frame before, its flat top dropping one row at a time while its underside and both ends stay exactly where they are, ending as a thin flat blade; solid opaque colours only; the bar never lifts, slides, turns or bounces; nothing else in the picture, no hammer, no sparks, no anvil",
+          "ends": "the blade state, moved down two rows, as the end frame",
+          "generations": 1,
+          "why": "Rolled to give frame 1 a step of its own: frame 2 lifts off the anvil, rows 6 to 9."
+        },
+        {
+          "groupId": "311d18b6-2a99-4dac-9ef0-fca5b164fc5f",
+          "displayName": "draw out 4 c",
+          "frameCount": 4,
+          "animationDescription": "squashed down in four equal steps: a thick glowing orange bar of hot metal becomes steadily thinner, from six pixels thick to five, four, three and then two, as if pressed from above, its bottom edge resting on the same row throughout and its length unchanged; plain solid pixels, no see-through pixels, no glow around it; it stays in place, no hammer, no sparks, no anvil, nothing else",
+          "ends": "the blade state, moved down two rows, as the end frame",
+          "generations": 1,
+          "why": "Frame 2 grows, to 12 by 7, before it thins."
+        }
+      ],
+      "replacedNote": "Every roll is still an animation of the object in PixelLab, found by its group id; an animation takes no tags. All three were made to the blade state.",
+      "chosenBy": "The agent, 2026-12-02, of the three rolls, frame by frame at 4×: the one whose underside stays on its row and whose frames never grow. Shown to the owner frame by frame in art/mockups/smithy-working-frames-4x.png; the owner's judgement of it is the review of the pull request that closes Issue-505."
+    }
+  },
+  "animationGenerations": 13,
+  "animationGenerationsNote": "The blade state's 10 and the three rolls' 1 each.",
+  "measured": {
+    "what": "Read from the pixels of standing.png and of each frame, in their own canvas, for whatever draws the scene.",
+    "box": {
+      "x": [1, 14],
+      "y": [5, 10]
+    },
+    "feet": [8, 11],
+    "feetNote": "The middle of the billet's opaque box and the row under its lowest, which is the same row on every frame: the point that lies on the middle of the top row of the anvil's face (art/minigames/smithy-anvil-01, `measured`)."
+  },
+  "rejected": [
+    {
+      "reviewObjectId": "3c21192a-9b88-4adf-9db4-d921752ed2dc",
+      "tags": ["heat", "minigame", "smithy-piece", "rejected"],
+      "why": "The other 63 candidates of the pack, which stay in its review object: the owner chose piece 4, a thick billet, over the thin yellow bars and the half-hot copper ingots."
+    }
+  ],
+  "rejectedTags": ["heat", "minigame", "smithy-piece", "rejected"],
+  "chosenBy": "The owner, 2026-12-02, as piece 4 of the 44 the mock-up shows, each on anvil 12 under the hammer with the scene at 3× (art/mockups/smithy-working-pieces-3x.png); the 20 not shown drew two things in one picture.",
+  "shownIn": "The kept parts together, at rest, with the hammer lifted, at each kind of blow and with the blade done: art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png. The owner's judgement of the parts together is the review of the pull request that closes Issue-505.",
+  "verified": "Every PNG here is byte-identical to the same file in two downloads of PixelLab's own export of the object (/mcp/objects/<id>/download), 2026-12-02, and standing.png to candidate 4 as the review pack served it."
+}
