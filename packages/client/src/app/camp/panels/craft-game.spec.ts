@@ -567,7 +567,6 @@ describe("The smithing game, a blacksmith's recipe's (Issue-506)", () => {
     await user.pointer({ keys: '[/MouseLeft]' });
     await run(FRAME_MS);
     expect(smithy().getByText('Blow 2 of 8')).toBeInTheDocument();
-    expect(smithy().getByText('Missed', { selector: 'p' })).toBeInTheDocument();
     expect(pips().slice(0, 2)).toEqual(['Missed', 'To come']);
   });
 
@@ -639,7 +638,6 @@ describe("The smithing game, a blacksmith's recipe's (Issue-506)", () => {
     // Nobody strikes the third blow: its time runs out, the piece is worked on all the same, and no sparks fly.
     await run(LIFT_MS + BLOW_MS);
     expect(shown()).toMatchObject({ piece: 3 / 8, hero: { hammer: 'lifted' }, sparks: null });
-    expect(smithy().getByText('Not struck', { selector: 'p' })).toBeInTheDocument();
     expect(pips().slice(0, 4)).toEqual(['On the mark', 'Near the mark', 'Not struck', 'To come']);
     // Each is told apart by its shape as well: full, half, struck through and empty.
     expect(shapes().slice(0, 4)).toEqual(shapesOf('true', 'near', 'unstruck', 'left'));
@@ -670,7 +668,7 @@ describe("The smithing game, a blacksmith's recipe's (Issue-506)", () => {
 
     await waitFor(() => { expect(result()).toEqual(['A standard craft.', 'Made 2 copper swords.', 'The rolls made none of them fine copper swords this time.']); });
     expect(game.crafted).toMatchObject([{ inputLog: [0, expect.any(Number) as number] }]);
-    expect(smithy().getByText('Not struck', { selector: 'p' })).toBeInTheDocument();
+    expect(pips().at(-1)).toBe('Not struck');
     expect(smithy().getByText('8 blows spent')).toBeInTheDocument();
     expect(score()).toHaveAttribute('aria-valuenow', '0');
   });

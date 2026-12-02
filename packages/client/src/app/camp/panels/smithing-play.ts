@@ -83,11 +83,20 @@ export function placeWords(view: Pick<SmithingView, 'place' | 'mark' | 'hammer'>
   return view.hammer === null ? 'The hammer is at rest' : 'The hammer is lifting';
 }
 
+/** The blow line of a play that has spent `spent` of its blows. */
+const blowLine = (spent: number) => (spent < SMITHING_BLOWS ? `Blow ${String(spent + 1)} of ${String(SMITHING_BLOWS)}` : `${String(SMITHING_BLOWS)} blows spent`);
+
 /** Which blow the play is at: "Blow 4 of 8", and once the last is spent, "8 blows spent". */
 export function blowWords(view: Pick<SmithingView, 'blows'>): string {
-  const spent = view.blows.length;
-  return spent < SMITHING_BLOWS ? `Blow ${String(spent + 1)} of ${String(SMITHING_BLOWS)}` : `${String(SMITHING_BLOWS)} blows spent`;
+  return blowLine(view.blows.length);
 }
+
+/**
+ * The two shapes the blow line takes, which it keeps its width by through a
+ * play, as the score line does: a blow under way, its digits all of one
+ * width, and every blow spent.
+ */
+export const BLOW_WORDS_WIDEST = { first: blowLine(0), second: blowLine(SMITHING_BLOWS) } as const;
 
 /** The score against the best, and the tier that is so far: "45 points of 80: good." */
 export function scoreWords(view: Pick<SmithingView, 'score' | 'tier'>): string {
@@ -105,8 +114,8 @@ export function scoreLine(view: Pick<SmithingView, 'score' | 'tier'>): string {
  * the best. Which of the two is wider is the player's font's to say.
  */
 export const SCORE_LINE_WIDEST = {
-  standard: scoreLine({ score: scoreAt(SMITHING_MARKS.good) - SMITHING.nearPoints, tier: 'standard' }),
-  perfect: scoreLine({ score: SMITHING_BEST, tier: 'perfect' }),
+  first: scoreLine({ score: scoreAt(SMITHING_MARKS.good) - SMITHING.nearPoints, tier: 'standard' }),
+  second: scoreLine({ score: SMITHING_BEST, tier: 'perfect' }),
 } as const;
 
 /** The score as a share of the best, in 100, for the readings' meter. */

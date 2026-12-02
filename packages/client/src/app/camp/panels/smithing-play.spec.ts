@@ -1,6 +1,7 @@
 import { type BlowResult, blowResult, must, replaySmithing, SMITHING, SMITHING_BEST, SmithingRun, tierOfScore, validInputLog } from '@heat/engine';
 
 import {
+  BLOW_WORDS_WIDEST,
   blowWords,
   markWords,
   placeWords,
@@ -166,7 +167,9 @@ describe('A play of the smithing mini game on the page (Issue-506)', () => {
     // The same in the few words there is room for over the stage.
     expect(scoreLine({ score: 45, tier: 'good' })).toBe('45 of 80: good.');
     // The longest it can say, which the readings keep their width by (Issue-502): the most a standard play scores, and the best.
-    expect(SCORE_LINE_WIDEST).toEqual({ standard: '35 of 80: standard.', perfect: '80 of 80: perfect.' });
+    expect(SCORE_LINE_WIDEST).toEqual({ first: '35 of 80: standard.', second: '80 of 80: perfect.' });
+    // And the blow line's two shapes, which it keeps its width by.
+    expect(BLOW_WORDS_WIDEST).toEqual({ first: 'Blow 1 of 8', second: '8 blows spent' });
     expect(SMITHING_MARKS_WORDS).toBe('Good from 40 points, perfect from 64.');
     expect([tierOfScore('smithing', 35), tierOfScore('smithing', 40), tierOfScore('smithing', 60), tierOfScore('smithing', 65)]).toEqual(['standard', 'good', 'good', 'perfect']);
   });

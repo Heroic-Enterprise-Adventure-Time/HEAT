@@ -3,6 +3,7 @@ import { range } from 'es-toolkit';
 
 import type { StageBox } from '../scene/work-layout';
 import {
+  BLOW_WORDS_WIDEST,
   type BlowMark,
   blowWords,
   markWords,
@@ -30,21 +31,22 @@ const LEFT_WORDS = 'To come';
  * The smithing mini game's gauge (Issue-506; game.md, "Crafting"): an
  * upright bar with the mark the blow asks for, the stretch near it and the
  * marker that runs along it, and, apart from it, the readings: which blow
- * the play is at, a pip for each blow, how the last landed in words, and a
- * meter of the score against the best, marked where the good and the
- * perfect tiers begin. It draws what a play says of itself
+ * the play is at, a pip for each blow, and the score against the best, in a
+ * few words and as a meter marked where the good and the perfect tiers
+ * begin. It draws what a play says of itself
  * (`SmithingPlay.view`) and holds nothing: the page's frame loop moves it.
- * How a blow landed is said in words, the last blow's in a line of its own
- * and every blow's in its pip, a list a screen reader reads, and in the
- * pip's shape, full, half, struck through or empty, so that it is not read
- * from colour alone (angular.md, rule 14).
+ * How a blow landed is said in words in its pip, a list a screen reader
+ * reads, and in the pip's shape, full, half, struck through or empty, so
+ * that it is not read from colour alone (angular.md, rule 14).
  *
  * It stands over the stage, as the smelting gauge does (Issue-499): it has
  * no box of its own, and its two parts are placed against the stage, the
  * readings in the top corner and the bar in `box`, beside the anvil of the
  * scene under it. The bar is drawn once the scene has said where that is,
- * and not before. The readings keep one width through a play, the width of
- * the longest their score line can say (Issue-502).
+ * and not before. The readings are two rows, wide and low, so that on a
+ * phone's stage they stand on the room's wall and over nothing that works;
+ * they keep one width through a play, each line of words as wide as the
+ * longest it can say (Issue-502).
  */
 @Component({
   selector: 'heat-smithing-gauge',
@@ -74,14 +76,10 @@ export class SmithingGauge {
       return { shape: PIP_CLASS[pip], words: pip === 'left' ? LEFT_WORDS : markWords(pip) };
     });
   });
-  /** How the last blow landed; nothing before the first is spent. */
-  protected readonly last = computed(() => {
-    const last = this.view().blows.at(-1);
-    return last === undefined ? '' : markWords(last);
-  });
   protected readonly score = computed(() => scoreShare(this.view().score));
   protected readonly scoreWords = computed(() => scoreWords(this.view()));
   protected readonly scoreLine = computed(() => scoreLine(this.view()));
-  /** The longest the score line can say, held under it unseen, which the readings take their width from. */
-  protected readonly widest = SCORE_LINE_WIDEST;
+  /** The longest each line of words can say, held under it unseen, which the readings take their width from. */
+  protected readonly blowWidest = BLOW_WORDS_WIDEST;
+  protected readonly scoreWidest = SCORE_LINE_WIDEST;
 }

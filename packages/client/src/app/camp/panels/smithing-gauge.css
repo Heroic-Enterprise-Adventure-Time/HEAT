@@ -1,7 +1,7 @@
 /*
  * The smithing gauge, over the stage (Issue-506): an upright bar, with the
  * mark, the stretch near it and the marker placed on it as shares of its
- * height, and the readings in the stage's top corner. The bar stands
+ * height, and the readings in the stage's top corner, wide and low. The bar stands
  * beside the anvil, where the scene's own arithmetic says that is: the game
  * binds its box, in the stage's CSS pixels, from the view the scene drew
  * (scene/smithy-layout.ts), and until a scene has drawn there is no bar: its
@@ -17,9 +17,15 @@
 .bar {
   position: absolute;
   box-sizing: border-box;
-  overflow: hidden;
   border: var(--border) solid var(--line-frame);
   background: var(--gauge-track);
+}
+
+/* What the bar cuts off at its ends: the mark and the stretch near it, where the mark is close to an end. */
+.track {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 
 /* The stretch near the mark and the mark are each outlined as well as filled, so that they read against the bar and against each other without their colours. */
@@ -42,7 +48,7 @@
 /* The marker is a line across the bar, its middle where the play says the marker is. */
 .marker {
   position: absolute;
-  inset-inline: 0;
+  inset-inline: calc(-1 * (var(--border) + var(--space-sm)));
   block-size: var(--border-thick);
   background: var(--gauge-marker);
   translate: 0 50%;
@@ -66,17 +72,19 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Two rows, words and then what is drawn of them, so that the card is wide and low: the wall of the room is. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
 .readings p {
   margin: 0;
 }
 
 .blow {
   font-weight: bold;
-}
-
-/* The last blow's line holds its height before the first blow, when it says nothing, so that the readings do not grow under the player's eye. */
-.last {
-  min-block-size: 1lh;
 }
 
 /*
@@ -86,15 +94,17 @@
  */
 .pips {
   display: flex;
+  flex: none;
   gap: var(--space-xs);
   margin: 0;
+  margin-inline-start: auto;
   padding: 0;
   list-style: none;
 }
 
 .pips > li {
   box-sizing: border-box;
-  flex: 1 1 0;
+  inline-size: 0.75em;
   aspect-ratio: 1;
   border: var(--border) solid var(--line-frame);
   background: var(--gauge-track);
@@ -113,11 +123,11 @@
 }
 
 /*
- * The score line, the widest of the readings, holds their width, as the
- * smelting gauge's share line does (Issue-502): the longest words it can
- * say stand in the same cell as the words it says, unseen and unread, so
- * that the card is as wide as the longest of them in the player's own font
- * and at their own size (best-practices.md, rule 10).
+ * Each line of words holds its width through a play, as the smelting
+ * gauge's share line does (Issue-502): the longest words it can say stand
+ * in the same cell as the words it says, unseen and unread, so that the
+ * card is as wide as the longest of them in the player's own font and at
+ * their own size (best-practices.md, rule 10).
  */
 .widest {
   display: grid;
@@ -135,16 +145,18 @@
 }
 
 .widest::before {
-  content: attr(data-standard);
+  content: attr(data-first);
 }
 
 .widest::after {
-  content: attr(data-perfect);
+  content: attr(data-second);
 }
 
 .score {
   position: relative;
   box-sizing: border-box;
+  flex: 1 1 4em;
+  min-inline-size: 4em;
   block-size: 0.75em;
   border: var(--border) solid var(--line-frame);
   background: var(--gauge-track);
