@@ -196,10 +196,20 @@ export class CraftGame {
    * from Heat, whose blur lets the button go: the focus stays there, or goes
    * there, without the page scrolling under the finger.
    */
-  protected keepFocus(event: Event): void {
-    if (!this.playable()) return;
+  protected keepFocus(event: MouseEvent): void {
+    if (!this.playable() || event.button !== 0) return;
     event.preventDefault();
     this.heat()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  /**
+   * A press on the stage, Heat included: the primary button, a finger or a
+   * pen's tip, and no other. A right-click opens its menu and a middle
+   * click scrolls, and neither begins a play that cannot be begun again
+   * (the review of PR-501).
+   */
+  protected pressStage(event: PointerEvent): void {
+    if (event.button === 0) this.press();
   }
 
   /** The button goes down: the first press begins the play. */

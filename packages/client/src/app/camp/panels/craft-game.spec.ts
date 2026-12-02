@@ -164,6 +164,19 @@ describe("A recipe's mini game (Issue-491)", () => {
     expect(gauge()).toHaveAttribute('aria-valuenow', String(2 * SECOND_UP - SECOND_DOWN));
   });
 
+  it('begins nothing at a press of another button on the stage, which opens a menu or scrolls', async () => {
+    const game = fakeCraftingGame(forgeCamp(1, 40));
+    const { user, run } = await open(game);
+    await user.pointer({ keys: '[MouseRight>]', target: playBox() });
+    await user.pointer({ keys: '[MouseMiddle>]', target: heat() });
+    await run(1000);
+    expect(heat()).toHaveAttribute('aria-pressed', 'false');
+    expect(gauge()).toHaveAttribute('aria-valuenow', '0');
+    // The craft is still to be begun, either way.
+    expect(unplayed()).toBeEnabled();
+    expect(panel().getByText(/^Hold Heat, or press and hold anywhere on the forge/)).toBeInTheDocument();
+  });
+
   it("shows the scene the same play the gauge reads: the craft's hero at the bellows, the fire of where the heat is, the bellows pumping while Heat is held", async () => {
     const game = fakeCraftingGame(forgeCamp(1, 40));
     const { user, run, forge } = await open(game);

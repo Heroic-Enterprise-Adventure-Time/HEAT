@@ -36,7 +36,7 @@
 
 <!-- The play's controls, which the camp draws over the stage (WorkStage): a press anywhere on them is a press of Heat. -->
 <ng-template #controls>
-  <div class="play" role="group" aria-label="Smelting" [class.open]="playable()" [style.--art-px.px]="artPx()" (mousedown)="keepFocus($event)" (pointerdown)="press()">
+  <div class="play" role="group" aria-label="Smelting" [class.open]="playable()" [style.--art-px.px]="artPx()" (mousedown)="keepFocus($event)" (pointerdown)="pressStage($event)">
     <heat-smelting-gauge [box]="box()" [view]="gauge()" />
     @if (stage() !== 'made') {
       <button
