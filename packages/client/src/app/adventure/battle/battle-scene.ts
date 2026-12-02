@@ -1,5 +1,5 @@
 import { clamp, mapValues, range, uniq } from 'es-toolkit';
-import { Application, Assets, Container, Graphics, Rectangle, Sprite, Texture, TextureStyle } from 'pixi.js';
+import { type Application, Assets, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 
 import {
   ABILITIES,
@@ -24,6 +24,7 @@ import {
 
 import { layGround, type Terrain, type TilesetJson, TilesetJsonSchema } from '../../camp/scene/ground';
 import { TILE } from '../../camp/scene/layout';
+import { sceneApp } from '../../camp/scene/scene-app';
 import { readColourRole } from '../../colour-role';
 import { GROUNDS, type GroundSet } from '../../ground-sets';
 import { fetchJson } from '../../static-json';
@@ -282,12 +283,10 @@ function lineOf(unit: FieldUnit): Line {
 
 const frameOf = (frames: Frames, index: number) => must(frames.textures[clamp(index, 0, frames.textures.length - 1)], 'a frame');
 
-export async function createBattleScene(host: HTMLElement, callbacks: BattleSceneCallbacks): Promise<BattleSceneHandle> {
-  TextureStyle.defaultOptions.scaleMode = 'nearest';
+/** Builds the battle on its application's canvas; `undo` is what to stop if the building fails (`sceneApp`). */
+async function buildBattleScene(app: Application, undo: (() => void)[], host: HTMLElement, callbacks: BattleSceneCallbacks): Promise<BattleSceneHandle> {
   // The health bar's colours as the page has them, read once: a theme never recolours the scene (decision 0061).
   const barColours = mapValues(BAR_ROLES, (token) => readColourRole(getComputedStyle(document.documentElement), token));
-  const app = new Application();
-  await app.init({ width: STAGE_WIDTH, height: STAGE_HEIGHT, background: GROUNDS[START_GROUND].backdrop, antialias: false, resolution: 1, roundPixels: true });
   app.canvas.style.imageRendering = 'pixelated';
   app.canvas.style.display = 'block';
   app.canvas.setAttribute('role', 'img');
@@ -378,6 +377,7 @@ export async function createBattleScene(host: HTMLElement, callbacks: BattleScen
     const cssHeight = css?.blockSize ?? entry.contentRect.height;
     resize(device?.inlineSize ?? Math.round(cssWidth * ratio), device?.blockSize ?? Math.round(cssHeight * ratio), cssWidth, cssHeight);
   });
+  undo.push(() => { observer.disconnect(); });
   try {
     observer.observe(host, { box: 'device-pixel-content-box' });
   } catch {
@@ -1033,4 +1033,12 @@ export async function createBattleScene(host: HTMLElement, callbacks: BattleScen
       app.destroy(true, { children: true });
     },
   };
+}
+
+/** Draws the battle in the host element; a scene whose first ground does not load leaves nothing there (`sceneApp`). */
+export async function createBattleScene(host: HTMLElement, callbacks: BattleSceneCallbacks): Promise<BattleSceneHandle> {
+  return sceneApp(
+    { width: STAGE_WIDTH, height: STAGE_HEIGHT, background: GROUNDS[START_GROUND].backdrop, antialias: false, resolution: 1, roundPixels: true },
+    (app, undo) => buildBattleScene(app, undo, host, callbacks),
+  );
 }
