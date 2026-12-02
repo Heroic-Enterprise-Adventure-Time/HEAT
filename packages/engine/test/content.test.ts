@@ -4,6 +4,7 @@ import { mapValues } from "es-toolkit";
 import { describe, expect, it } from "vitest";
 
 import {
+  amountWords,
   buildRefusal,
   FACILITIES,
   facilityArtLevel,
@@ -209,25 +210,32 @@ describe("static content", () => {
   });
 });
 
-describe("materialName (Issue-502)", () => {
+describe("materialName", () => {
   it("names a resource by its id, with a space for each hyphen, and an old id by today's", () => {
     expect(materialName("copper-ingots")).toBe("copper ingots");
     expect(materialName("timber")).toBe("pine logs");
-    expect(materialName("copper-ingots", 3)).toBe("copper ingots");
-    expect(materialName("copper-ingots", 0)).toBe("copper ingots");
+    expect(materialName("iron-bars")).toBe("iron bars");
+  });
+});
+
+describe("amountWords (Issue-502)", () => {
+  it("says an amount with the resource's name, and an old id by today's", () => {
+    expect(amountWords("copper-ingots", 3)).toBe("3 copper ingots");
+    expect(amountWords("copper-ingots", 0)).toBe("0 copper ingots");
+    expect(amountWords("timber", 60)).toBe("60 pine logs");
   });
 
   it("names one of a resource as one, and one that is not counted as it is", () => {
-    expect(materialName("copper-ingots", 1)).toBe("copper ingot");
-    expect(materialName("pine-logs", 1)).toBe("pine log");
-    expect(materialName("timber", 1)).toBe("pine log");
-    expect(materialName("cloth", 1)).toBe("cloth");
-    expect(materialName("copper-ore", 1)).toBe("copper ore");
+    expect(amountWords("copper-ingots", 1)).toBe("1 copper ingot");
+    expect(amountWords("pine-logs", 1)).toBe("1 pine log");
+    expect(amountWords("timber", 1)).toBe("1 pine log");
+    expect(amountWords("cloth", 1)).toBe("1 cloth");
+    expect(amountWords("copper-ore", 1)).toBe("1 copper ore");
   });
 
-  it("names an id this engine does not know as it is, whatever the amount, an inherited property's name included", () => {
-    expect(materialName("iron-bars", 1)).toBe("iron bars");
-    expect(materialName("toString", 1)).toBe("toString");
+  it("names an id this engine does not know as materialName does, whatever the amount, an inherited property's name included", () => {
+    expect(amountWords("iron-bars", 1)).toBe("1 iron bars");
+    expect(amountWords("toString", 1)).toBe("1 toString");
   });
 });
 

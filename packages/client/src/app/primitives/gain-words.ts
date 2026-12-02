@@ -1,4 +1,4 @@
-import { materialName } from '@heat/engine';
+import { amountWords } from '@heat/engine';
 
 import type { TileHero } from './hero-tile';
 
@@ -10,7 +10,7 @@ import type { TileHero } from './hero-tile';
 
 /** An amount of a resource by its name, "3 cloth", "60 pine logs", "1 pine log": one resource of a job's pay, of what a party carries, of what came home. */
 export function rewardWords(reward: { readonly amount: number; readonly material: string }): string {
-  return `${reward.amount} ${materialName(reward.material, reward.amount)}`;
+  return amountWords(reward.material, reward.amount);
 }
 
 /** What a hero gained, "Wat, fighter, level 2: +15 XP, level up": who it is at the level it ends with, then its XP and whether that gave a level, or that it died. */

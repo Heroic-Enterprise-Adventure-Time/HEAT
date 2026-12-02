@@ -54,14 +54,25 @@ const ONE_OF: Readonly<Record<Material, string>> = {
 };
 
 /**
- * A resource's name in the player's words, `pine logs` for `pine-logs`: its
- * id, read as today's, with a space for each hyphen; for an amount of one,
- * its name for one, `1 pine log` (Issue-502). An id this engine does not
- * know is named the same way, whatever the amount (angular.md, rule 6).
+ * A resource's name in the player's words, said alone, `pine logs` for
+ * `pine-logs`: its id, read as today's, with a space for each hyphen. An id
+ * this engine does not know is named the same way (angular.md, rule 6). An
+ * amount said with the name is `amountWords`'s.
  */
-export function materialName(id: string, amount?: number): string {
+export function materialName(id: string): string {
+  return currentMaterial(id).replaceAll("-", " ");
+}
+
+/**
+ * An amount of a resource in the player's words, `60 pine logs`, and one of
+ * it named as one, `1 pine log`: the one way an amount is said with its
+ * name, so that a place that says one cannot leave the amount out of the
+ * name (Issue-502). An id this engine does not know is named as
+ * `materialName` names it, whatever the amount.
+ */
+export function amountWords(id: string, amount: number): string {
   const current = currentMaterial(id);
-  return amount === 1 && Object.hasOwn(ONE_OF, current) ? ONE_OF[current as Material] : current.replaceAll("-", " ");
+  return `${amount} ${amount === 1 && Object.hasOwn(ONE_OF, current) ? ONE_OF[current as Material] : materialName(current)}`;
 }
 
 export interface Reward {
