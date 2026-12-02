@@ -328,9 +328,13 @@ async function buildBattleScene(app: Application, undo: (() => void)[], host: HT
   let view: BattleView = battleView(STAGE_WIDTH, STAGE_HEIGHT);
   let scroll = 0;
 
+  /** Each tile is a texture of its own on the ground's sheet: it goes with its tile, and the sheet stays for the next road. */
+  const clearRoad = () => {
+    for (const child of ground.removeChildren()) child.destroy({ texture: true });
+  };
   /** The road, one column of tiles repeated across the window and one tile more, so that it can scroll by a tile. */
   const layRoad = () => {
-    for (const child of ground.removeChildren()) child.destroy();
+    clearRoad();
     const row0 = Math.floor(-view.stageY / TILE);
     const rows = Math.ceil((view.height - view.stageY) / TILE) - row0;
     const cols = Math.ceil(view.width / TILE) + 1;
@@ -1030,6 +1034,7 @@ async function buildBattleScene(app: Application, undo: (() => void)[], host: HT
     destroy() {
       destroyed = true;
       observer.disconnect();
+      clearRoad();
       app.destroy(true, { children: true });
     },
   };
