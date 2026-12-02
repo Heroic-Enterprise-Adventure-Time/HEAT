@@ -148,12 +148,12 @@ if (anonymousOnly) {
 
 // The engine only from here on: the authenticated half compares the hub's
 // result with its own replay, so the anonymous run needs no engine build.
-const { replay, levelForXp, craftMakes, craftTakes, FACILITIES, JOBS, location, RECIPES, recruitCost, STARTING_LOCATION, warehouseCapacity } = await import("@heat/engine");
+const { replay, levelForXp, bonusChance, craftingLevel, craftMakes, craftTakes, FACILITIES, JOBS, location, RECIPES, recruitCost, STARTING_LOCATION, warehouseCapacity } = await import("@heat/engine");
 
 // What the checks compare the hub's answers with is the engine's content,
 // read here and never copied (docs/standards/typescript.md, rule 29): the
-// starting location, the two jobs run, what a recruit, the mine and the forge
-// cost, and the recipe crafted.
+// starting location, the two jobs run, what a recruit, the mine and a
+// facility that crafts cost, and the recipes crafted.
 // A material travels as the schema's UPPER_CASE enum value (graphql.md, rule 4).
 const at = STARTING_LOCATION;
 const wire = (id) => id.toUpperCase().replaceAll("-", "_");
@@ -165,8 +165,8 @@ const villagerTimber = amountOf(recruitCost(recruitAt("villager"), 1), "pine-log
 const fighterOre = amountOf(recruitCost(recruitAt("fighter"), 1), "copper-ore");
 const [mineFirst, mineSecond] = FACILITIES.mine.levels;
 const mineStone = amountOf(mineSecond.cost, "stone");
-const [forgeFirst] = FACILITIES.forge.levels;
 const smelt = RECIPES["smelt-copper"];
+const sword = RECIPES["forge-copper-sword"];
 
 const token = await signIn(clientId, username, password);
 console.log(`signed in as ${username} through client ${clientId}`);
@@ -518,65 +518,81 @@ if (mineLevel(atMine) === 0) {
   check(success(letGo, "retireHero", "hero")?.status === "RETIRED", `the fighter retired, leaving the hall as it was (${letGo.ms} ms)`);
 }
 
-// Crafting (Issue-490, Issue-491, decision 0070): "Smelt copper" at
-// Millbrook's forge, crafted as an adventure is submitted, with an empty
-// input log: nobody played the mini game, which is the standard tier.
+// Crafting (Issue-490, Issue-491, Issue-492, decision 0070): "Smelt copper"
+// at Millbrook's forge and "Forge a copper sword" at its blacksmith's, each
+// crafted as an adventure is submitted, with an empty input log: nobody
+// played the mini game, which is the standard tier.
 // On every stack the villager, who carries no smelting, is refused as the
 // client's defect, which writes nothing; and a log that is not empty, from a
 // page that says another version than the deploy's, is refused with
 // EngineUpdated before anything else is asked, since a play is a play only
-// under the engine that ran it (decision 0030). The craft itself is a sandbox
-// stack's alone, because it starts from a forge and a miner, which the
-// playtest grant (decision 0067) pays for and dev has no grant: the grant
-// gives what the forge, while the camp has none, a miner and one smelt cost,
-// so the camp's stock of what they are paid in ends each run where it began;
-// the miner is refused while the camp has no forge, which is a stack's first
-// run, and the forge is built; then one craft takes the recipe's copper ore
-// and makes its ingot at the standard tier, where smelting 1 wins nothing
-// more, the hub's answer checked against the engine's recipe, or is refused
-// whole at the warehouse's cap once a stack's runs have filled it. A repeat of the request answers the same craft and moves nothing. The
-// miner is retired at once, so the hall never fills.
-const craftMutation = `mutation($input: CraftRecipeInput!) { craftRecipe(input: $input) { __typename ... on Error { message } ... on Requires { missing { kind level } } ... on WarehouseFull { material amount room } ... on EngineUpdated { version } ... on CraftRecipeSuccess { craft { id recipe count heroId location madeAt made { material amount } tier bonus lost camp { location holdings { material balance } facilities { kind level } } } } } }`;
-const crafting = (heroId, requestId = crypto.randomUUID(), inputLog = [], headers = {}) => graphql(token, craftMutation, { input: { requestId, location: at, recipe: smelt.id, heroId, count: 1, inputLog } }, headers);
+// under the engine that ran it (decision 0030). The crafts themselves are a
+// sandbox stack's alone, because each starts from a facility and a hero who
+// carries the recipe's trait, which the playtest grant (decision 0067) pays
+// for and dev has no grant: the grant gives what the facility, while the camp
+// has none, the hero and one craft cost, so the camp's stock of what they are
+// paid in ends each run where it began; the hero is refused while the camp
+// has no such facility, which is a stack's first run, and the facility is
+// built; then one craft takes what the recipe takes and makes what it makes
+// at the standard tier, the hub's answer checked against the engine's recipe,
+// or is refused whole at the warehouse's cap once a stack's runs have filled
+// it. Smelting 1 wins nothing more at the standard tier. Smithing 2 wins some
+// of its rolls there, so the sword is checked either way: made as the recipe
+// names it, or as the recipe's upgraded output in its place, which the craft
+// then names beside what it made, each in its own holding. A repeat of the
+// request answers the same craft and moves nothing. The hero is retired at
+// once, so the hall never fills. The forge comes first, because the
+// blacksmith's needs it and the sword is paid for in ingots.
+const craftMutation = `mutation($input: CraftRecipeInput!) { craftRecipe(input: $input) { __typename ... on Error { message } ... on Requires { missing { kind level } } ... on WarehouseFull { material amount room } ... on EngineUpdated { version } ... on CraftRecipeSuccess { craft { id recipe count heroId location madeAt made { material amount } upgraded { material amount } tier bonus lost camp { location holdings { material balance } facilities { kind level } } } } } }`;
+const crafting = (recipe, heroId, requestId = crypto.randomUUID(), inputLog = [], headers = {}) => graphql(token, craftMutation, { input: { requestId, location: at, recipe: recipe.id, heroId, count: 1, inputLog } }, headers);
 const smeltless = (await graphql(token, heroQuery)).data?.me?.heroes?.find((h) => h.status === "ALIVE" && h.location === at && h.unitType === "VILLAGER");
 check(smeltless, `a villager is alive at ${at} to be refused the craft`);
-const untrained = await crafting(smeltless.id);
+const untrained = await crafting(smelt, smeltless.id);
 check(untrained.data?.craftRecipe === null && untrained.errors?.[0]?.extensions?.code === "BAD_USER_INPUT", `a craft by the villager, who carries no ${smelt.trait}, is BAD_USER_INPUT: ${JSON.stringify(untrained.errors?.[0]?.message)} (${untrained.ms} ms)`);
-const elsewhere = await crafting(smeltless.id, crypto.randomUUID(), [0], { "heat-version": "0".repeat(40) });
+const elsewhere = await crafting(smelt, smeltless.id, crypto.randomUUID(), [0], { "heat-version": "0".repeat(40) });
 const updated = elsewhere.data?.craftRecipe;
 check(
   !elsewhere.errors && updated?.__typename === "EngineUpdated" && updated.version === config.version && elsewhere.extensions?.outdated === true,
   `a craft with a play's log from a page on another version is refused with EngineUpdated, naming the deploy's: ${JSON.stringify(updated ?? elsewhere.errors)} (${elsewhere.ms} ms)`,
 );
-if (sandbox) {
-  const levelOf = (camp, kind) => camp?.facilities?.find((f) => f.kind === kind)?.level ?? 0;
-  const takes = craftTakes(smelt, 1);
-  const makes = craftMakes(smelt, 1);
-  const minerCost = recruitCost(recruitAt("miner"), 1);
-  const unbuilt = levelOf(campIn((await graphql(token, facilitiesQuery)).data?.me), "FORGE") === 0;
+
+/** One craft of a recipe on a sandbox stack, by a hero of the unit type given, recruited for it and retired after it. */
+async function craftOnTheStack(recipe, unitType) {
+  const kind = wire(recipe.facility);
+  const facility = FACILITIES[recipe.facility].name.toLowerCase();
+  const [first] = FACILITIES[recipe.facility].levels;
+  const levelOf = (camp, of) => camp?.facilities?.find((f) => f.kind === of)?.level ?? 0;
+  const takes = craftTakes(recipe, 1);
+  const makes = craftMakes(recipe, 1);
+  const hireCost = recruitCost(recruitAt(unitType), 1);
+  const unbuilt = levelOf(campIn((await graphql(token, facilitiesQuery)).data?.me), kind) === 0;
   const needed = new Map();
-  for (const { material, amount } of [...(unbuilt ? forgeFirst.cost : []), ...minerCost, ...takes]) needed.set(material, (needed.get(material) ?? 0) + amount);
+  for (const { material, amount } of [...(unbuilt ? first.cost : []), ...hireCost, ...takes]) needed.set(material, (needed.get(material) ?? 0) + amount);
   const resources = [...needed].map(([material, amount]) => ({ material, amount }));
   const supplied = await grantOf(token, { location: at, requestId: crypto.randomUUID(), resources });
   const suppliedWith = (material) => supplied.body.holdings?.find((h) => h.material === material)?.balance ?? 0;
-  check(supplied.status === 200 && resources.every((r) => suppliedWith(r.material) >= r.amount), `the grant left the camp what ${unbuilt ? "the forge, " : ""}a miner and one smelt cost, ${priced(resources)}: ${JSON.stringify(supplied.body.holdings)}`);
+  check(
+    supplied.status === 200 && resources.every((r) => suppliedWith(r.material) >= r.amount),
+    `the grant left the camp what ${unbuilt ? `the ${facility}, ` : ""}a ${unitType} and one craft of ${recipe.id} cost, ${priced(resources)}: ${JSON.stringify(supplied.body.holdings)}`,
+  );
 
-  const hired = await graphql(token, `mutation($id: UUID!) { recruitHero(input: { location: "${at}", unitType: MINER, requestId: $id }) { ${recruitFields} } }`, { id: crypto.randomUUID() });
-  const smelter = success(hired, "recruitHero", "hero");
-  check(!hired.errors && smelter?.unitType === "MINER" && smelter.status === "ALIVE", `recruitHero sold a miner, who carries ${smelt.trait}: ${JSON.stringify(hired.data)} (${hired.ms} ms)`);
+  const hired = await graphql(token, `mutation($id: UUID!) { recruitHero(input: { location: "${at}", unitType: ${wire(unitType)}, requestId: $id }) { ${recruitFields} } }`, { id: crypto.randomUUID() });
+  const crafter = success(hired, "recruitHero", "hero");
+  check(!hired.errors && crafter?.unitType === wire(unitType) && crafter.status === "ALIVE", `recruitHero sold a ${unitType}, who carries ${recipe.trait}: ${JSON.stringify(hired.data)} (${hired.ms} ms)`);
   if (unbuilt) {
-    const early = await crafting(smelter.id);
+    const early = await crafting(recipe, crafter.id);
     const why = early.data?.craftRecipe;
-    check(!early.errors && why?.__typename === "Requires" && why.missing?.[0]?.kind === "FORGE", `the craft is refused while the camp has no forge: ${JSON.stringify(why)} (${early.ms} ms)`);
-    const raised = await graphql(token, `mutation { buildFacility(input: { location: "${at}", kind: FORGE, level: 1 }) { __typename ... on Error { message } ... on BuildFacilitySuccess { camp { location facilities { kind level } } } } }`);
-    check(!raised.errors && levelOf(success(raised, "buildFacility", "camp"), "FORGE") === 1, `buildFacility built the forge for ${priced(forgeFirst.cost)}: ${JSON.stringify(raised.data)} (${raised.ms} ms)`);
+    check(!early.errors && why?.__typename === "Requires" && why.missing?.[0]?.kind === kind, `the craft is refused while the camp has no ${facility}: ${JSON.stringify(why)} (${early.ms} ms)`);
+    const raised = await graphql(token, `mutation { buildFacility(input: { location: "${at}", kind: ${kind}, level: 1 }) { __typename ... on Error { message } ... on BuildFacilitySuccess { camp { location facilities { kind level } } } } }`);
+    check(!raised.errors && levelOf(success(raised, "buildFacility", "camp"), kind) === 1, `buildFacility built the ${facility} for ${priced(first.cost)}: ${JSON.stringify(raised.data)} (${raised.ms} ms)`);
   }
 
   const ready = campIn((await graphql(token, facilitiesQuery)).data?.me);
   const made = wire(makes.material);
+  const finer = recipe.upgraded === undefined ? null : wire(recipe.upgraded);
   const room = warehouseCapacity(levelOf(ready, "WAREHOUSE")) - stockOf(ready, made);
   const requestId = crypto.randomUUID();
-  const crafted = await crafting(smelter.id, requestId);
+  const crafted = await crafting(recipe, crafter.id, requestId);
   if (room < makes.amount) {
     const full = crafted.data?.craftRecipe;
     check(!crafted.errors && full?.__typename === "WarehouseFull" && full.material === made && full.amount === makes.amount && full.room === room, `the craft is refused whole at the warehouse's cap, with room for ${room} of ${makes.material}: ${JSON.stringify(full)} (${crafted.ms} ms)`);
@@ -585,20 +601,43 @@ if (sandbox) {
   } else {
     const craft = success(crafted, "craftRecipe", "craft");
     check(
-      !crafted.errors && craft?.id === requestId && craft.recipe === smelt.id && craft.count === 1 && craft.heroId === smelter.id && craft.location === at && craft.made.material === made && craft.made.amount === makes.amount,
-      `craftRecipe made ${makes.amount} ${makes.material} at the forge, by the miner: ${JSON.stringify(crafted.data?.craftRecipe?.craft?.made ?? crafted.data ?? crafted.errors)} (${crafted.ms} ms)`,
+      !crafted.errors && craft?.id === requestId && craft.recipe === recipe.id && craft.count === 1 && craft.heroId === crafter.id && craft.location === at && craft.made.material === made,
+      `craftRecipe crafted ${recipe.id} at the ${facility}, by the ${unitType}: ${JSON.stringify(crafted.data?.craftRecipe?.craft?.made ?? crafted.data ?? crafted.errors)} (${crafted.ms} ms)`,
     );
-    check(craft.tier === "STANDARD" && craft.bonus === 0 && craft.lost === 0, `the craft nobody played is at the standard tier, and its rolls won nothing: ${craft.tier}, ${craft.bonus} added, ${craft.lost} lost`);
+    const chance = bonusChance(recipe, craftingLevel(unitType, recipe), "standard");
     check(
-      takes.every((t) => stockOf(craft.camp, wire(t.material)) === stockOf(ready, wire(t.material)) - t.amount) && stockOf(craft.camp, made) === stockOf(ready, made) + makes.amount,
+      craft.tier === "STANDARD" && (chance > 0 || (craft.bonus === 0 && craft.lost === 0)),
+      `the craft nobody played is at the standard tier, where ${chance} rolls in 100 are won: ${craft.tier}, ${craft.bonus} won, ${craft.lost} lost`,
+    );
+    const better = craft.upgraded?.amount ?? 0;
+    if (finer === null) {
+      check(craft.upgraded === null && craft.made.amount === makes.amount + craft.bonus, `it made ${makes.amount} ${makes.material} and what its rolls added: ${craft.made.amount}`);
+    } else {
+      check(
+        craft.made.amount + better === makes.amount && craft.bonus === better && (better === 0 ? craft.upgraded === null : craft.upgraded.material === finer),
+        `it made ${makes.amount} in all, as ${makes.material} or as ${recipe.upgraded} where its roll was won: ${JSON.stringify(craft.made)} and ${JSON.stringify(craft.upgraded)}`,
+      );
+    }
+    check(
+      takes.every((t) => stockOf(craft.camp, wire(t.material)) === stockOf(ready, wire(t.material)) - t.amount) &&
+        stockOf(craft.camp, made) === stockOf(ready, made) + craft.made.amount &&
+        (finer === null || stockOf(craft.camp, finer) === stockOf(ready, finer) + better),
       `the camp paid ${priced(takes)} for it and holds ${stockOf(craft.camp, made)} ${makes.material}: ${held(ready, takes)} before, ${held(craft.camp, takes)} after`,
     );
-    const again = await crafting(smelter.id, requestId);
+    const again = await crafting(recipe, crafter.id, requestId);
     const same = success(again, "craftRecipe", "craft");
-    check(!again.errors && same?.id === requestId && same.madeAt === craft.madeAt && same.tier === craft.tier && same.bonus === craft.bonus && JSON.stringify(same.camp.holdings) === JSON.stringify(craft.camp.holdings), `a repeat of the request answers the same craft and moves nothing (${again.ms} ms)`);
+    check(
+      !again.errors && same?.id === requestId && same.madeAt === craft.madeAt && same.tier === craft.tier && same.bonus === craft.bonus && JSON.stringify(same.upgraded) === JSON.stringify(craft.upgraded) && JSON.stringify(same.camp.holdings) === JSON.stringify(craft.camp.holdings),
+      `a repeat of the request answers the same craft and moves nothing (${again.ms} ms)`,
+    );
   }
-  const letGo = await graphql(token, retireShort, { id: smelter.id });
-  check(success(letGo, "retireHero", "hero")?.status === "RETIRED", `the miner retired, leaving the hall as it was (${letGo.ms} ms)`);
+  const letGo = await graphql(token, retireShort, { id: crafter.id });
+  check(success(letGo, "retireHero", "hero")?.status === "RETIRED", `the ${unitType} retired, leaving the hall as it was (${letGo.ms} ms)`);
+}
+
+if (sandbox) {
+  await craftOnTheStack(smelt, "miner");
+  await craftOnTheStack(sword, "blacksmith");
 }
 
 // The timeline, read back through the hub from the replay bucket.
