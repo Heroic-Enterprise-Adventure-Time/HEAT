@@ -98,7 +98,7 @@
         }
       ],
       "replacedNote": "Every roll is still an animation of the object in PixelLab, found by its group id; an animation takes no tags. All three were made to the blade state.",
-      "chosenBy": "The agent, 2026-12-02, of the three rolls, frame by frame at 4×: the one whose underside stays on its row and whose frames never grow. Shown to the owner frame by frame in art/mockups/smithy-working-frames-4x.png; the owner's judgement of it is the review of the pull request that closes Issue-505."
+      "chosenBy": "The agent, 2026-12-02, of the three rolls, frame by frame at 4×: the one whose underside stays on its row and whose frames never grow. The owner judged it good, 2026-12-02, frame by frame in art/mockups/smithy-working-frames-4x.png."
     }
   },
   "animationGenerations": 13,
@@ -121,6 +121,6 @@
   ],
   "rejectedTags": ["heat", "minigame", "smithy-piece", "rejected"],
   "chosenBy": "The owner, 2026-12-02, as piece 4 of the 44 the mock-up shows, each on anvil 12 under the hammer with the scene at 3× (art/mockups/smithy-working-pieces-3x.png); the 20 not shown drew two things in one picture.",
-  "shownIn": "The kept parts together, at rest, with the hammer lifted, at each kind of blow and with the blade done: art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png. The owner's judgement of the parts together is the review of the pull request that closes Issue-505.",
+  "shownIn": "The kept parts together, at rest, with the hammer lifted, at each kind of blow and with the blade done, which the owner judged good on 2026-12-02: art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png.",
   "verified": "Every PNG here is byte-identical to the same file in two downloads of PixelLab's own export of the object (/mcp/objects/<id>/download), 2026-12-02, and standing.png to candidate 4 as the review pack served it."
 }

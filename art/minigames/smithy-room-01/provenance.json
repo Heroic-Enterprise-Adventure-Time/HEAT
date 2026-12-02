@@ -117,6 +117,6 @@
     }
   ],
   "chosenBy": "The owner, 2026-12-02, as room A of three in a mock-up of a phone's stage, 352×225 with the scene at 2× (art/mockups/smithy-working-rooms-352x225-2x.png).",
-  "shownIn": "The kept parts together, at rest, with the hammer lifted, at each kind of blow and with the blade done: art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png. The owner's judgement of the parts together is the review of the pull request that closes Issue-505.",
+  "shownIn": "The kept parts together, at rest, with the hammer lifted, at each kind of blow and with the blade done, which the owner judged good on 2026-12-02: art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png.",
   "verified": "tileset.png (/mcp/tilesets/<id>/image) and tileset.json (/mcp/tilesets/<id>/metadata) are byte-identical to a second download of each, 2026-12-02; the metadata holds 16 tiles, one for each set of four corners, each box a whole tile inside the sheet."
 }

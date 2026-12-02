@@ -83,6 +83,6 @@
   ],
   "rejectedTags": ["heat", "minigame", "smithy-hearth", "rejected"],
   "chosenBy": "The owner, 2026-12-02, as hearth 26 of 32 in a mock-up of room A with the scene at 3× (art/mockups/smithy-working-hearths-3x.png), where 16 to 31 are the second pack's 0 to 15.",
-  "shownIn": "The kept parts together, at rest, with the hammer lifted, at each kind of blow and with the blade done: art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png. The owner's judgement of the parts together is the review of the pull request that closes Issue-505.",
+  "shownIn": "The kept parts together, at rest, with the hammer lifted, at each kind of blow and with the blade done, which the owner judged good on 2026-12-02: art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png.",
   "verified": "standing.png is byte-identical to two downloads of the object (/mcp/objects/<id>/download), 2026-12-02, and to candidate 10 as the review pack served it."
 }

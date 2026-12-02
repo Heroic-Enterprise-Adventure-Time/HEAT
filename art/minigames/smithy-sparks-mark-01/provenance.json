@@ -45,6 +45,6 @@
   },
   "frames": 12,
   "fps": 14,
-  "chosenBy": "The agent made it, 2026-12-02, and put it before the owner with the kept parts together: art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png. The owner's judgement of it is the review of the pull request that closes Issue-505.",
+  "chosenBy": "The agent made it, 2026-12-02; the owner judged it good with the kept parts together, 2026-12-02, in art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png.",
   "verified": "whole.png and manifest.json are byte-identical to the same files in PixelLab's game pack of the effect, downloaded 2026-12-02."
 }
