@@ -5,11 +5,11 @@
   <p class="status">{{ summary() }}</p>
   <p>{{ odds() }}</p>
   @if (stage() !== 'made') {
-    @if (still) {
+    @if (still && played()) {
       <p>The forge moves while the smelt is played. Crafting without playing makes the same batch at the standard tier.</p>
     }
     <div class="actions">
-      <button #unplayed type="button" class="button" [class.primary]="still" [disabled]="stage() !== 'ready'" (click)="craftUnplayed()">Craft without playing</button>
+      <button #unplayed type="button" class="button" [class.primary]="leadsUnplayed()" [disabled]="stage() !== 'ready'" (click)="craftUnplayed()">Craft without playing</button>
     </div>
   }
   @if (line(); as line) {

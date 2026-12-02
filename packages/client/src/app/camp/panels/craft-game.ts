@@ -2,6 +2,8 @@ import { Component, computed, DestroyRef, effect, type ElementRef, inject, signa
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
+import type { MiniGame } from '@heat/engine';
+
 import { FRAME_LOOP } from '../../frame-loop';
 import { type CraftRefusal, type CraftView, Game } from '../../game';
 import { Refusal, refusalWords } from '../../hub';
@@ -29,6 +31,13 @@ const REFUSALS: Readonly<Record<CraftRefusal, string>> = {
 };
 
 /**
+ * The mini games this page plays in the stage. A recipe of any other is
+ * crafted here without playing, at the standard tier: smithing's play is
+ * Issue-506's.
+ */
+const PLAYED: ReadonlySet<MiniGame> = new Set<MiniGame>(['smelting']);
+
+/**
  * Where a craft stands on its page: not begun; being played; sent, while the
  * hub answers; made; or refused, by the hub or by a failure to reach it.
  */
@@ -49,8 +58,11 @@ interface Refused {
  * press and runs its length, and the page then sends the log of presses to
  * the hub, which plays it again to a tier and rolls. "Craft without playing"
  * sends an empty log, the standard tier, so nobody has to play. Smelting is
- * the one mini game there is, so the page plays that; smithing's is
- * Issue-492's.
+ * the one mini game the page plays (`PLAYED`). A recipe of the smithing game
+ * opens the same page with no gauge, no Heat and nothing handed to the stage
+ * but the craft's words: it is crafted without playing, which the page says
+ * and leads with, until the smithing game is played in the stage
+ * (Issue-506; the engine's core of it is Issue-492's).
  *
  * The game plays in the stage (Issue-499; decision 0070 as amended). The
  * panel keeps the craft's words, "Craft without playing", the result and a
@@ -117,7 +129,7 @@ export class CraftGame {
   });
   protected readonly odds = computed(() => {
     const order = this.order();
-    return order ? oddsWords(order.crafter) : '';
+    return order ? oddsWords(order) : '';
   });
 
   /** The craft's request id, which seeds the play: a UUID in lower case, as the hub reads it. */
@@ -136,12 +148,21 @@ export class CraftGame {
 
   protected readonly made = signal<CraftView | null>(null);
   protected readonly refused = signal<Refused | null>(null);
+  /** Whether the page plays the recipe's mini game; false while there is no craft, and for a game it does not play yet. */
+  protected readonly played = computed(() => {
+    const order = this.order();
+    return order !== null && PLAYED.has(order.offer.game);
+  });
+  /** Whether the page leads with the craft that needs no play: for a player who asked for less motion, and where it has no play to offer. */
+  protected readonly leadsUnplayed = computed(() => this.still || !this.played());
+  /** Whether the craft was sent unplayed. */
+  private readonly sentUnplayed = signal(false);
   /**
    * The gauge is shown until a craft is sent unplayed: a play's last reading
    * stays beside its result, whatever its log holds, since a press shorter
    * than a tick is a play with an empty log.
    */
-  protected readonly gaugeShown = signal(true);
+  protected readonly gaugeShown = computed(() => this.played() && !this.sentUnplayed());
   protected readonly playable = computed(() => this.stage() === 'ready' || this.stage() === 'playing');
   /** Where the tiers begin, under the craft's words while the gauge shows their marks. */
   protected readonly marksWords = MARKS_WORDS;
@@ -164,7 +185,7 @@ export class CraftGame {
     controls: computed(() => (this.order() && this.gaugeShown() ? (this.controls() ?? null) : null)),
     work: computed(() => {
       const order = this.order();
-      return order
+      return order && this.played()
         ? atWork({ playing: this.stage() === 'playing', place: this.place(), held: this.held(), pump: this.pump() }, order.crafter.hero.spriteSet, this.still)
         : null;
     }),
@@ -174,18 +195,18 @@ export class CraftGame {
   /** Whether the page moved the focus to the way back as it sent the craft, and so moves it on to Try again if a refusal offers it. */
   private refocus = false;
   /** What the page says under its controls, by where the craft stands. */
-  protected readonly line = computed(() => LINES[this.stage()]);
+  protected readonly line = computed(() => (this.stage() === 'ready' && !this.played() ? NO_PLAY : LINES[this.stage()]));
   /** What the craft made, a line for each thing to say; empty until it is made. */
   protected readonly result = computed(() => {
     const [made, order] = [this.made(), this.taken()];
-    return made && order ? [tierWords(made.tier), madeWords(made.made), ...bonusWords(made, order.crafter)] : [];
+    return made && order ? [tierWords(made.tier), madeWords(made), ...bonusWords(made, order)] : [];
   });
 
   constructor() {
     this.workStage.open(this.staged);
-    // Craft opened this page, and the play is in the stage: the focus goes to Heat, or to the craft that needs no motion.
+    // Craft opened this page, and the play is in the stage: the focus goes to Heat, or to the craft that needs no play where the page leads with it.
     effect(() => {
-      const leading = (this.still ? this.unplayed() : this.heat())?.nativeElement;
+      const leading = (this.leadsUnplayed() ? this.unplayed() : this.heat())?.nativeElement;
       if (!leading || this.focused) return;
       this.focused = true;
       leading.focus();
@@ -229,7 +250,7 @@ export class CraftGame {
 
   /** The button goes down: the first press begins the play. */
   protected press(): void {
-    if (this.stage() === 'ready' && this.take()) {
+    if (this.stage() === 'ready' && this.played() && this.take()) {
       this.stage.set('playing');
       this.stop = this.frames((elapsedMs) => { this.frame(elapsedMs); });
     }
@@ -243,7 +264,7 @@ export class CraftGame {
   /** Crafts at the standard tier, with no play: an empty log. */
   protected async craftUnplayed(): Promise<void> {
     if (this.stage() !== 'ready' || !this.take()) return;
-    this.gaugeShown.set(false);
+    this.sentUnplayed.set(true);
     await this.send([]);
   }
 
@@ -310,3 +331,6 @@ const LINES: Readonly<Record<Stage, string | null>> = {
   made: null,
   refused: null,
 };
+
+/** What the page says before a craft whose mini game it does not play yet. */
+const NO_PLAY = 'This craft has no game to play yet, so it is made at the standard tier.';

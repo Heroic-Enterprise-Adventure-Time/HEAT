@@ -206,11 +206,24 @@ export interface Crafting {
   /** What the batch is sure to make, the standard result, which a craft that does not fit is refused for. */
   standard: number;
   /**
-   * What the batch makes, as a credit against the balance read: the standard
-   * result, all of it, and what the rolls of the play added, up to the
-   * warehouse's cap, the rest of that lost (Issue-491).
+   * What the batch makes of the recipe's output, as a credit against the
+   * balance read. For a recipe whose roll adds one more: the standard result,
+   * all of it, and what the rolls of the play added, up to the warehouse's
+   * cap, the rest of that lost (Issue-491). For a recipe with an upgraded
+   * output: the units no roll upgraded (Issue-492).
    */
   makes: CappedCredit;
+  /**
+   * The units the rolls made as the recipe's upgraded output, in place of as
+   * many of the standard one, as a credit that fits whole; absent where the
+   * recipe has none or no unit was upgraded. With `makes` it is the standard
+   * result's amount, all of it.
+   */
+  upgraded?: CappedCredit | undefined;
+  /** What the rolls won that went in: added to the output, or made as the upgraded one. */
+  bonus: number;
+  /** What more the rolls won that the warehouse had no room for: turned away, or made as the standard output. */
+  lost: number;
   /** The tier the hub played the request's log to. */
   tier: CraftTier;
   /** The unlock the recipe needs; none for a recipe everyone knows. */
@@ -220,7 +233,9 @@ export interface Crafting {
 /**
  * A craft as its record holds it (decision 0070): the request's id, where,
  * which recipe, by which hero, how many, what it made, and, since Issue-491,
- * the tier of its play and what the rolls did.
+ * the tier of its play and what the rolls did. What the rolls did is the
+ * recipe's (Issue-492): they add to what it makes, or they make units of it
+ * as its upgraded output.
  */
 export interface CraftRecord {
   requestId: string;
@@ -229,14 +244,24 @@ export interface CraftRecord {
   recipe: string;
   heroId: string;
   count: number;
-  /** What went into the warehouse: the standard result and the bonus. */
+  /**
+   * What went into the warehouse of the recipe's output: the standard result
+   * and the bonus, or, for a recipe with an upgraded output, the units no
+   * roll upgraded, which is none of it when every unit was.
+   */
   made: Reward;
+  /** What went into the warehouse of the recipe's upgraded output; absent where the recipe has none or no unit was upgraded. */
+  upgraded?: Reward;
   madeAt: string;
   /** The tier the hub played the request's log to; standard for a craft nobody played. */
   tier: CraftTier;
-  /** How much of `made` the rolls added. */
+  /** What the rolls won that went in: how much of `made` they added, or the amount of `upgraded`. */
   bonus: number;
-  /** How much more the rolls won that the warehouse's cap turned away. */
+  /**
+   * What more the rolls won that the warehouse had no room for: turned away
+   * at its cap, or, for a recipe with an upgraded output, made as the
+   * standard one and counted in `made`.
+   */
   lost: number;
 }
 
@@ -635,6 +660,7 @@ function toCraft(i: MayLack<Stored<"craft">, "bonus" | "lost" | "tier">): CraftR
     heroId: i.heroId,
     count: i.count,
     made: i.made,
+    ...(i.upgraded ? { upgraded: i.upgraded } : {}),
     madeAt: i.madeAt,
     tier: i.tier ?? "standard",
     bonus: i.bonus ?? 0,
@@ -1675,7 +1701,12 @@ export class Repository {
    * warehouse has no room for, and the two conditions on the output, its
    * balance and the warehouse's level, are what keep that true. What the rolls
    * of the play added is credited with it up to the cap, and the record and
-   * the ledger's entry say what the cap turned away (Issue-491). An input
+   * the ledger's entry say what the cap turned away (Issue-491). Where the
+   * rolls made units as the recipe's upgraded output, that is a second
+   * credit, `credit#<material>` of its own under the same conditions, and
+   * the two together are the standard result's amount (Issue-492); the
+   * record says what a roll won that was made standard for want of room,
+   * and the ledger loses nothing by it. An input
    * stored under its old id too is folded as it is debited, up to the cap of
    * the warehouse as read (decision 0068). A recipe's facility is one a camp
    * builds, so it has an item of its own.
@@ -1688,7 +1719,7 @@ export class Repository {
    * LocationLocked and RecipeLocked when an unlock is not held.
    */
   async craft(playerId: string, camp: Camp, c: Crafting, now = new Date()): Promise<CraftRecord> {
-    if (c.makes.credit < c.standard) throw new RangeError("a craft the warehouse has no room for is refused, never cut short");
+    if (c.makes.credit + (c.upgraded?.credit ?? 0) < c.standard) throw new RangeError("a craft the warehouse has no room for is refused, never cut short");
     const { location } = camp;
     const cause = craftCause(c.requestId);
     const record: CraftRecord = {
@@ -1698,10 +1729,11 @@ export class Repository {
       heroId: c.hero.id,
       count: c.count,
       made: { material: c.makes.material, amount: c.makes.credit },
+      ...(c.upgraded ? { upgraded: { material: c.upgraded.material, amount: c.upgraded.credit } } : {}),
       madeAt: now.toISOString(),
       tier: c.tier,
-      bonus: c.makes.credit - c.standard,
-      lost: c.makes.lost,
+      bonus: c.bonus,
+      lost: c.lost,
     };
     const failures: Failure[] = [];
     const on = failing(failures);
@@ -1724,7 +1756,7 @@ export class Repository {
         ),
         on(CampChanged, warehouseHeld(items, playerId, location, camp.stored, camp.warehouseLevel)),
         ...debited(items, on, playerId, cause, location, "debit", c.takes, camp.unfolded, AlreadyApplied),
-        ...cappedCredits(items, on, playerId, cause, location, "credit", [c.makes], AlreadyApplied),
+        ...cappedCredits(items, on, playerId, cause, location, "credit", c.upgraded ? [c.makes, c.upgraded] : [c.makes], AlreadyApplied),
         ...unlockHeld(items, on, playerId, [location], c.unlock === undefined ? [] : [c.unlock]),
       ])
       .go();

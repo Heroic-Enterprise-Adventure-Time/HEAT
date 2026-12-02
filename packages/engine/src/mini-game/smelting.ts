@@ -17,6 +17,7 @@
  */
 
 import { SeededRng } from "../battle/rng.js";
+import { type MiniGameRun, replayRun } from "./run.js";
 
 /**
  * The game's numbers, working assumptions, the owner's to judge by its feel
@@ -57,7 +58,7 @@ export interface SmeltingBand {
  * and the hub's replay both construct it and call `step`, so neither can
  * count differently from the other.
  */
-export class SmeltingRun {
+export class SmeltingRun implements MiniGameRun {
   private readonly rng: SeededRng;
   private centre: number = SMELTING.centreMin;
   private target: number = SMELTING.centreMin;
@@ -114,22 +115,7 @@ export class SmeltingRun {
   }
 }
 
-/**
- * The score of a play, from its seed and its log: the ticks at which the
- * button changed, the first a press, each read before the tick it names is
- * stepped. The log is one `validInputLog` passed; an entry out of its order
- * is not read.
- */
+/** The score of a play, from its seed and its log (`replayRun`). */
 export function replaySmelting(seed: string, log: readonly number[]): number {
-  const run = new SmeltingRun(seed);
-  let held = false;
-  let next = 0;
-  while (!run.over) {
-    if (log[next] === run.tick) {
-      held = !held;
-      next++;
-    }
-    run.step(held);
-  }
-  return run.score;
+  return replayRun(new SmeltingRun(seed), log);
 }

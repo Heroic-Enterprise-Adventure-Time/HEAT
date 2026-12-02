@@ -18,15 +18,18 @@
  */
 
 import { replaySmelting, SMELTING } from "./smelting.js";
+import { replaySmithing, SMITHING_BEST, SMITHING_TICKS } from "./smithing.js";
 
+export * from "./run.js";
 export * from "./smelting.js";
+export * from "./smithing.js";
 
 /** How well a play went, the least first. The list declares the union (typescript.md, rule 18). */
 export const CRAFT_TIERS = ["standard", "good", "perfect"] as const;
 export type CraftTier = (typeof CRAFT_TIERS)[number];
 
 /** The mini games, one for each kind of craft. The list declares the union. */
-export const MINI_GAMES = ["smelting"] as const;
+export const MINI_GAMES = ["smelting", "smithing"] as const;
 export type MiniGame = (typeof MINI_GAMES)[number];
 
 /** A mini game as the craft sees it: how long a play is, what a log scores and what a score is worth. */
@@ -44,11 +47,15 @@ export interface MiniGameRules {
 }
 
 /**
- * Every mini game's rules. Smelting's thresholds are working assumptions:
+ * Every mini game's rules. The thresholds are working assumptions. Smelting:
  * good from half the play inside the band, perfect from four fifths.
+ * Smithing (Issue-492): good from half the best score, which is every blow
+ * near the mark, and perfect from four fifths, which is five blows of the
+ * eight on it and the rest near.
  */
 export const MINI_GAME_RULES: Readonly<Record<MiniGame, MiniGameRules>> = {
   smelting: { ticks: SMELTING.ticks, best: SMELTING.ticks, goodPercent: 50, perfectPercent: 80, score: replaySmelting },
+  smithing: { ticks: SMITHING_TICKS, best: SMITHING_BEST, goodPercent: 50, perfectPercent: 80, score: replaySmithing },
 };
 
 /** The longest log any mini game takes, which is what the hub's schema bounds an input log by. */

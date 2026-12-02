@@ -420,7 +420,8 @@ export function upgradeOffer(camp: CampView, kind: FacilityKind): UpgradeOffer |
 /**
  * A hero at the camp who can craft a recipe, their level in its trait, and
  * what a tier of the recipe's mini game buys at that level: the rolls in 100
- * on which each one crafted wins one more (Issue-491).
+ * on which each one crafted wins one more (Issue-491), or is made as the
+ * recipe's upgraded output where it has one (Issue-492).
  */
 export interface Crafter {
   readonly hero: HeroView;
@@ -440,6 +441,12 @@ export interface RecipeOffer {
   readonly name: string;
   readonly takes: readonly { readonly material: Material; readonly amount: number; readonly balance: number }[];
   readonly makes: { readonly material: Material; readonly amount: number; readonly room: number };
+  /**
+   * What one crafted is made as when its roll is won, in place of what the
+   * recipe makes and in the same amount, beside the room the warehouse has
+   * left for it; null for a recipe whose roll wins one more (Issue-492).
+   */
+  readonly upgraded: { readonly material: Material; readonly room: number } | null;
   /** The crafting trait the recipe needs of its hero, and at what level. */
   readonly trait: CraftingTrait;
   readonly traitLevel: number;
@@ -455,10 +462,12 @@ export interface RecipeOffer {
  * A craft made, as the hub answered it: what went into the warehouse, the
  * tier the hub played the log to, how much of what was made its rolls added,
  * and how much more they won that the warehouse had no room for (Issue-491).
+ * Of a recipe with an upgraded output, `made` is what was made as the recipe
+ * names it, which may be none, `upgraded` what the rolls made the upgraded
+ * output, null where they made none, `bonus` that same amount, and `lost`
+ * what the rolls won that was made standard for want of room (Issue-492).
  */
 export type CraftView = Engine<Extract<NonNullable<CraftRecipeMutation['craftRecipe']>, { readonly __typename: 'CraftRecipeSuccess' }>['craft']>;
-/** What a craft made. */
-export type MadeView = CraftView['made'];
 
 /** The heroes who can craft the recipe, the best at its trait first; among equals, in the camp's order. */
 function craftersOf(recipe: Recipe, heroes: readonly HeroView[]): Crafter[] {
@@ -484,6 +493,7 @@ function craftersOf(recipe: Recipe, heroes: readonly HeroView[]): Crafter[] {
 export function recipeOffers(camp: CampView, kind: FacilityKind, heroes: readonly HeroView[], unlocks: ReadonlySet<string>): RecipeOffer[] {
   const building = { levels: Object.fromEntries(camp.facilities.map((f) => [f.kind, f.level])), holdings: camp.holdings };
   const balance = (material: Material) => camp.holdings.find((h) => h.material === material)?.balance ?? 0;
+  const room = (material: Material) => Math.max(0, camp.resourceCapacity - balance(material));
   return recipesOfferedBy(kind)
     .filter((recipe) => knowsRecipe(unlocks, recipe))
     .map((recipe) => {
@@ -494,7 +504,8 @@ export function recipeOffers(camp: CampView, kind: FacilityKind, heroes: readonl
         id: recipe.id,
         name: recipe.name,
         takes: recipe.takes.map(({ material, amount }) => ({ material, amount, balance: balance(material) })),
-        makes: { ...recipe.makes, room: Math.max(0, camp.resourceCapacity - balance(recipe.makes.material)) },
+        makes: { ...recipe.makes, room: room(recipe.makes.material) },
+        upgraded: recipe.upgraded === undefined ? null : { material: recipe.upgraded, room: room(recipe.upgraded) },
         trait: recipe.trait,
         traitLevel: recipe.traitLevel,
         crafters,
@@ -716,7 +727,8 @@ export class Game {
       const input = { requestId, location: this.location(), recipe, heroId, count, inputLog: [...inputLog] };
       const data = await this.mutate(CraftRecipeDocument, { input });
       const { craft } = answered(must(data.craftRecipe, 'craftRecipe'), 'CraftRecipeSuccess');
-      return { ...craft, made: { ...craft.made, material: material(craft.made.material) }, tier: craftTier(craft.tier) };
+      const reward = (wire: typeof craft.made) => ({ ...wire, material: material(wire.material) });
+      return { ...craft, made: reward(craft.made), upgraded: craft.upgraded && reward(craft.upgraded), tier: craftTier(craft.tier) };
     } finally {
       await this.reload();
     }

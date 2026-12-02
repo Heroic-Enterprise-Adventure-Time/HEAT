@@ -19,6 +19,15 @@
         <span>room for {{ makes().room }} more</span>
       </span>
     </dd>
+    @if (offer.upgraded; as upgraded) {
+      <dt>On a roll won</dt>
+      <dd>
+        <span class="pays">
+          <heat-resource-chip [material]="upgraded.material" [amount]="offer.makes.amount" />
+          <span>{{ upgradedWords() }}</span>
+        </span>
+      </dd>
+    }
   </dl>
   @if (crafter) {
     <ul class="tiles crafters" [attr.aria-label]="`Who crafts ${offer.name}`">

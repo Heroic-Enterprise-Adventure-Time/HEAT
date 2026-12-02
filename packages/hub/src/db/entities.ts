@@ -210,7 +210,9 @@ export function createService(client: DynamoDBDocumentClient, tables: Tables) {
    * craft, a repeat is answered from it, and a reuse with other input is told
    * from a repeat. The recipe is the id as written: a later deploy may not
    * know it. Since Issue-491 it holds the tier of the play and what the rolls
-   * added and lost; a craft made before that holds none of the three.
+   * added and lost; a craft made before that holds none of the three. Since
+   * Issue-492 it holds what was made as the recipe's upgraded output, where
+   * any was.
    */
   const craft = new Entity(
     {
@@ -223,6 +225,7 @@ export function createService(client: DynamoDBDocumentClient, tables: Tables) {
         heroId: text,
         count,
         made: { type: CustomAttributeType<Reward>("any"), required: true },
+        upgraded: { type: CustomAttributeType<Reward>("any") },
         madeAt: text,
         tier: { type: CRAFT_TIERS, required: true },
         bonus: count,

@@ -13,9 +13,12 @@
  * (Issue-340, decision 0058) until the knight (Issue-356); stone is the first
  * that no party gathers below a trait's second level (decision 0059). Copper
  * ingots are the first that is made and not brought home (decision 0070,
- * Issue-490), and pay for nothing until Issue-492.
+ * Issue-490), and pay for the blacksmith's, the blacksmith and a sword
+ * (Issue-492). The two swords are the first items: resources as the rest
+ * are, held, capped and carried, which the content gives an effect on an
+ * adventure (Issue-493); the fine one is made only by a roll won.
  */
-export const MATERIALS = ["pine-logs", "copper-ore", "cloth", "hide", "stone", "copper-ingots"] as const;
+export const MATERIALS = ["pine-logs", "copper-ore", "cloth", "hide", "stone", "copper-ingots", "copper-swords", "fine-copper-swords"] as const;
 export type Material = (typeof MATERIALS)[number];
 
 /**
@@ -51,6 +54,8 @@ const ONE_OF: Readonly<Record<Material, string>> = {
   hide: "hide",
   stone: "stone",
   "copper-ingots": "copper ingot",
+  "copper-swords": "copper sword",
+  "fine-copper-swords": "fine copper sword",
 };
 
 /**

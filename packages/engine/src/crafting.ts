@@ -12,10 +12,13 @@
  *
  * A recipe names the mini game of its kind of craft and, for each level of
  * its trait, the chance each tier of a play buys (Issue-491). The tier buys
- * odds and the hub rolls: once for each unit crafted, and a roll won adds one
- * of what the recipe makes. What a batch is sure to make is the standard
+ * odds and the hub rolls: once for each unit crafted. What a roll won gives
+ * is the recipe's: one more of what it makes, or, for a recipe that names an
+ * upgraded output, that unit made as the upgraded resource in place of the
+ * standard one (Issue-492). What a batch is sure to make is the standard
  * result (`craftMakes`), which is what must fit in the warehouse; what the
- * rolls add stops at its cap.
+ * rolls add stops at its cap, and a unit whose upgraded resource has no room
+ * is made standard, which has: the batch's standard result was known to fit.
  */
 
 import { type CraftingTrait, traitLevel } from "./battle/unit.js";
@@ -37,7 +40,7 @@ import type { CraftTier, MiniGame } from "./mini-game/index.js";
 import { must } from "./must.js";
 
 /** The recipes. The list declares the union (typescript.md, rule 18). */
-export const RECIPE_IDS = ["smelt-copper"] as const;
+export const RECIPE_IDS = ["smelt-copper", "forge-copper-sword"] as const;
 export type RecipeId = (typeof RECIPE_IDS)[number];
 
 /** The chance of a roll won, in 100, that each tier of a play buys. */
@@ -54,6 +57,13 @@ export interface Recipe {
   readonly takes: Cost;
   /** What one of it makes. */
   readonly makes: Reward;
+  /**
+   * What a unit is made as when its roll is won, in place of what the recipe
+   * makes and in the same amount: the upgraded output, the same thing made
+   * better. Never what the recipe makes or takes. A recipe with none makes
+   * one more of its output for a roll won.
+   */
+  readonly upgraded?: Material;
   /** The crafting trait the hero who crafts it carries, */
   readonly trait: CraftingTrait;
   /** at this level or above. */
@@ -63,7 +73,7 @@ export interface Recipe {
   /**
    * What a play buys: a row for each level of the trait, index 0 for level 1,
    * as a drop has (`Drop.levels`), each giving every tier its chance in 100
-   * that a unit crafted comes with one more. There is no formula between the
+   * that a unit crafted wins its roll. There is no formula between the
    * levels or the tiers; a row below the recipe's own level is never read.
    */
   readonly bonus: readonly TierChances[];
@@ -81,7 +91,16 @@ export interface Recipe {
  * copper ingot at the forge, by a hero who smelts at level 1, a working
  * assumption. Its chances are decision 0070's first numbers, working
  * assumptions too: a miner, at smelting 1, wins nothing without a play; the
- * second row is the blacksmith's, who is Issue-492's.
+ * second row is the blacksmith's, who smelts at level 2.
+ *
+ * "Forge a copper sword" is the first that makes an item, and the first with
+ * an upgraded output (Issue-492): 5 copper ingots and 10 pine logs for 1
+ * copper sword at the blacksmith's, by a hero who smiths at level 1, and a
+ * roll won makes the sword a fine one. Working assumptions, its chances too,
+ * which are lower than smelting's because a fine sword is a better sword
+ * and not one more. Only the blacksmith smiths, at level 2; the first row is
+ * for a unit type that smiths at level 1, which the content does not have
+ * yet.
  */
 export const RECIPES: Readonly<Record<RecipeId, Recipe>> = {
   "smelt-copper": {
@@ -97,6 +116,25 @@ export const RECIPES: Readonly<Record<RecipeId, Recipe>> = {
     bonus: [
       { standard: 0, good: 10, perfect: 20 },
       { standard: 10, good: 20, perfect: 35 },
+    ],
+  },
+  "forge-copper-sword": {
+    id: "forge-copper-sword",
+    name: "Forge a copper sword",
+    facility: "smithy",
+    facilityLevel: 1,
+    takes: [
+      { material: "copper-ingots", amount: 5 },
+      { material: "pine-logs", amount: 10 },
+    ],
+    makes: { material: "copper-swords", amount: 1 },
+    upgraded: "fine-copper-swords",
+    trait: "smithing",
+    traitLevel: 1,
+    game: "smithing",
+    bonus: [
+      { standard: 0, good: 5, perfect: 10 },
+      { standard: 5, good: 15, perfect: 25 },
     ],
   },
 };
@@ -148,7 +186,7 @@ export function craftingLevel(unitType: UnitType, recipe: Recipe): number {
 }
 
 /**
- * The chance, in 100, that one unit of a batch comes with one more, for a
+ * The chance, in 100, that one unit of a batch wins its roll, for a
  * hero at this level of the recipe's trait after a play of this tier: the
  * level's own row, the last row for a level above it, and nothing below
  * level 1, as `dropRow` reads a drop.

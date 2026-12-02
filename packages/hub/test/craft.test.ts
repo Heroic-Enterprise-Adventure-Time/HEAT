@@ -27,7 +27,7 @@ import {
   warehouseCapacity,
 } from "@heat/engine";
 
-import { craftRecipe, type Play } from "../src/craft.js";
+import { craftRecipe, type Play, rolled } from "../src/craft.js";
 import { type Tables } from "../src/db/client.js";
 import {
   AlreadyApplied,
@@ -53,7 +53,7 @@ import { cappedCredits, SETTLE_ATTEMPTS, submitAdventure } from "../src/submit.j
 import { MemoryTimelines } from "../src/timelines.js";
 import { alterHero, balances as balancesAt, build, connected, ledgerItems, player, putOld, putParty, putUnlock, startOwnJob, stock as stockAt, storedItem, whole } from "./data.js";
 import { playerKeys } from "./keys.js";
-import { smeltingLog } from "./plays.js";
+import { smeltingLog, smithingLog } from "./plays.js";
 import { cancelled, everyInterleaving, type Race, winnerBefore } from "./race.js";
 import { BAD_USER_INPUT, refusal } from "./refusal.js";
 import { seedWhere } from "./seeds.js";
@@ -132,6 +132,8 @@ function crafting(camp: Camp, hero: Pick<Hero, "id" | "unitType">, count = 1, ov
     takes: craftTakes(SMELT, count),
     standard: craftMakes(SMELT, count).amount,
     makes: must(makes, "what the batch makes"),
+    bonus: 0,
+    lost: 0,
     tier: "standard",
     ...over,
   };
@@ -669,8 +671,8 @@ describe("craftRecipe: the play, its tier and the rolls (Issue-491)", () => {
     return vi.fn<Random>(() => must(left.shift(), "a draw the test set"));
   }
 
-  // No unit holds smelting at level 2 until the blacksmith (Issue-492): the second row is rolled against with a recipe
-  // of the test's own whose first row it is. That a level reads its own row is the engine's test of `bonusChance`.
+  // Each row is rolled against by a miner, with a recipe of the test's own whose first row it is. That a level reads
+  // its own row is the engine's test of `bonusChance`, and the blacksmith, who smelts at level 2, reads the second below.
   const ROWS = SMELT.bonus.map((_, row): ((id: string) => Recipe | undefined) => (id) => (id === SMELT.id ? { ...SMELT, bonus: SMELT.bonus.slice(row) } : recipeOf(id)));
   const perfect = bonusChance(SMELT, 1, "perfect");
 
@@ -796,6 +798,181 @@ describe("craftRecipe: the play, its tier and the rolls (Issue-491)", () => {
     const read = { ...old, tier: "standard", bonus: 0, lost: 0 };
     expect(await repo.craftApplied(p, requestId)).toEqual(read);
     expect((await smelt(repo, p, miner, 1, requestId)).craft).toEqual(read);
+  });
+});
+
+describe("craftRecipe: the upgraded output (Issue-492)", () => {
+  const SWORD = RECIPES["forge-copper-sword"];
+  const SWORDS = SWORD.makes.material;
+  const FINE = must(SWORD.upgraded, "what a roll won makes of a copper sword");
+  /** What five swords take, which is what the blacksmith's crafts at once. */
+  const STOCKED = Object.fromEntries(craftTakes(SWORD, batchOf(SWORD.facility, SWORD.facilityLevel)).map(({ material, amount }) => [material, amount]));
+  /** The chance an unplayed craft buys the blacksmith, who smiths at level 2: a draw below it is a roll won. */
+  const chance = bonusChance(SWORD, 2, "standard");
+  const [WON, NOT] = [chance - 1, chance];
+
+  function drawing(values: readonly number[]) {
+    const left = [...values];
+    return vi.fn<Random>(() => must(left.shift(), "a draw the test set"));
+  }
+
+  /** A player with a blacksmith at Millbrook, the blacksmith's built, the forge before it, and this stock. */
+  async function swordsmith(holdings: Partial<Record<Material, number>> = STOCKED): Promise<{ p: string; blacksmith: Hero }> {
+    const p = player();
+    const [blacksmith] = await putParty(db, tables, p, ["blacksmith"], at);
+    await build(repo, p, at, SWORD.facility);
+    await stock(p, { "pine-logs": 0, "copper-ore": 0, "copper-ingots": 0, ...holdings });
+    return { p, blacksmith: must(blacksmith, "the blacksmith") };
+  }
+
+  const forge = (p: string, hero: Hero, count: number, draws: readonly number[], requestId: string = randomUUID(), play: Play = UNPLAYED) => {
+    const random = drawing(draws);
+    return { random, made: craftRecipe(repo, p, requestId, at, SWORD.id, hero.id, count, play, undefined, random) };
+  };
+
+  const credits = async (p: string): Promise<Record<string, unknown>> =>
+    Object.fromEntries((await ledger(p)).filter((e) => String(e["SK"]).includes("#credit#")).map((e): [string, unknown] => [String(e["material"]), [e["delta"], e["lost"]]]));
+
+  it("stands on a chance an unplayed craft buys the blacksmith, so that a draw decides it", () => {
+    expect(chance).toBeGreaterThan(0);
+    expect(chance).toBeLessThan(100);
+  });
+
+  it("makes a unit a fine sword for each roll won, as many units either way, each resource credited once under its own entry", async () => {
+    const { p, blacksmith } = await swordsmith();
+    const requestId = randomUUID();
+    const { made, random } = forge(p, blacksmith, 5, [WON, NOT, WON, NOT, NOT], requestId);
+    const { craft } = await made;
+
+    expect(random.mock.calls).toEqual(range(5).map(() => [100]));
+    expect(craft).toMatchObject({ count: 5, tier: "standard", made: { material: SWORDS, amount: 3 }, upgraded: { material: FINE, amount: 2 }, bonus: 2, lost: 0 });
+    expect(await repo.craftApplied(p, requestId)).toEqual(craft);
+    expect(await craftRecord(p, requestId)).toMatchObject({ made: { material: SWORDS, amount: 3 }, upgraded: { material: FINE, amount: 2 } });
+    expect(await balances(p)).toMatchObject({ "copper-ingots": 0, "pine-logs": 0, [SWORDS]: 3, [FINE]: 2 });
+    expect(await credits(p)).toEqual({ [SWORDS]: [3, 0], [FINE]: [2, 0] });
+    expect(await ledger(p)).toHaveLength(SWORD.takes.length + 2);
+  });
+
+  it("makes every sword standard where no roll is won, with no upgraded output in the record and no entry for one", async () => {
+    const { p, blacksmith } = await swordsmith();
+    const requestId = randomUUID();
+    const { craft } = await forge(p, blacksmith, 3, [NOT, 99, NOT], requestId).made;
+    expect(craft).toMatchObject({ made: { material: SWORDS, amount: 3 }, bonus: 0, lost: 0 });
+    expect(craft).not.toHaveProperty("upgraded");
+    expect(await craftRecord(p, requestId)).not.toHaveProperty("upgraded");
+    expect(await credits(p)).toEqual({ [SWORDS]: [3, 0] });
+    expect((await balances(p))[FINE] ?? 0).toBe(0);
+  });
+
+  it("makes every sword a fine one where every roll is won: nothing of the standard sword, and its entry alone", async () => {
+    const { p, blacksmith } = await swordsmith();
+    const { craft } = await forge(p, blacksmith, 2, [WON, 0]).made;
+    expect(craft).toMatchObject({ made: { material: SWORDS, amount: 0 }, upgraded: { material: FINE, amount: 2 }, bonus: 2, lost: 0 });
+    expect(await credits(p)).toEqual({ [SWORDS]: [0, 0], [FINE]: [2, 0] });
+    expect((await balances(p))[SWORDS] ?? 0).toBe(0);
+    expect(await balances(p)).toMatchObject({ [FINE]: 2 });
+  });
+
+  it.each(CRAFT_TIERS)("rolls a %s play of the smithing game against that tier's chance in the blacksmith's row", async (tier) => {
+    const bought = bonusChance(SWORD, 2, tier);
+    const { p, blacksmith } = await swordsmith();
+    const requestId = randomUUID();
+    const play: Play = { inputLog: smithingLog(requestId, tier), version, clientVersion: version };
+    // One draw just under the chance and one on it: the first is won, the second never.
+    const { craft } = await forge(p, blacksmith, 2, [bought - 1, bought], requestId, play).made;
+    expect(craft).toMatchObject({ tier, made: { material: SWORDS, amount: 1 }, upgraded: { material: FINE, amount: 1 }, bonus: 1, lost: 0 });
+  });
+
+  it("makes a sword standard where the warehouse has no room for a fine one, says how many in the record, and loses nothing", async () => {
+    // Room for one fine sword, and all three rolls won.
+    const { p, blacksmith } = await swordsmith({ ...STOCKED, [FINE]: cap - 1 });
+    const { craft } = await forge(p, blacksmith, 3, [WON, WON, WON]).made;
+    expect(craft).toMatchObject({ made: { material: SWORDS, amount: 2 }, upgraded: { material: FINE, amount: 1 }, bonus: 1, lost: 2 });
+    expect(await balances(p)).toMatchObject({ [SWORDS]: 2, [FINE]: cap });
+    expect(await credits(p)).toEqual({ [SWORDS]: [2, 0], [FINE]: [1, 0] });
+
+    // With no room for one at all, every roll won is a standard sword, and nothing is written of a fine one.
+    await stock(p, STOCKED);
+    const next = randomUUID();
+    const full = await forge(p, blacksmith, 2, [WON, WON], next).made;
+    expect(full.craft).toMatchObject({ made: { material: SWORDS, amount: 2 }, bonus: 0, lost: 2 });
+    expect(full.craft).not.toHaveProperty("upgraded");
+    expect(await balances(p)).toMatchObject({ [SWORDS]: 4, [FINE]: cap });
+    expect((await ledger(p)).filter((e) => String(e["SK"]).includes(next)).map((e) => e["material"])).not.toContain(FINE);
+  });
+
+  it("refuses a batch the warehouse has no room for as standard swords, whatever its rolls would have upgraded, before any draw", async () => {
+    const { p, blacksmith } = await swordsmith({ ...STOCKED, [SWORDS]: cap - 1 });
+    const transaction = vi.spyOn(Repository.prototype, "craft");
+    const requestId = randomUUID();
+    const { made, random } = forge(p, blacksmith, 2, [], requestId);
+    const refused = await refusal(made);
+    expect(refused).toBeInstanceOf(WarehouseFull);
+    expect(refused).toMatchObject({ material: SWORDS, amount: 2, room: 1 });
+    expect(random).not.toHaveBeenCalled();
+    expect(transaction).not.toHaveBeenCalled();
+    await nothingCrafted(p, requestId);
+  });
+
+  it("answers a repeat with the craft, its upgraded output too, and rolls nothing again", async () => {
+    const { p, blacksmith } = await swordsmith();
+    const requestId = randomUUID();
+    const first = await forge(p, blacksmith, 2, [WON, NOT], requestId).made;
+    const again = forge(p, blacksmith, 2, [], requestId);
+    expect(await again.made).toEqual(first);
+    expect(again.random).not.toHaveBeenCalled();
+    expect(await balances(p)).toMatchObject({ [SWORDS]: 1, [FINE]: 1 });
+  });
+
+  it("holds both credits to the balances read: a fine sword that arrives between the read and the write is a camp changed, and the next pass crafts", async () => {
+    const { p, blacksmith } = await swordsmith();
+    const camp = await repo.camp(p, at);
+    await stock(p, { [FINE]: 1 });
+    const stale = { ...rolled(SWORD, 2, 1, camp), requestId: randomUUID(), recipe: SWORD.id, count: 2, hero: blacksmith, needs: { kind: SWORD.facility, level: 1 }, takes: craftTakes(SWORD, 2), standard: 2, tier: "standard" as const };
+    await expect(repo.craft(p, camp, stale)).rejects.toBeInstanceOf(CampChanged);
+    await nothingCrafted(p, stale.requestId);
+    const { craft } = await forge(p, blacksmith, 2, [WON, NOT]).made;
+    expect(craft).toMatchObject({ upgraded: { material: FINE, amount: 1 } });
+    expect(await balances(p)).toMatchObject({ [SWORDS]: 1, [FINE]: 2 });
+  });
+
+  it("refuses a miner, who does not smith, as bad input", async () => {
+    const { p } = await swordsmith();
+    const [miner] = await putParty(db, tables, p, ["miner"], at);
+    const refused = await refusal(craftRecipe(repo, p, randomUUID(), at, SWORD.id, must(miner, "the miner").id, 1, UNPLAYED));
+    expect(refused).toMatchObject({ ...BAD_USER_INPUT, message: expect.stringContaining("does not know smithing well enough for Forge a copper sword") as unknown });
+  });
+
+  it("lets the blacksmith smelt by the second row of smelting, which an unplayed craft gives a chance", async () => {
+    const { p, blacksmith } = await swordsmith({ "copper-ore": 10 });
+    const second = bonusChance(SMELT, 2, "standard");
+    const random = drawing([second - 1, second]);
+    const { craft } = await craftRecipe(repo, p, randomUUID(), at, SMELT.id, blacksmith.id, 2, UNPLAYED, undefined, random);
+    // Smelting has no upgraded output: its roll won is one more ingot.
+    expect(craft).toMatchObject({ tier: "standard", made: { material: INGOTS, amount: 3 }, bonus: 1, lost: 0 });
+    expect(craft).not.toHaveProperty("upgraded");
+  });
+});
+
+describe("rolled: what the rolls won make of a batch", () => {
+  const SWORD = RECIPES["forge-copper-sword"];
+  /** A recipe of the test's own that makes two of each unit, which no recipe of the game does yet. */
+  const PAIRS: Recipe = { ...SWORD, makes: { ...SWORD.makes, amount: 2 } };
+  const campWith = (holdings: Partial<Record<Material, number>>): Camp =>
+    ({ warehouseLevel: 1, unfolded: [], holdings: Object.entries(holdings).map(([material, balance]) => ({ material, balance })) }) as unknown as Camp;
+
+  it("upgrades whole units only, by the room the warehouse has for the upgraded output", () => {
+    // Room for three fine swords is room for one unit of two.
+    expect(rolled(PAIRS, 4, 3, campWith({ "fine-copper-swords": cap - 3 }))).toMatchObject({
+      makes: { material: "copper-swords", credit: 6, lost: 0 },
+      upgraded: { material: "fine-copper-swords", credit: 2, lost: 0, read: cap - 3 },
+      bonus: 2,
+      lost: 4,
+    });
+  });
+
+  it("adds one for each roll won to a recipe with no upgraded output, up to the cap", () => {
+    expect(rolled(SMELT, 3, 3, campWith({ "copper-ingots": cap - 4 }))).toEqual({ makes: { material: INGOTS, read: cap - 4, credit: 4, lost: 2, fold: undefined }, bonus: 1, lost: 2 });
   });
 });
 

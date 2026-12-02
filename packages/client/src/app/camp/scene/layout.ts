@@ -79,6 +79,8 @@ export const MILLBROOK: CampLayout = {
     { kind: 'mine', at: { x: 344, y: 88 } },
     { kind: 'caravan-hub', at: { x: 92, y: 214 } },
     { kind: 'forge', at: { x: 308, y: 214 } },
+    // Beside the forge at the foot of the square: the owner's pick of site A on Issue-504's mock-up (Issue-492).
+    { kind: 'smithy', at: { x: 236, y: 214 } },
   ],
   walkable: [
     { x0: 156, y0: 96, x1: 244, y1: 172 },

@@ -129,14 +129,14 @@ describe("static content", () => {
     }
   });
 
-  it("starts a new player at Millbrook, which recruits the villager, the lumberjack, the miner, the fighter and the ranger", () => {
+  it("starts a new player at Millbrook, which recruits the villager, the lumberjack, the miner, the fighter, the ranger and the blacksmith", () => {
     expect(location(STARTING_LOCATION)?.name).toBe("Millbrook");
-    expect(location(STARTING_LOCATION)?.recruits.map((r) => r.unitType)).toEqual(["villager", "lumberjack", "miner", "fighter", "ranger"]);
+    expect(location(STARTING_LOCATION)?.recruits.map((r) => r.unitType)).toEqual(["villager", "lumberjack", "miner", "fighter", "ranger", "blacksmith"]);
     expect(location(STARTING_LOCATION)?.sharedFacilities).toEqual(["job-board"]);
   });
 
-  it("lets a Millbrook camp build a mine, a lumber camp, a caravan hub and a forge, none of them already standing", () => {
-    expect(location(STARTING_LOCATION)?.buildableFacilities).toEqual(["mine", "lumber-camp", "caravan-hub", "forge"]);
+  it("lets a Millbrook camp build a mine, a lumber camp, a caravan hub, a forge and a blacksmith's, none of them already standing", () => {
+    expect(location(STARTING_LOCATION)?.buildableFacilities).toEqual(["mine", "lumber-camp", "caravan-hub", "forge", "smithy"]);
     for (const l of LOCATIONS) {
       for (const kind of l.buildableFacilities) {
         expect(l.ownFacilities).not.toContain(kind);

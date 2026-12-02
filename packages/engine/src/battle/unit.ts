@@ -44,10 +44,10 @@ export type GatheringTrait = (typeof GATHERING_TRAITS)[number];
 /**
  * The crafting traits, named for the craft as a gathering trait is (decision
  * 0070): what a hero must carry to craft a recipe of that craft. A battle
- * reads none of them. Smithing joins with the blacksmith (Issue-492). The
+ * reads none of them. Smithing joined with the blacksmith (Issue-492). The
  * list declares the union (typescript.md, rule 18).
  */
-export const CRAFTING_TRAITS = ["smelting"] as const;
+export const CRAFTING_TRAITS = ["smelting", "smithing"] as const;
 export type CraftingTrait = (typeof CRAFTING_TRAITS)[number];
 
 /** Every trait a unit may carry, gathering and crafting, in a unit type's one list (decision 0070). */

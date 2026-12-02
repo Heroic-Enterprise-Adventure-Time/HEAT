@@ -71,6 +71,7 @@ function fakeGame(heroes: HeroView[], seen: SeenHeroView[] = []) {
         { kind: 'lumber-camp', level: 0 },
         { kind: 'caravan-hub', level: 0 },
         { kind: 'forge', level: 0 },
+        { kind: 'smithy', level: 0 },
       ] as CampView['facilities'],
     }),
     upgrade: (kind: FacilityKind) => upgradeOffer(fake.camp(), kind),
@@ -368,7 +369,7 @@ describe('Camp', () => {
 
   it('lists every facility of the camp in the menu, built or not, each linking to its path', async () => {
     await renderCamp(fakeGame([]));
-    expect(textsOf(menu().getAllByRole('link'))).toEqual(['Heroes hall', 'Job board', 'Warehouse', 'Lumber camp', 'Mine', 'Caravan hub', 'Forge']);
+    expect(textsOf(menu().getAllByRole('link'))).toEqual(['Heroes hall', 'Job board', 'Warehouse', 'Lumber camp', 'Mine', 'Caravan hub', 'Forge', "Blacksmith's"]);
     const mine = menu().getByRole('link', { name: 'Mine' });
     const hall = menu().getByRole('link', { name: 'Heroes hall' });
     expect(mine).toHaveAttribute('href', '/camp/millbrook/mine');
@@ -379,7 +380,7 @@ describe('Camp', () => {
 
   it('hands the scene each facility level: 0 for the ones not built', async () => {
     const { scene } = await renderCamp(fakeGame([]));
-    expect(scene.levels).toEqual({ 'heroes-hall': 1, 'job-board': 1, warehouse: 1, 'lumber-camp': 0, mine: 0, 'caravan-hub': 0, forge: 0 });
+    expect(scene.levels).toEqual({ 'heroes-hall': 1, 'job-board': 1, warehouse: 1, 'lumber-camp': 0, mine: 0, 'caravan-hub': 0, forge: 0, smithy: 0 });
   });
 
   it('says what an unbuilt facility does and that it is not built', async () => {
