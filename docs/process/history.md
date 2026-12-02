@@ -144,6 +144,12 @@ The scene cost 56 generations, 3 for tilesets, 40 for the four packs, 10 for the
 
 The fields `plays`, `overlay`, `fixturesLine`, `face`, `firebed`, `thickness`, `given` and `failed`, the part names `smithy-sparks-<mark|near|far>` and the animation's name `shape` are the agent's, listed in the pull request as not agreed beforehand. The kept parts together, at both shapes and frame by frame, were put before the owner in that pull request, PR-511, and the owner judged them there on 2026-12-02: "everything looks good as mocked". The provenances' `shownIn`, the four effects' `chosenBy` and the `chosenBy` of the piece's frames say so.
 
+The review of PR-511, on 2026-12-02, posted two threads, a fix and a note, and raised a candidate rule; the owner accepted all three:
+
+- Rule 44 asked every fixture's pack for one style image, and the piece's pack had none. The rule now lets a fixture of 16 px be rolled without one, and says that the piece's pack was not compared with one rolled with a style image. The piece was not rolled again: the owner had chosen it and judged it in the scene.
+- Rule 20's budget still gave a fixture's pack as 16 candidates and named only the forge's cost. It now gives 10 for 64 candidates at 16 or 32 px or for 16 at 48 px, and the smithy's 56 beside the forge's 63.
+- The candidate rule: a fixture's description ends with the suffix a facility's does. The piece's says `warm tones` where the suffix says `warm earthy tones`, and nothing written at the time says whether that was chosen for hot metal or was a slip; rule 44 names it as made before the rule.
+
 ## deployment.md
 
 The first release. Run on 2026-10-18 (Issue-64), after Issue-41 built the path.
