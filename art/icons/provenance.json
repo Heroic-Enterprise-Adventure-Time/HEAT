@@ -455,6 +455,7 @@
       ],
       "pack": "seventhPack",
       "candidate": 26,
+      "madeFor": "The smithy's icon, made before the engine has the facility (Issue-504). Issue-492 adds the smithy to the engine's facilities.",
       "pixellab": {
         "objectId": "aae7b91b-fb8d-44ce-8142-0e5a89037bf5",
         "tags": [
@@ -472,6 +473,7 @@
       ],
       "pack": "seventhPack",
       "candidate": 6,
+      "madeFor": "The copper sword's icon, made before the engine has the resource (Issue-504). Issue-492 adds copper swords to the engine's resources.",
       "pixellab": {
         "objectId": "a1f0dfcf-6375-4d92-bc75-ab2152b074c4",
         "tags": [
@@ -489,6 +491,7 @@
       ],
       "pack": "seventhPack",
       "candidate": 11,
+      "madeFor": "The fine copper sword's icon, made before the engine has the resource (Issue-504). Issue-492 adds fine copper swords to the engine's resources.",
       "pixellab": {
         "objectId": "7bf8a22e-fd53-46c2-b607-3c27cbb8a6ae",
         "tags": [

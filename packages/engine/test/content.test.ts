@@ -174,6 +174,18 @@ describe("static content", () => {
     expect(facilityArtLevel("job-board", 4)).toBe(1);
   });
 
+  it("names every facility under art/facilities, or its provenance says in madeFor which issue adds it", () => {
+    // Art made before the engine has its facility is kept only with the issue that adds it (assets.md, rule 17).
+    for (const { set, provenance } of artSets("facilities")) {
+      if (Object.hasOwn(FACILITIES, set)) continue;
+      const madeFor = provenance["madeFor"];
+      const where = `art/facilities/${set}/provenance.json's madeFor, as FACILITIES has no ${set}`;
+      expect(typeof madeFor, where).toBe("string");
+      // The issue that adds the facility, not the one that made its art.
+      expect(madeFor, where).toMatch(/Issue-\d+ adds/);
+    }
+  });
+
   it("prices the mine's first level by the first progression, and keeps every level-1 cost within a level-1 warehouse", () => {
     expect(nextLevel("mine", 0)).toEqual({ level: 1, cost: [{ material: "pine-logs", amount: 60 }, { material: "cloth", amount: 3 }], requires: [] });
     for (const kind of Object.keys(FACILITIES) as FacilityKind[]) {

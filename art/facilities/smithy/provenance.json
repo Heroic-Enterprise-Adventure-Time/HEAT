@@ -6,6 +6,7 @@
     "owner": "player",
     "buildable": true
   },
+  "madeFor": "The blacksmith's building, where the blacksmith smelts and smiths (decision 0070), made before the engine has it (Issue-504). Issue-492 adds the smithy to the engine's FACILITIES, with its art at levels 0 and 1, and stands it at (236, 214) on Millbrook.",
   "service": {
     "name": "PixelLab",
     "plan": "Tier 1: Pixel Apprentice",
