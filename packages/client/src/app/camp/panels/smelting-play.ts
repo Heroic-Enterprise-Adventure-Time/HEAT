@@ -55,9 +55,19 @@ export function shareWords(view: GaugeView): string {
 }
 
 /** The same in the few words there is room for over the stage, under the meter: "62% in the band: good." */
-export function shareLine(view: GaugeView): string {
+export function shareLine(view: Pick<GaugeView, 'inBand' | 'tier'>): string {
   return `${String(view.inBand)}% in the band: ${view.tier}.`;
 }
+
+/**
+ * The longest the share line can say, which the readings keep their width
+ * by (Issue-502): the most a standard play can have spent in the band, and a
+ * whole play in it. Which of the two is wider is the player's font's to say.
+ */
+export const SHARE_LINE_WIDEST = {
+  standard: shareLine({ inBand: SMELTING_MARKS.good - 1, tier: 'standard' }),
+  perfect: shareLine({ inBand: 100, tier: 'perfect' }),
+} as const;
 
 /** Where the tiers begin, for the meter that carries their marks: "Good from 50%, perfect from 80%." */
 export const MARKS_WORDS = `Good from ${SMELTING_MARKS.good}%, perfect from ${SMELTING_MARKS.perfect}%.`;

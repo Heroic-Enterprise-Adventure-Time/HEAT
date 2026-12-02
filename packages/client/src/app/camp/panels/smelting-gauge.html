@@ -26,5 +26,7 @@
     <span class="mark" [style.inset-inline-start.%]="marks.good"></span>
     <span class="mark" [style.inset-inline-start.%]="marks.perfect"></span>
   </div>
-  <p>{{ shareLine() }}</p>
+  <p class="widest" [attr.data-standard]="widest.standard" [attr.data-perfect]="widest.perfect">
+    <span>{{ shareLine() }}</span>
+  </p>
 </div>
