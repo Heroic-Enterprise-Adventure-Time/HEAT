@@ -103,9 +103,18 @@ export async function createForgeScene(host: HTMLElement, callbacks: ForgeSceneC
   heroSprite.visible = false;
   world.addChild(furnaceSprite, fireSprite, bellowsSprite, heroSprite);
 
+  /**
+   * Takes the room's tiles away, each with the texture made for it: a
+   * texture listens to the sheet it is cut from, so one left alive is held
+   * by the sheet, which the art's cache keeps. The sheet itself stays.
+   */
+  const clearRoom = () => {
+    for (const child of ground.removeChildren()) child.destroy({ texture: true });
+  };
+
   /** Lays the room over the window: the wall above its foot and the floor below, as far as the box shows. */
   const layRoom = (x: number, y: number, width: number, height: number) => {
-    for (const child of ground.removeChildren()) child.destroy();
+    clearRoom();
     const { col0, row0, cols, rows } = roomTiles(x, y, width, height);
     for (const tile of layGround(room.tileset, roomCorners(col0, row0, cols, rows))) {
       const sprite = new Sprite(new Texture({ source: room.sheet.source, frame: new Rectangle(tile.box.x, tile.box.y, tile.box.width, tile.box.height) }));
@@ -192,6 +201,7 @@ export async function createForgeScene(host: HTMLElement, callbacks: ForgeSceneC
     destroy() {
       destroyed = true;
       stopWatching();
+      clearRoom();
       app.destroy(true, { children: true });
     },
   };

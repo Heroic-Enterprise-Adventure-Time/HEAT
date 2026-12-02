@@ -142,9 +142,18 @@ export async function createCampScene(
   world.addChild(ground, things);
   app.stage.addChild(world);
 
+  /**
+   * Takes the ground's tiles away, each with the texture made for it: a
+   * texture listens to the sheet it is cut from, so one left alive is held
+   * by the sheet, which the art's cache keeps. The sheet itself stays.
+   */
+  const clearGround = () => {
+    for (const child of ground.removeChildren()) child.destroy({ texture: true });
+  };
+
   /** Lays the ground over the window, the map's tiles where it overlaps the map and its upper terrain around it. */
   const layWindow = (x0: number, y0: number, width: number, height: number) => {
-    for (const child of ground.removeChildren()) child.destroy();
+    clearGround();
     const col0 = Math.floor(x0 / TILE);
     const row0 = Math.floor(y0 / TILE);
     const cols = Math.ceil((x0 + width) / TILE) - col0;
@@ -278,6 +287,7 @@ export async function createCampScene(
     destroy() {
       destroyed = true;
       stopWatching();
+      clearGround();
       app.destroy(true, { children: true });
     },
   };
