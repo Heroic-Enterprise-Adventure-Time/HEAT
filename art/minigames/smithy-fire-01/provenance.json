@@ -4,7 +4,7 @@
   "scene": "smithy",
   "shows": "the hearth's fire: a flame on the coals of the firebed, under the hood, with a spark or two rising",
   "plays": "loop",
-  "madeFor": "The smithy's working scene, where the smithing game plays (decision 0070; Issue-505). Issue-506 draws the scene and adds the set to WORK_SETS.",
+  "madeFor": "The smithy's working scene, where the smithing game plays (decision 0070; Issue-505). Drawn by packages/client/src/app/camp/scene/smithy-scene.ts (Issue-506).",
   "service": {
     "name": "PixelLab",
     "plan": "Tier 1: Pixel Apprentice",

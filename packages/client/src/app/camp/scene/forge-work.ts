@@ -76,6 +76,8 @@ export function pressFrame(shut: number, frames: number): number {
 
 /** What the scene shows. */
 export interface ForgeWork {
+  /** The scene this is for, since the stage has more than one (`work-scenes.ts`). */
+  readonly scene: 'forge';
   readonly fire: Fire;
   /** For a player who asked for less motion: each fire is its still frame. */
   readonly still: boolean;
@@ -87,7 +89,7 @@ export interface ForgeWork {
 
 /** The forge with nobody at it: the fire banked and the bellows open. */
 export function atRest(still: boolean): ForgeWork {
-  return { fire: 'banked', still, shut: 0, hero: null };
+  return { scene: 'forge', fire: 'banked', still, shut: 0, hero: null };
 }
 
 /**
@@ -99,6 +101,7 @@ export function atRest(still: boolean): ForgeWork {
 export function atWork(play: { readonly playing: boolean; readonly place: HeatPlace; readonly held: boolean; readonly pump: Pump }, heroSet: string, still: boolean): ForgeWork {
   const shut = still ? Number(play.held) : play.pump.shut;
   return {
+    scene: 'forge',
     fire: fireOf(play.playing, play.place),
     still,
     shut: play.playing ? shut : 0,

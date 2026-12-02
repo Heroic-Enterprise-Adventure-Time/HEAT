@@ -1,0 +1,41 @@
+@let view = this.view();
+@let box = this.box();
+@if (box) {
+  <div
+    class="bar"
+    role="meter"
+    aria-label="Hammer"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    [attr.aria-valuenow]="marker()"
+    [attr.aria-valuetext]="place()"
+    [style.height.px]="box.height"
+    [style.left.px]="box.left"
+    [style.top.px]="box.top"
+    [style.width.px]="box.width"
+  >
+    @if (zones(); as zones) {
+      <span class="near" [style.block-size.%]="zones.near.size" [style.inset-block-end.%]="zones.near.foot"></span>
+      <span class="mark" [style.block-size.%]="zones.true.size" [style.inset-block-end.%]="zones.true.foot"></span>
+    }
+    <span class="marker" [style.inset-block-end.%]="view.marker"></span>
+  </div>
+}
+<div class="readings">
+  <p class="blow">{{ blow() }}</p>
+  <!-- A pip for each blow, drawn by how it landed, with the same in words for a reader who does not see its shape. -->
+  <ol class="pips" aria-label="Blows">
+    @for (pip of pips(); track $index) {
+      <li [class]="pip.shape"><span class="visually-hidden">{{ pip.words }}</span></li>
+    }
+  </ol>
+  <p class="last">{{ last() }}</p>
+  <div class="score" role="meter" aria-label="Score" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="score()" [attr.aria-valuetext]="scoreWords()">
+    <span class="fill" [style.inline-size.%]="score()"></span>
+    <span class="tier" [style.inset-inline-start.%]="marks.good"></span>
+    <span class="tier" [style.inset-inline-start.%]="marks.perfect"></span>
+  </div>
+  <p class="widest" [attr.data-standard]="widest.standard" [attr.data-perfect]="widest.perfect">
+    <span>{{ scoreLine() }}</span>
+  </p>
+</div>

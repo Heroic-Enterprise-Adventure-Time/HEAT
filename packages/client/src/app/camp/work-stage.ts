@@ -1,12 +1,13 @@
 import { computed, Injectable, type Signal, signal, type TemplateRef } from '@angular/core';
 
-import type { WorkView } from './scene/forge-layout';
-import type { ForgeWork } from './scene/forge-work';
+import type { WorkView } from './scene/work-layout';
+import type { SceneWork } from './scene/work-scenes';
 
 /**
  * What the camp and a mini game share while the stage shows a facility's
  * working scene (decision 0070 as amended, Issue-499; game.md, "Crafting"):
- * the frame every mini game plays in. The game's page is a panel, a child
+ * the frame every mini game plays in, whichever facility's scene that is
+ * (`scene/work-scenes.ts`; two since Issue-506). The game's page is a panel, a child
  * route loaded on first use, and the stage is the camp's; so the game hands
  * the camp what the scene shows of its play and the controls that stand
  * over the stage, and the camp hands back the view the scene drew, for the
@@ -42,8 +43,8 @@ export class WorkStage {
 
 /** What a game hands the stage of its play, each as the game derives it. */
 export interface StagedPlay {
-  /** What the scene shows; null while the game has no craft to play. */
-  readonly work: Signal<ForgeWork | null>;
+  /** What the game's own scene shows; null while the game has no craft to play. */
+  readonly work: Signal<SceneWork | null>;
   /** The template of the play's controls; null while there is none to draw. */
   readonly controls: Signal<TemplateRef<unknown> | null>;
 }

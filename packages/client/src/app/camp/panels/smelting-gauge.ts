@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 
-import type { StageBox } from '../scene/forge-layout';
+import type { StageBox } from '../scene/work-layout';
 import { type GaugeView, placeWords, secondsWords, SHARE_LINE_WIDEST, shareLine, shareWords, SMELTING_MARKS } from './smelting-play';
 
 /**

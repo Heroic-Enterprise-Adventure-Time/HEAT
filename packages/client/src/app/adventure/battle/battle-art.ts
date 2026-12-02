@@ -72,6 +72,16 @@ export interface WeaponArt {
   readonly nocks: readonly { readonly x: number; readonly y: number }[] | null;
 }
 
+/**
+ * Where a weapon's grip goes, from an actor's feet facing east: its
+ * leading hand at the act's hold frame, the same on every set, all made on
+ * one skeleton (measured on every hero set, Issue-130: the fist 10 to 13 px
+ * ahead of the canvas's centre and 20 px above the feet). The battle's
+ * scene holds a weapon there, and the smithy's the smith's hammer
+ * (Issue-506).
+ */
+export const HAND = { x: 10, y: -20 } as const;
+
 /** An ability's effect, cut from its game pack's sheet (rule 34), and its projectile where it has one (rule 35). */
 export interface EffectArt {
   readonly layout: EffectLayout;

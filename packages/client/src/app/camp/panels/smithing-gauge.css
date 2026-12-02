@@ -1,0 +1,165 @@
+/*
+ * The smithing gauge, over the stage (Issue-506): an upright bar, with the
+ * mark, the stretch near it and the marker placed on it as shares of its
+ * height, and the readings in the stage's top corner. The bar stands
+ * beside the anvil, where the scene's own arithmetic says that is: the game
+ * binds its box, in the stage's CSS pixels, from the view the scene drew
+ * (scene/smithy-layout.ts), and until a scene has drawn there is no bar: its
+ * place is written nowhere but there (angular.md, rule 11). What moves is
+ * bound from the play, a share in 100 each (angular.md, rule 12). Nothing
+ * here is animated: the page's frame loop moves the play, and the gauge is
+ * drawn where the play is.
+ */
+:host {
+  display: contents;
+}
+
+.bar {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: var(--border) solid var(--line-frame);
+  background: var(--gauge-track);
+}
+
+/* The stretch near the mark and the mark are each outlined as well as filled, so that they read against the bar and against each other without their colours. */
+.near,
+.mark {
+  position: absolute;
+  inset-inline: 0;
+  box-sizing: border-box;
+  border-block: var(--border) solid var(--line-frame);
+}
+
+.near {
+  background: var(--gauge-near);
+}
+
+.mark {
+  background: var(--gauge-mark);
+}
+
+/* The marker is a line across the bar, its middle where the play says the marker is. */
+.marker {
+  position: absolute;
+  inset-inline: 0;
+  block-size: var(--border-thick);
+  background: var(--gauge-marker);
+  translate: 0 50%;
+}
+
+/*
+ * The readings stand on a panel's surface of their own, so that they read
+ * over the scene. Their digits are all of one width, so that a count does
+ * not move its words as it changes.
+ */
+.readings {
+  position: absolute;
+  inset-block-start: var(--space-md);
+  inset-inline-start: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border: var(--border) solid var(--line-frame);
+  background: var(--surface-panel);
+  font-variant-numeric: tabular-nums;
+}
+
+.readings p {
+  margin: 0;
+}
+
+.blow {
+  font-weight: bold;
+}
+
+/* The last blow's line holds its height before the first blow, when it says nothing, so that the readings do not grow under the player's eye. */
+.last {
+  min-block-size: 1lh;
+}
+
+/*
+ * A pip for each blow, told apart by its shape as well as its colour: full
+ * for a blow on the mark, its lower half for one near it, struck through for
+ * a miss, and empty for a blow not yet spent.
+ */
+.pips {
+  display: flex;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pips > li {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  aspect-ratio: 1;
+  border: var(--border) solid var(--line-frame);
+  background: var(--gauge-track);
+}
+
+.pips > .pip-true {
+  background: var(--gauge-mark);
+}
+
+.pips > .pip-near {
+  background: linear-gradient(to top, var(--gauge-near) 50%, var(--gauge-track) 50%);
+}
+
+.pips > .pip-miss {
+  background: linear-gradient(to top right, transparent calc(50% - var(--border)), var(--line-frame) calc(50% - var(--border)), var(--line-frame) calc(50% + var(--border)), transparent calc(50% + var(--border))) var(--gauge-track);
+}
+
+/*
+ * The score line, the widest of the readings, holds their width, as the
+ * smelting gauge's share line does (Issue-502): the longest words it can
+ * say stand in the same cell as the words it says, unseen and unread, so
+ * that the card is as wide as the longest of them in the player's own font
+ * and at their own size (best-practices.md, rule 10).
+ */
+.widest {
+  display: grid;
+}
+
+.widest > span,
+.widest::before,
+.widest::after {
+  grid-area: 1 / 1;
+}
+
+.widest::before,
+.widest::after {
+  visibility: hidden;
+}
+
+.widest::before {
+  content: attr(data-standard);
+}
+
+.widest::after {
+  content: attr(data-perfect);
+}
+
+.score {
+  position: relative;
+  box-sizing: border-box;
+  block-size: 0.75em;
+  border: var(--border) solid var(--line-frame);
+  background: var(--gauge-track);
+}
+
+.fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: var(--gauge-share);
+}
+
+.tier {
+  position: absolute;
+  inset-block: 0;
+  inline-size: var(--border);
+  background: var(--line-frame);
+}

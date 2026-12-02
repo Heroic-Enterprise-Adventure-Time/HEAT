@@ -8,7 +8,7 @@ import { type TilesetJson, TilesetJsonSchema } from './ground';
 
 /**
  * A working scene's art as a scene loads it (decision 0070 as amended,
- * Issue-499): the parts the build published from `art/minigames`, each file
+ * Issue-499, Issue-506): the parts the build published from `art/minigames`, each file
  * under a name that carries its hash, found through the one index beside
  * them, `/art/minigames/pictures.json`, which also says what the build read
  * about a part (`packages/client/scripts/scene-art.mjs`). The sets a scene
@@ -29,8 +29,10 @@ const PART_SCHEMAS = {
   fixture: z.object({ kind: z.literal('fixture'), image: z.string(), feet: Pixel }),
   /** The bellows: the frames of their press from open to shut, the end of the handle on each, and the row they stand on (rule 46). */
   bellows: z.object({ kind: z.literal('bellows'), frames: z.array(z.string()), handles: z.array(Pixel), base: z.number() }),
-  /** A fire: the effects tool's manifest and the sheet of its whole clip (rule 44). */
-  fire: z.object({ kind: z.literal('fire'), manifest: z.string(), image: z.string() }),
+  /** The piece being worked: the shapes a scene shows of it, from the first to the last, and where it lies in their canvas (rule 46). */
+  piece: z.object({ kind: z.literal('piece'), frames: z.array(z.string()), feet: Pixel }),
+  /** An effect, a fire or a burst of sparks: the effects tool's manifest and the sheet of its whole clip (rule 44). */
+  effect: z.object({ kind: z.literal('effect'), manifest: z.string(), image: z.string() }),
 } satisfies { readonly [Kind in PartKind]: z.ZodMiniType<{ kind: Kind }> };
 
 type PartFacts = { readonly [Kind in PartKind]: z.output<(typeof PART_SCHEMAS)[Kind]> };
@@ -85,15 +87,27 @@ export async function loadBellows(index: WorkIndex, set: WorkSet<'bellows'>): Pr
   return { frames: await Promise.all(frames.map(picture)), handles, base };
 }
 
-export interface FireArt {
+export interface PieceArt {
+  /** The shapes the scene shows, from the piece as it is laid down to the last the work brings it to. */
   readonly frames: readonly Texture[];
-  /** The top left of a frame from the feet of the fixture the fire burns in. */
+  /** Where the piece lies in its canvas, the same on every shape: a column, and the row under its lowest. */
+  readonly feet: readonly [number, number];
+}
+
+export async function loadPiece(index: WorkIndex, set: WorkSet<'piece'>): Promise<PieceArt> {
+  const { frames, feet } = part(index, set, 'piece');
+  return { frames: await Promise.all(frames.map(picture)), feet };
+}
+
+export interface EffectArt {
+  readonly frames: readonly Texture[];
+  /** The top left of a frame from the feet of the fixture the effect plays at: the fire's furnace or hearth, the sparks' anvil. */
   readonly offset: { readonly x: number; readonly y: number };
   readonly frameMs: number;
 }
 
-export async function loadFire(index: WorkIndex, set: WorkSet<'fire'>): Promise<FireArt> {
-  const { manifest, image } = part(index, set, 'fire');
+export async function loadEffect(index: WorkIndex, set: WorkSet<'effect'>): Promise<EffectArt> {
+  const { manifest, image } = part(index, set, 'effect');
   // The build publishes the one sheet of the manifest's whole clip, and refuses a manifest that names another for it.
   const layout = effectLayout(await fetchJson(`${BASE}/${manifest}`, EffectManifestSchema));
   const sheet = await picture(image);

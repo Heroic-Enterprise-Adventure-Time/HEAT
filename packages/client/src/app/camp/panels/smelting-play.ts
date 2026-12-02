@@ -1,12 +1,14 @@
 import { type CraftTier, MINI_GAME_RULES, SMELTING, SmeltingRun, tierOfScore } from '@heat/engine';
 
+import { PlayClock } from './play-clock';
+
 /**
  * A play of the smelting mini game as the page runs it (Issue-491; decision
  * 0070): the engine's run, stepped by the page's clock, and the input log
- * the hub will play again. The rule is the engine's (`SmeltingRun`); this
- * turns the clock's milliseconds into its ticks, writes down each tick at
- * which the button changed, and says what the gauge shows. The hub is sent
- * the log and nothing of the score.
+ * the hub will play again. The rule is the engine's (`SmeltingRun`); the
+ * clock turns the page's milliseconds into its ticks and writes down each
+ * tick at which the button changed (`PlayClock`), and this says what the
+ * gauge shows. The hub is sent the log and nothing of the score.
  */
 
 /** Where the heat is against the band. */
@@ -79,11 +81,7 @@ export const MARKS_WORDS = `Good from ${SMELTING_MARKS.good}%, perfect from ${SM
 
 export class SmeltingPlay {
   private readonly run: SmeltingRun;
-  private readonly changes: number[] = [];
-  /** The button as the run last stepped it. */
-  private held = false;
-  /** Milliseconds of the clock not yet stepped: less than a tick's worth. */
-  private owedMs = 0;
+  private readonly clock = new PlayClock(SMELTING.ticksPerSecond);
 
   /** The seed is the craft's request id, as the hub reads it: in lower case. */
   constructor(seed: string) {
@@ -96,25 +94,27 @@ export class SmeltingPlay {
 
   /** The ticks at which the button changed, in order, the first a press: what the hub plays again. */
   get log(): readonly number[] {
-    return this.changes;
+    return this.clock.log;
+  }
+
+  /** Whether the scene has nothing more of the play to show, which for a smelt is its end. */
+  get settled(): boolean {
+    return this.run.over;
   }
 
   /**
    * Steps the play through the ticks that this much of the clock brings due,
    * with the button as it is now, and never past the play's end. A change of
-   * the button is written at the first tick it is stepped with.
+   * the button is written at the first tick it is stepped with. The answer is
+   * whether any tick was stepped, and so whether the button was read.
    */
-  advance(elapsedMs: number, pressed: boolean): void {
-    this.owedMs += elapsedMs;
-    const due = Math.floor((this.owedMs * SMELTING.ticksPerSecond) / 1000);
-    this.owedMs -= (due * 1000) / SMELTING.ticksPerSecond;
+  advance(elapsedMs: number, pressed: boolean): boolean {
+    const due = this.clock.due(elapsedMs);
     for (let stepped = 0; stepped < due && !this.run.over; stepped++) {
-      if (pressed !== this.held) {
-        this.held = pressed;
-        this.changes.push(this.run.tick);
-      }
+      this.clock.button(this.run.tick, pressed);
       this.run.step(pressed);
     }
+    return due > 0;
   }
 
   view(): GaugeView {

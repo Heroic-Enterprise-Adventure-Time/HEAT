@@ -32,7 +32,7 @@ import type { CastMember } from '../cast';
 import type { Field, FieldUnit } from '../field';
 import { effectFrameAt, effectMs, flightMs, flyingAt, followFrame, followMs, heldPoint, leadFrame, nockedAt, releaseMs } from './action-sprites';
 import { artSettled } from './art-loads';
-import { type EffectArt, type Frames, loadEffectArt, loadGlyphArt, loadIconArt, loadUnitArt, loadWeaponArt, type UnitArt, type UnitArtPath, type WeaponArt } from './battle-art';
+import { type EffectArt, type Frames, HAND, loadEffectArt, loadGlyphArt, loadIconArt, loadUnitArt, loadWeaponArt, type UnitArt, type UnitArtPath, type WeaponArt } from './battle-art';
 import { battleView, type BattleView, entryOffset, spots, STAGE_HEIGHT, STAGE_WIDTH } from './battle-layout';
 import { clipHold } from './clip-hold';
 import { AMOUNT_AT, amountRow, DROP_FROM, dropAt, dropTime } from './drop-clip';
@@ -139,14 +139,6 @@ const ART_WAIT_MS = 8000;
 /** A fallen monster or a felled tree lies this long after its fall, then fades over the next. */
 const FADE_AFTER_MS = 600;
 const FADE_MS = 500;
-
-/**
- * Where a weapon's grip goes, from an actor's feet facing east: its
- * leading hand at the act's hold frame, the same on every set, all made on
- * one skeleton (measured on every hero set, Issue-130: the fist 10 to 13 px
- * ahead of the canvas's centre and 20 px above the feet).
- */
-const HAND = { x: 10, y: -20 };
 
 /** The font the scene's digits are drawn in, under `/art/fonts` (assets.md, rule 37). */
 const SCENE_FONT = 'scene-01';
