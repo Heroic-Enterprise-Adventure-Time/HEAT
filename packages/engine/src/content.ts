@@ -16,11 +16,11 @@ import { LINES } from "./battle/unit.js";
 import { amountWords, type Material } from "./index.js";
 
 /** The unit types that have a sprite set. Those with a combat profile are in `UNIT_PROFILES`. The list declares the union (typescript.md, rule 18). */
-export const UNIT_TYPES = ["villager", "miner", "lumberjack", "fighter", "knight", "ranger", "wizard", "priest"] as const;
+export const UNIT_TYPES = ["villager", "miner", "lumberjack", "fighter", "knight", "ranger", "wizard", "priest", "blacksmith"] as const;
 export type UnitType = (typeof UNIT_TYPES)[number];
 
 /** A camp's own facilities: those every camp has and those it may build. */
-export const FACILITY_KINDS = ["heroes-hall", "warehouse", "job-board", "mine", "lumber-camp", "caravan-hub", "quarry", "forge"] as const;
+export const FACILITY_KINDS = ["heroes-hall", "warehouse", "job-board", "mine", "lumber-camp", "caravan-hub", "quarry", "forge", "smithy"] as const;
 export type FacilityKind = (typeof FACILITY_KINDS)[number];
 
 /** A cost in resources: there is no currency (game.md, "Resources"). */
@@ -66,7 +66,7 @@ const GIVEN: FacilityLevel = { cost: [], requires: [] };
  * camps"), with what each level costs (Issue-93). The mine's first level is
  * the first progression's (decision 0031). The hall and the warehouse go to
  * level 3, the mine, the lumber camp and the caravan hub to level 2, and the
- * quarry and the forge to level 1: a camp is not meant to build everything at its first
+ * quarry, the forge and the blacksmith's to level 1: a camp is not meant to build everything at its first
  * location, so later levels need what other locations have (the owner,
  * Issue-93), and the first that do cost Highcrag's stone (Issue-357).
  */
@@ -149,6 +149,17 @@ export const FACILITIES: Readonly<Record<FacilityKind, Facility>> = {
     name: "Forge",
     description: "Where a hero who knows smelting turns ore into ingots.",
     levels: [{ cost: [{ material: "pine-logs", amount: 60 }, { material: "copper-ore", amount: 40 }], requires: [], batch: 5 }],
+    art: [0, 1],
+  },
+  // The second facility that offers recipes (decision 0070, Issue-492), built
+  // once the camp has the forge, and the first thing copper ingots pay for.
+  // Its id is not its name, so that it is never read as the unit type who
+  // works it. Its one level crafts five at once, as the forge's, a working
+  // assumption.
+  smithy: {
+    name: "Blacksmith's",
+    description: "Where a hero who knows smithing forges ingots into arms.",
+    levels: [{ cost: [{ material: "pine-logs", amount: 80 }, { material: "copper-ingots", amount: 10 }], requires: [{ kind: "forge", level: 1 }], batch: 5 }],
     art: [0, 1],
   },
 };
@@ -300,7 +311,7 @@ export const LOCATIONS: readonly Location[] = [
     name: "Millbrook",
     sharedFacilities: ["job-board"],
     ownFacilities: ["heroes-hall", "warehouse"],
-    buildableFacilities: ["mine", "lumber-camp", "caravan-hub", "forge"],
+    buildableFacilities: ["mine", "lumber-camp", "caravan-hub", "forge", "smithy"],
     recruits: [
       // The first progression (decision 0031): one run of "Pick up sticks"
       // pays for a villager, one run of the mine's first job for a fighter.
@@ -316,6 +327,10 @@ export const LOCATIONS: readonly Location[] = [
       // second level and then for a ranger, the first unit type a hall's
       // level gates.
       { unitType: "ranger", hallLevel: 2, cost: [{ material: "pine-logs", amount: 40 }, { material: "cloth", amount: 10 }] },
+      // The hero who works the blacksmith's (decision 0070, Issue-492), paid
+      // for in what the forge makes, a working assumption. It needs no
+      // facility, as the miner needs none: it smelts at the forge too.
+      { unitType: "blacksmith", hallLevel: 1, cost: [{ material: "copper-ingots", amount: 10 }, { material: "pine-logs", amount: 20 }] },
     ],
   },
   // A hill fort above a quarry, supplied from Millbrook and not a second
@@ -385,6 +400,7 @@ export const SPRITE_SETS: Readonly<Record<UnitType, readonly string[]>> = {
   ranger: ["ranger-01"],
   wizard: ["wizard-01", "wizard-03"],
   priest: ["priest-02"],
+  blacksmith: ["blacksmith-01"],
 };
 
 /**
@@ -415,6 +431,7 @@ export const SPRITE_SET_PRESENTATION: Readonly<Record<string, Presentation>> = {
   "priest-02": "either",
   "miner-01": "masculine",
   "lumberjack-02": "feminine",
+  "blacksmith-01": "either",
 };
 
 /**
@@ -590,7 +607,11 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDefinition>> = {
  * whatever is closest, monsters before nodes like any unit, and a node when
  * nothing else is left (decision 0052). A crafting trait is in the same list
  * (decision 0070): the miner smelts at level 1 (Issue-490), which no battle
- * reads.
+ * reads. The blacksmith smelts and smiths at level 2 and carries no gathering
+ * trait (Issue-492): it has a villager's body and a villager's actions, so it
+ * fights as one and fells a tree as fast, and brings home nothing a villager
+ * would, which is what keeps the hero who crafts from being the better
+ * recruit.
  */
 export const UNIT_PROFILES: Readonly<Partial<Record<UnitType, CombatProfile>>> = {
   villager: {
@@ -607,6 +628,11 @@ export const UNIT_PROFILES: Readonly<Partial<Record<UnitType, CombatProfile>>> =
     homeLine: "near",
     stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "woodcutting", level: 2 }] },
     actions: ["chop", "mine", "strike", "move-up"],
+  },
+  blacksmith: {
+    homeLine: "near",
+    stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "smelting", level: 2 }, { trait: "smithing", level: 2 }] },
+    actions: ["strike", "chop", "mine", "move-up"],
   },
   fighter: {
     homeLine: "front",
