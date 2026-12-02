@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/angular/zoneless';
+import { screen, waitFor, within } from '@testing-library/angular/zoneless';
 
 import { REDUCED_MOTION } from '../reduced-motion';
 import { fakeCraftingGame, forgeCamp, renderCrafting } from '../testing/crafting-camp';
@@ -25,13 +25,13 @@ function countedCampScene() {
   return fake;
 }
 
-/** Opens an address under Millbrook's camp, its forge at the level given, with both scenes counted. */
-async function open(path: string, { forge: level = 1, lessMotion = false } = {}) {
+/** Opens an address under Millbrook's camp, its forge at the level given, with both scenes counted; `failing` is a forge whose art does not load. */
+async function open(path: string, { forge: level = 1, lessMotion = false, failing = null as Error | null } = {}) {
   const camp = countedCampScene();
   const forge = fakeForgeScene();
   const view = await renderCrafting(fakeCraftingGame(forgeCamp(level, 40)), path, [
     { provide: CAMP_SCENE_FACTORY, useValue: camp.factory },
-    { provide: FORGE_SCENE_FACTORY, useValue: forge.factory },
+    { provide: FORGE_SCENE_FACTORY, useValue: failing ? () => Promise.reject(failing) : forge.factory },
     { provide: REDUCED_MOTION, useValue: () => lessMotion },
   ]);
   return { ...view, camp, forge };
@@ -77,6 +77,30 @@ describe("The stage while the forge's panel is open (Issue-499)", () => {
     await settle();
     await waitFor(() => { expect(forge.shown.at(-1)).toEqual({ fire: 'banked', still: false, shut: 0, hero: null }); });
     expect(forge.standing).toBe(1);
+  });
+
+  it("keeps the camp on the stage when the forge's art does not load, and reports the failure as the page's own error", async () => {
+    const failure = new Error('no art');
+    const reported = vi.fn();
+    vi.stubGlobal('reportError', reported);
+    try {
+      const { camp, forge, router, settle } = await open('warehouse', { failing: failure });
+      await waitFor(() => { expect(camp.standing).toBe(1); });
+
+      await router.navigateByUrl('/camp/millbrook/forge');
+      await settle();
+      await waitFor(() => { expect(reported).toHaveBeenCalledWith(failure); });
+      expect([camp.standing, forge.standing]).toEqual([1, 0]);
+      // The game can still be opened and crafted: there is no scale to place, and the readings say where the heat is.
+      await router.navigateByUrl('/camp/millbrook/forge/recipes/smelt-copper?hero=h3&count=1');
+      await settle();
+      const smelting = within(screen.getByRole('group', { name: 'Smelting' }));
+      expect(smelting.queryByRole('meter', { name: 'Heat' })).not.toBeInTheDocument();
+      expect(smelting.getByRole('meter', { name: 'Time in the band' })).toBeInTheDocument();
+      expect(smelting.getByRole('button', { name: 'Heat' })).toBeEnabled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('shows the camp for a forge not yet built, which has no fire to bank', async () => {

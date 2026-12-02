@@ -1,4 +1,4 @@
-import { AnimatedSprite, Application, Container, Rectangle, Sprite, Texture, TextureStyle } from 'pixi.js';
+import { AnimatedSprite, type Application, Container, Rectangle, Sprite, Texture } from 'pixi.js';
 
 import { must } from '@heat/engine';
 
@@ -8,6 +8,7 @@ import { FORGE, roomCorners, roomTiles, workView, type WorkView } from './forge-
 import { atRest, type Fire, FIRES, type ForgeWork, type Pose, pressFrame, STILL_FRAME } from './forge-work';
 import { layGround } from './ground';
 import { TILE } from './layout';
+import { sceneApp } from './scene-app';
 import { watchSceneBox } from './scene-box';
 import { type FireArt, loadBellows, loadFire, loadFixture, loadRoom, loadWorkIndex } from './work-art';
 
@@ -64,12 +65,8 @@ async function loadHeroArt(set: string): Promise<HeroArt> {
   return { set, poses: { still: pose('still-east', 0), stance: pose('stance-east', 0), act: pose('act-east', sheet.set.actHold) } };
 }
 
-export async function createForgeScene(host: HTMLElement, callbacks: ForgeSceneCallbacks): Promise<ForgeSceneHandle> {
-  // Nearest-neighbour everywhere: pixel art blurs under any other filter.
-  TextureStyle.defaultOptions.scaleMode = 'nearest';
-  const app = new Application();
-  // Nothing behind the room: it covers the box, and until it is loaded the stage's own surface shows.
-  await app.init({ width: 1, height: 1, backgroundAlpha: 0, antialias: false, resolution: 1, roundPixels: true });
+/** Builds the forge on its application's canvas, in the host element. */
+async function buildForgeScene(app: Application, host: HTMLElement, callbacks: ForgeSceneCallbacks): Promise<ForgeSceneHandle> {
   app.canvas.style.imageRendering = 'pixelated';
   app.canvas.style.display = 'block';
   app.canvas.setAttribute('role', 'img');
@@ -205,4 +202,10 @@ export async function createForgeScene(host: HTMLElement, callbacks: ForgeSceneC
       app.destroy(true, { children: true });
     },
   };
+}
+
+/** Draws the forge at work in the host element; a scene whose art does not load leaves nothing there (`sceneApp`). */
+export function createForgeScene(host: HTMLElement, callbacks: ForgeSceneCallbacks): Promise<ForgeSceneHandle> {
+  // Nothing behind the room: it covers the box, and until it is loaded the stage's own surface shows.
+  return sceneApp({ width: 1, height: 1, backgroundAlpha: 0, antialias: false, resolution: 1, roundPixels: true }, (app) => buildForgeScene(app, host, callbacks));
 }

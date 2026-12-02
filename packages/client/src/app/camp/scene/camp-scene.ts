@@ -1,4 +1,4 @@
-import { AnimatedSprite, Application, Assets, Container, type FrameObject, Rectangle, Sprite, Texture, TextureStyle } from 'pixi.js';
+import { AnimatedSprite, type Application, Assets, Container, type FrameObject, Rectangle, Sprite, Texture } from 'pixi.js';
 import * as z from 'zod/mini';
 
 import { facilityArtLevel, type FacilityKind, must } from '@heat/engine';
@@ -10,6 +10,7 @@ import { fetchJson } from '../../static-json';
 import { sceneView, type SceneView } from '../page-layout';
 import { layGround, TilesetJsonSchema } from './ground';
 import { type CampLayout, cornersAround, MAP_HEIGHT, MAP_WIDTH, TILE } from './layout';
+import { sceneApp } from './scene-app';
 import { watchSceneBox } from './scene-box';
 import { type Facing, gone, leave, newWalker, randomSpot, step, WALK_SPEED, type Walker } from './wander';
 
@@ -113,16 +114,15 @@ const PicturesSchema = z.record(z.string(), z.object({ image: z.string(), base: 
 /** What the canvas is called, to a screen reader and to the browser test. */
 const SCENE_LABEL = 'The camp';
 
-export async function createCampScene(
+/** Builds the camp on its application's canvas; `undo` is what to stop if the building fails (`sceneApp`). */
+async function buildCampScene(
+  app: Application,
+  undo: (() => void)[],
   host: HTMLElement,
   layout: CampLayout,
   levels: Readonly<Partial<Record<FacilityKind, number>>>,
   callbacks: SceneCallbacks,
 ): Promise<CampSceneHandle> {
-  // Nearest-neighbour everywhere: pixel art blurs under any other filter.
-  TextureStyle.defaultOptions.scaleMode = 'nearest';
-  const app = new Application();
-  await app.init({ width: MAP_WIDTH, height: MAP_HEIGHT, background: GROUNDS[layout.ground].backdrop, antialias: false, resolution: 1, roundPixels: true });
   app.canvas.style.imageRendering = 'pixelated';
   app.canvas.style.display = 'block';
   app.canvas.setAttribute('role', 'img');
@@ -184,6 +184,8 @@ export async function createCampScene(
     world.position.set(view.mapX, view.mapY);
     layWindow(-view.mapX, -view.mapY, view.width, view.height);
   });
+  // The facilities' pictures are still to load, and the watch would call into an application that a failed load destroyed.
+  undo.push(stopWatching);
 
   let destroyed = false;
 
@@ -291,4 +293,17 @@ export async function createCampScene(
       app.destroy(true, { children: true });
     },
   };
+}
+
+/** Draws the camp in the host element; a scene whose art does not load leaves nothing there (`sceneApp`). */
+export function createCampScene(
+  host: HTMLElement,
+  layout: CampLayout,
+  levels: Readonly<Partial<Record<FacilityKind, number>>>,
+  callbacks: SceneCallbacks,
+): Promise<CampSceneHandle> {
+  return sceneApp(
+    { width: MAP_WIDTH, height: MAP_HEIGHT, background: GROUNDS[layout.ground].backdrop, antialias: false, resolution: 1, roundPixels: true },
+    (app, undo) => buildCampScene(app, undo, host, layout, levels, callbacks),
+  );
 }

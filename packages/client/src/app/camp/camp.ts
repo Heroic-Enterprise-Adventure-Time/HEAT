@@ -230,22 +230,29 @@ export class Camp {
     const layout = this.state.layout();
     let camp: CampSceneHandle | null = null;
     let work: ForgeSceneHandle | null = null;
-    if (untracked(this.working)) {
-      work = await this.createForgeScene(host, {
-        onView: (view) => {
-          if (mount === this.mounts) this.workStage.view.set(view);
-        },
-      });
-    } else if (layout) {
-      camp = await this.createScene(host, layout, untracked(this.levels), {
-        onFacility: (kind) => void this.router.navigate(['/camp', this.location(), kind]),
-        onHero: (id) =>
-          void this.router.navigate(
-            this.game.seenHere().some((h) => h.id === id)
-              ? ['/camp', this.location(), 'seen', id]
-              : ['/camp', this.location(), 'heroes-hall', 'heroes', id],
-          ),
-      });
+    try {
+      if (untracked(this.working)) {
+        work = await this.createForgeScene(host, {
+          onView: (view) => {
+            if (mount === this.mounts) this.workStage.view.set(view);
+          },
+        });
+      } else if (layout) {
+        camp = await this.createScene(host, layout, untracked(this.levels), {
+          onFacility: (kind) => void this.router.navigate(['/camp', this.location(), kind]),
+          onHero: (id) =>
+            void this.router.navigate(
+              this.game.seenHere().some((h) => h.id === id)
+                ? ['/camp', this.location(), 'seen', id]
+                : ['/camp', this.location(), 'heroes-hall', 'heroes', id],
+            ),
+        });
+      }
+    } catch (error) {
+      // The scene's art did not load. The scene made nothing it left behind, the one before stays on the stage, and the
+      // failure is the page's own uncaught error, reported as one (the review of PR-501).
+      reportError(error);
+      return;
     }
     if (mount !== this.mounts) {
       camp?.destroy();
