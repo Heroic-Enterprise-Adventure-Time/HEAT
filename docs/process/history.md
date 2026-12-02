@@ -150,6 +150,15 @@ The review of PR-511, on 2026-12-02, posted two threads, a fix and a note, and r
 - Rule 20's budget still gave a fixture's pack as 16 candidates and named only the forge's cost. It now gives 10 for 64 candidates at 16 or 32 px or for 16 at 48 px, and the smithy's 56 beside the forge's 63.
 - The candidate rule: a fixture's description ends with the suffix a facility's does. The piece's says `warm tones` where the suffix says `warm earthy tones`, and nothing written at the time says whether that was chosen for hot metal or was a slip; rule 44 names it as made before the rule.
 
+Rules 43 to 46, the smithy's scene drawn. On 2026-12-02 (Issue-506) the page drew the nine sets, and four things the mock-ups had not met were written in:
+
+- The piece is no one thing. As the session opened the owner said that a blade will not be the only thing this game makes, and chose a piece that reads as metal work in general over a piece each recipe names. Rule 46 gained `shown`: the piece's provenance says the scene shows four of its five frames, the blade's stays in the sheet, and the build publishes the shapes the provenance says are shown.
+- The smith's line. Rule 44 laid the tool to meet the piece's last frame, which in the mock-ups is the blade, 2 rows thick. The last frame the scene shows is 3 rows thick, so the smith stands 12 px behind the fixtures' line and not 11; the room's provenance keeps the mock-ups' numbers under `laidAs` and the scene's under `drawnAs`.
+- The still picture. Rule 45 named a loop's still frame; an effect that plays once had none, and a player who asked for less motion would have seen no spark. The frame is chosen by eye from the sheet, where the burst is widest before it thins, and the fire's is the one with no spark loose above it.
+- Whose a set is. Rule 43 has the issue that draws a set rewrite its `madeFor`, which the art's issue wrote before any code named the file.
+
+The part kind `fire` became `effect`, and `piece` was added, in `PART_KINDS` (`docs/standards/history.md`, typescript.md rule 23).
+
 ## deployment.md
 
 The first release. Run on 2026-10-18 (Issue-64), after Issue-41 built the path.
