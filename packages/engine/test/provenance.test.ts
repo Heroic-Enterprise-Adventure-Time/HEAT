@@ -77,8 +77,11 @@ function scenePart(provenance: Provenance): Said {
   return must(SCENE_PARTS[kind], `the kind of scene part "${kind}"`)(provenance);
 }
 
+/** A scene's effects, which say how each plays: in a loop, as a fire burns, or once, as sparks fly (assets.md, rule 45). */
+const SCENE_EFFECTS = artSets("minigames").filter(({ provenance }) => provenance["kind"] === "scene effect");
+
 /** Every set made in the effects tool, which keeps the pack's manifest beside its sheet: an action's effect, and a scene's. */
-const EFFECTS = [...artSets("effects"), ...artSets("minigames").filter(({ provenance }) => provenance["kind"] === "scene effect")];
+const EFFECTS = [...artSets("effects"), ...SCENE_EFFECTS];
 
 /** Every kind of art, with its provenances and how each says what its files are. */
 const KINDS: Readonly<Record<string, { readonly sets: readonly ArtSet[]; readonly said: (provenance: Provenance) => Said }>> = {
@@ -127,5 +130,10 @@ describe("what a provenance says of its files (assets.md, rule 5)", () => {
     const manifest = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8")) as { fps: number; clips: { name: string; frames: number }[] };
     expect(provenance["fps"]).toBe(manifest.fps);
     expect(provenance["frames"]).toBe(manifest.clips.find((clip) => clip.name === "whole")?.frames);
+  });
+
+  it.each(SCENE_EFFECTS.map((set) => [set.set, set] as const))("%s says it plays as the pack's manifest does, in a loop or once", (_name, { dir, provenance }) => {
+    const manifest = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8")) as { loop: boolean };
+    expect(provenance["plays"]).toBe(manifest.loop ? "loop" : "once");
   });
 });

@@ -1,0 +1,55 @@
+{
+  "set": "smithy-fire-01",
+  "kind": "scene effect",
+  "scene": "smithy",
+  "shows": "the hearth's fire: a flame on the coals of the firebed, under the hood, with a spark or two rising",
+  "plays": "loop",
+  "madeFor": "The smithy's working scene, where the smithing game plays (decision 0070; Issue-505). Issue-506 draws the scene and adds the set to WORK_SETS.",
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "effectId": "142997fa-3b91-4ff2-9019-2ad72c399184",
+    "name": "HEAT smithy fire 01",
+    "imageId": "2cd5eec3-62cc-435a-b3f5-c92965bd6192"
+  },
+  "effect": {
+    "tool": "vfx_workbench",
+    "via": "MCP",
+    "createdAt": "2026-12-02",
+    "madeAround": "object:6fd54156-f5e5-4eff-8093-028a247f1ebc (the smithy's hearth, art/minigames/smithy-hearth-01), started with `start --sprite object:<id>:unknown --fps 12`",
+    "parts": [
+      {
+        "name": "campfire",
+        "around": "subject",
+        "anchor": "feet",
+        "offset": [0, -15],
+        "size": 0.5,
+        "height": 0.8,
+        "amount": 1.2,
+        "flicker": 0.9,
+        "light": false,
+        "colour": ["#a02c10", "#f08a24", "#f8c850", "#fff4c0", "#ffffff"],
+        "core": true
+      }
+    ],
+    "edits": [
+      "the campfire part is drawn behind the sprite unless told otherwise, and `add_part` takes no `z`: all of it was hidden by the hearth until it was put in front with `render` and the patch {\"op\":\"set\",\"group\":\"campfire\",\"path\":\"z\",\"value\":\"front\"}",
+      "the part's offset, 15 above the hearth's feet, is the row under the coals of the firebed (art/minigames/smithy-hearth-01, `measured`)"
+    ],
+    "export": ["export", "--name", "HEAT smithy fire 01", "--game-pack"],
+    "generations": 0
+  },
+  "files": {
+    "whole.png": "the game pack's whole clip: the effect without the sprite, a sheet of frames",
+    "manifest.json": "the game pack's manifest: the frame size, the sheet's layout, the fps and the offset from the feet of what it stands on"
+  },
+  "frames": 8,
+  "fps": 12,
+  "chosenBy": "The agent made it, 2026-12-02; the owner judged it good with the kept parts together, 2026-12-02, in art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png.",
+  "verified": "whole.png and manifest.json are byte-identical to the same files in PixelLab's game pack of the effect, downloaded 2026-12-02."
+}

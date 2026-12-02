@@ -463,7 +463,7 @@ describe('A recipe whose mini game the page does not play yet (Issue-492)', () =
     expect(screen.queryByRole('group', { name: 'Smelting' })).not.toBeInTheDocument();
     expect(screen.queryByRole('meter')).not.toBeInTheDocument();
     expect(panel().queryByText('Good from 50%, perfect from 80%.')).not.toBeInTheDocument();
-    // The blacksmith's has no working scene yet (Issue-505): the stage keeps the camp.
+    // The blacksmith's working scene is made (Issue-505) and not drawn yet (Issue-506): the stage keeps the camp.
     expect(forge.standing).toBe(0);
     expect(forge.shown).toEqual([]);
   });

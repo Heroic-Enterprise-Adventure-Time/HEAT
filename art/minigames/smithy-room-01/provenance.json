@@ -1,0 +1,122 @@
+{
+  "set": "smithy-room-01",
+  "kind": "scene ground tileset",
+  "scene": "smithy",
+  "madeFor": "The smithy's working scene, where the smithing game plays (decision 0070; Issue-505). Issue-506 draws the scene and adds the set to WORK_SETS.",
+  "terrains": {
+    "lower": "the floor, bare packed earth",
+    "upper": "the back wall, upright dark timber planks"
+  },
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "tilesetId": "7fa49fba-6b6d-48d8-bf80-03ee601bd4b0",
+    "baseTileIds": {
+      "lower": "e4ff01e1-b326-4cd4-ab81-dac04fe3632b",
+      "upper": "50e5ee1f-ed46-41dd-9408-1aba2e2935d0"
+    }
+  },
+  "generation": {
+    "tool": "create_topdown_tileset",
+    "via": "MCP",
+    "createdAt": "2026-12-02T07:21:24Z",
+    "parameters": {
+      "mode": "standard",
+      "tile_size": {
+        "width": 16,
+        "height": 16
+      },
+      "shading": "flat shading",
+      "detail": "low detail",
+      "transition_size": 0,
+      "raggedness": 0,
+      "shape_style": "square",
+      "lower_walkable": true,
+      "upper_walkable": false,
+      "lower_description": "plain bare floor of worn packed earth, even and smooth, warm earthy tones, NES-era retro pixel art, few colors",
+      "upper_description": "wall of upright dark brown timber planks side by side with thin black gaps between the boards, warm earthy tones, NES-era retro pixel art, few colors"
+    },
+    "drawnAs": {
+      "why": "Standard rewrites the descriptions before drawing (its `enhance`, on by default) and always draws high top-down; tileset.json keeps both texts, under metadata.user_prompts and metadata.terrain_prompts.",
+      "view": "high top-down",
+      "lower_description": "even and smooth bare dirt floor of packed earth in flat uniform brown, sparse simple surface marks, no gradients or shadows",
+      "upper_description": "wall of upright dark brown timber planks side by side with thin black gaps, flat solid tones, no gradients or shadows"
+    },
+    "generations": 1
+  },
+  "laidAs": {
+    "what": "How the mock-ups lay the sheet as a room seen from inside and stand the parts in it, in art pixels of the core; Issue-506 lays the scene by the same numbers.",
+    "core": [176, 112],
+    "wall": "the upper terrain on every corner of the top three rows of corners, so two rows of whole wall tiles and a third whose lower half is the floor: the wall's foot is at y 40",
+    "floor": "the lower terrain on every corner below, laid on past the core for as far as the stage shows",
+    "fixturesLine": 86,
+    "fixturesLineNote": "The row under the lowest pixel of the hearth, the anvil and the barrel: each stands with its feet (its provenance's `measured`) on this row.",
+    "hearthFeetX": 30,
+    "anvilFeetX": 103,
+    "barrelFeetX": 160,
+    "piece": "the piece's canvas has its feet, column 8 and row 11, on the middle of the top row of the anvil's face, 4 right of the anvil's feet and 18 above them: the piece's canvas is drawn with its top left at 12, 0 of the anvil's, and every frame of it lies on the face",
+    "heroFeetX": 80,
+    "heroLine": 75,
+    "heroLineNote": "The smith stands 11 px behind the fixtures' line, facing east, and is drawn before the anvil, so the anvil hides the feet. A hero's hold frame puts the row under the hammer's head 9 above the line the hero stands on, and the top of the finished blade is 20 above the fixtures' line, the face's 18 and the blade's 2: 20 less 9 is 11. Standing on the fixtures' line, the head would stop 11 px inside the anvil.",
+    "hammer": "The scene draws art/weapons/hammer-01 in the hero's hand, whatever the hero carries (the mock-ups draw art/heroes/blacksmith-01): the blow is the hero's act-east-1 with swing-2, and the lift act-east-0 with swing-0. At the blow the head's middle is 27 ahead of the hero's feet, over the middle of the anvil's face, and the row under the head is 9 above the hero's line: the head rests on the finished blade, frame 4 of the piece, and is 4 px into the billet on frames 0 and 1, 2 into frame 2 and 1 into frame 3",
+    "drawOrder": ["room", "hearth", "fire", "barrel", "hero", "anvil", "piece", "hammer", "sparks"],
+    "overlay": "Where the mock-ups place what the page draws over the stage, only to show the art leaves it room (Issue-506 builds it): the bar upright between the anvil and the barrel, x 134 to 142 and y 26 to 81 of the core; the blows left, 62 by 14, 4 in from the stage's top left; the Strike button, 52 by 16 at x 62 of the core, its top 20 above the stage's foot"
+  },
+  "files": {
+    "tileset.png": "The 64×64 sheet of 16 tiles, 16×16 each.",
+    "tileset.json": "PixelLab's metadata for the sheet: each tile's corners (NW, NE, SW, SE as lower or upper) and its bounding_box on the sheet. Whatever draws the room picks each tile by its four corners and cuts it out by its bounding_box, never by its wang_N name or original_position."
+  },
+  "rejectedTags": "Tilesets cannot be tagged in PixelLab; this list is how the rejects are found.",
+  "rejected": [
+    {
+      "tilesetId": "892258aa-951f-4b59-af25-11aa2f641233",
+      "generations": 1,
+      "parameters": {
+        "mode": "standard",
+        "tile_size": {
+          "width": 16,
+          "height": 16
+        },
+        "shading": "flat shading",
+        "detail": "low detail",
+        "transition_size": 0,
+        "raggedness": 0,
+        "shape_style": "square",
+        "lower_walkable": true,
+        "upper_walkable": false,
+        "lower_description": "plain bare floor of worn packed earth, even and smooth, warm earthy tones, NES-era retro pixel art, few colors",
+        "upper_description": "wall of long horizontal weathered wooden boards, light brown, with dark seams between the boards, warm earthy tones, NES-era retro pixel art, few colors"
+      },
+      "why": "Room B of the mock-up, light boards laid level over the same earth: the owner chose room A."
+    },
+    {
+      "tilesetId": "cc70676f-1570-4e36-9f01-8e9163cc5094",
+      "generations": 1,
+      "parameters": {
+        "mode": "standard",
+        "tile_size": {
+          "width": 16,
+          "height": 16
+        },
+        "shading": "flat shading",
+        "detail": "low detail",
+        "transition_size": 0,
+        "raggedness": 0,
+        "shape_style": "square",
+        "lower_walkable": true,
+        "upper_walkable": false,
+        "lower_description": "plain bare floor of flat grey stone, even and smooth, warm earthy tones, NES-era retro pixel art, few colors",
+        "upper_description": "wall of upright dark brown timber planks side by side with thin black gaps between the boards, warm earthy tones, NES-era retro pixel art, few colors"
+      },
+      "why": "Room C of the mock-up, the same planks over a floor of grey stone: the owner chose room A."
+    }
+  ],
+  "chosenBy": "The owner, 2026-12-02, as room A of three in a mock-up of a phone's stage, 352×225 with the scene at 2× (art/mockups/smithy-working-rooms-352x225-2x.png).",
+  "shownIn": "The kept parts together, at rest, with the hammer lifted, at each kind of blow and with the blade done, which the owner judged good on 2026-12-02: art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png.",
+  "verified": "tileset.png (/mcp/tilesets/<id>/image) and tileset.json (/mcp/tilesets/<id>/metadata) are byte-identical to a second download of each, 2026-12-02; the metadata holds 16 tiles, one for each set of four corners, each box a whole tile inside the sheet."
+}

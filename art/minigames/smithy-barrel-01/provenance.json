@@ -1,0 +1,68 @@
+{
+  "set": "smithy-barrel-01",
+  "kind": "scene fixture",
+  "scene": "smithy",
+  "fixture": "barrel",
+  "madeFor": "The smithy's working scene, where the smithing game plays (decision 0070; Issue-505). Issue-506 draws the scene and adds the set to WORK_SETS.",
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "objectId": "3afe83a2-a9f2-4734-ba14-373dcb632051",
+    "name": "upright wooden water barrel se",
+    "tags": ["heat", "minigame", "smithy-barrel"]
+  },
+  "object": {
+    "tool": "create_1_direction_object",
+    "via": "MCP",
+    "createdAt": "2026-12-02",
+    "parameters": {
+      "description": "blacksmith's anvil in flat side profile, standing alone on nothing: a dark iron anvil with a flat top face and a pointed horn at its right end, on a short squat wooden block, nothing lying on it, no hammer, no tools, no sparks, no fire, no ground, no base, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+      "name": "smithy anvil candidates",
+      "view": "sidescroller",
+      "style_images": ["art/weapons/hammer-01/icon.png, 32×32, as base64"],
+      "item_descriptions": ["blacksmith's anvil in flat side profile: a dark iron anvil with a flat top face and a pointed horn at its right end, on a short squat wooden block", "low wide anvil in flat side profile with no stand: a long dark iron anvil sitting flat, broad flat top face, a horn at the right end, a narrow waist and a wide iron foot", "blacksmith's anvil on a wide tree stump, flat side profile: a grey iron anvil with a flat face and a horn pointing right, the stump short and wide with bark", "blacksmith's quench tub in flat side profile: a low wide wooden tub, half a barrel of upright staves bound with two iron hoops, filled to the brim with still dark water", "upright wooden water barrel seen from the side: brown staves bound with two dark iron hoops, open at the top and full of water"]
+    },
+    "candidates": 64,
+    "canvas": [32, 32],
+    "generations": 0,
+    "generationsNote": "Taken from the anvil's pack, whose 10 generations are counted in art/minigames/smithy-anvil-01."
+  },
+  "pick": {
+    "reviewObjectId": "490110de-814b-45f9-bd48-5fb8c854c8a0",
+    "index": 33,
+    "itemDescription": "upright wooden water barrel seen from the side: brown staves bound with two dark iron hoops, open at the top and full of water",
+    "promotedWith": "select_object_frames"
+  },
+  "files": {
+    "standing": {
+      "file": "standing.png",
+      "canvas": [32, 32],
+      "from": "the promoted object's one rotation, candidate 33 of the review pack"
+    }
+  },
+  "measured": {
+    "what": "Read from standing.png's pixels, in its own canvas, for whatever draws the scene.",
+    "box": {
+      "x": [5, 26],
+      "y": [2, 30]
+    },
+    "feet": [16, 31],
+    "feetNote": "The middle of the opaque box and the row under its lowest: the point the effects tool anchors an effect at, so an effect's frame is drawn at the feet plus its manifest's offset, and the point that stands on the fixtures' line (art/minigames/smithy-room-01, `laidAs`)."
+  },
+  "rejected": [
+    {
+      "reviewObjectId": "490110de-814b-45f9-bd48-5fb8c854c8a0",
+      "tags": ["heat", "minigame", "smithy-anvil", "rejected"],
+      "why": "The other candidates of the anvil's pack, which stay in its review object. Of what else reads as a blacksmith's, quench tubs, barrels, grindstones, iron stock and coal, the owner chose barrel 33 and nothing else."
+    }
+  ],
+  "rejectedTags": ["heat", "minigame", "smithy-anvil", "rejected"],
+  "chosenBy": "The owner, 2026-12-02, as 33 of the pack's 40 other things in a mock-up of room A with the scene at 3× (art/mockups/smithy-working-others-3x.png): the quench barrel at the east end, and nothing else.",
+  "shownIn": "The kept parts together, at rest, with the hammer lifted, at each kind of blow and with the blade done, which the owner judged good on 2026-12-02: art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png.",
+  "verified": "standing.png is byte-identical to two downloads of the object (/mcp/objects/<id>/download), 2026-12-02, and to candidate 33 as the review pack served it."
+}
