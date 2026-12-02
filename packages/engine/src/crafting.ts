@@ -199,7 +199,7 @@ export function craftRefusal(camp: BuildingCamp, recipe: Recipe, count: number, 
     .map(({ material, amount }) => ({ material, amount, balance: balanceOf(camp, material) }))
     .filter((s) => s.balance < s.amount);
   if (short.length > 0) {
-    const words = short.map((s) => `${s.amount} ${materialName(s.material)}, and the camp has ${s.balance}`).join("; ");
+    const words = short.map((s) => `${s.amount} ${materialName(s.material, s.amount)}, and the camp has ${s.balance}`).join("; ");
     return { code: "INSUFFICIENT_RESOURCES", message: `${count === 1 ? recipe.name : `${count} of ${recipe.name}`} takes ${words}.`, short };
   }
   const { material, amount } = craftMakes(recipe, count);

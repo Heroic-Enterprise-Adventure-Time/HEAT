@@ -17,6 +17,7 @@ import {
   JOBS,
   location,
   LOCATIONS,
+  materialName,
   must,
   nextLevel,
   PRESENTATIONS,
@@ -205,6 +206,28 @@ describe("static content", () => {
     expect(new Set(all).size).toBe(all.length);
     const largestHall = Math.max(...HALL_CAPACITY);
     for (const p of PRESENTATIONS) expect(heroNames(p).length).toBeGreaterThan(largestHall);
+  });
+});
+
+describe("materialName (Issue-502)", () => {
+  it("names a resource by its id, with a space for each hyphen, and an old id by today's", () => {
+    expect(materialName("copper-ingots")).toBe("copper ingots");
+    expect(materialName("timber")).toBe("pine logs");
+    expect(materialName("copper-ingots", 3)).toBe("copper ingots");
+    expect(materialName("copper-ingots", 0)).toBe("copper ingots");
+  });
+
+  it("names one of a resource as one, and one that is not counted as it is", () => {
+    expect(materialName("copper-ingots", 1)).toBe("copper ingot");
+    expect(materialName("pine-logs", 1)).toBe("pine log");
+    expect(materialName("timber", 1)).toBe("pine log");
+    expect(materialName("cloth", 1)).toBe("cloth");
+    expect(materialName("copper-ore", 1)).toBe("copper ore");
+  });
+
+  it("names an id this engine does not know as it is, whatever the amount, an inherited property's name included", () => {
+    expect(materialName("iron-bars", 1)).toBe("iron bars");
+    expect(materialName("toString", 1)).toBe("toString");
   });
 });
 

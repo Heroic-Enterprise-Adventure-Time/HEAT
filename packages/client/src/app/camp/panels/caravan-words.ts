@@ -111,7 +111,7 @@ export function caravanReason(
 ): string | null {
   for (const c of cargo) {
     const balance = origin.holdings.find((h) => h.material === c.material)?.balance ?? 0;
-    if (c.amount > balance) return `${origin.name} holds only ${balance} ${materialName(c.material)}.`;
+    if (c.amount > balance) return `${origin.name} holds only ${balance} ${materialName(c.material, balance)}.`;
   }
   const capacity = cartCapacityAt(origin);
   if (total(cargo) > capacity) return `The cart carries ${capacity} in all.`;
@@ -139,8 +139,8 @@ export function cargoWords(caravan: Caravan, result: AdventureResultView | null,
       if (total(result.delivered) + total(result.deliveryLost) === 0) return ['The cart broke on the road, and its cargo was lost.'];
       const delivered = result.delivered.filter((d) => d.amount > 0);
       return [
-        ...(delivered.length > 0 ? [`Delivered to ${destination}: ${listWords(delivered.map((d) => `${d.amount} ${materialName(d.material)}`))}.`] : []),
-        ...result.deliveryLost.filter((l) => l.amount > 0).map((l) => `${l.amount} ${materialName(l.material)} lost: ${destination}'s warehouse was full.`),
+        ...(delivered.length > 0 ? [`Delivered to ${destination}: ${listWords(delivered.map((d) => `${d.amount} ${materialName(d.material, d.amount)}`))}.`] : []),
+        ...result.deliveryLost.filter((l) => l.amount > 0).map((l) => `${l.amount} ${materialName(l.material, l.amount)} lost: ${destination}'s warehouse was full.`),
       ];
     }
     case 'retreat':

@@ -194,7 +194,7 @@ export function buildRefusal(camp: BuildingCamp, kind: FacilityKind): BuildRefus
     .map(({ material, amount }) => ({ material, amount, balance: camp.holdings.find((h) => h.material === material)?.balance ?? 0 }))
     .filter((s) => s.balance < s.amount);
   if (short.length > 0) {
-    const words = short.map((s) => `${s.amount} ${materialName(s.material)}, and the camp has ${s.balance}`).join("; ");
+    const words = short.map((s) => `${s.amount} ${materialName(s.material, s.amount)}, and the camp has ${s.balance}`).join("; ");
     return { code: "INSUFFICIENT_RESOURCES", message: `Level ${next.level} costs ${words}.`, short };
   }
   return null;
@@ -246,7 +246,7 @@ export function recruitRefusal(camp: RecruitingCamp, recruit: Recruit): RecruitR
     .map(({ material, amount }) => ({ material, amount, balance: camp.holdings.find((h) => h.material === material)?.balance ?? 0 }))
     .filter((s) => s.balance < s.amount);
   if (short.length > 0) {
-    const words = short.map((s) => `${s.amount} ${materialName(s.material)}, and the camp has ${s.balance}`).join("; ");
+    const words = short.map((s) => `${s.amount} ${materialName(s.material, s.amount)}, and the camp has ${s.balance}`).join("; ");
     return { code: "INSUFFICIENT_RESOURCES", message: `a ${recruit.unitType} costs ${words}`, short };
   }
   return null;

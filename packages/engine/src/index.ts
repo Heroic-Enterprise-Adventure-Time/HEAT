@@ -40,12 +40,28 @@ export function currentMaterial(id: string): string {
 }
 
 /**
- * A resource's name in the player's words, `pine logs` for `pine-logs`: its
- * id, read as today's, with a space for each hyphen. An id this engine does
- * not know is named the same way (angular.md, rule 6).
+ * A resource's name for one of it, `pine log` for `pine-logs`, and for one
+ * that is not counted the same as its name, `cloth`; every resource names
+ * its one, so that a resource added is named here too (Issue-502).
  */
-export function materialName(id: string): string {
-  return currentMaterial(id).replaceAll("-", " ");
+const ONE_OF: Readonly<Record<Material, string>> = {
+  "pine-logs": "pine log",
+  "copper-ore": "copper ore",
+  cloth: "cloth",
+  hide: "hide",
+  stone: "stone",
+  "copper-ingots": "copper ingot",
+};
+
+/**
+ * A resource's name in the player's words, `pine logs` for `pine-logs`: its
+ * id, read as today's, with a space for each hyphen; for an amount of one,
+ * its name for one, `1 pine log` (Issue-502). An id this engine does not
+ * know is named the same way, whatever the amount (angular.md, rule 6).
+ */
+export function materialName(id: string, amount?: number): string {
+  const current = currentMaterial(id);
+  return amount === 1 && Object.hasOwn(ONE_OF, current) ? ONE_OF[current as Material] : current.replaceAll("-", " ");
 }
 
 export interface Reward {

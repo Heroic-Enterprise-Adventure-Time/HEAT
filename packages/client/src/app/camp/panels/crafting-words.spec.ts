@@ -53,6 +53,10 @@ describe('A craft in words (Issue-490)', () => {
     expect(crafterWords(smelt, { hero: bram, level: 2, odds: { standard: 10, good: 20, perfect: 35 } })).toBe('smelting 2');
     expect(madeWords({ material: 'copper-ingots', amount: 3 })).toBe('Made 3 copper ingots.');
   });
+
+  it('names one ingot as one (Issue-502)', () => {
+    expect(madeWords({ material: 'copper-ingots', amount: 1 })).toBe('Made 1 copper ingot.');
+  });
 });
 
 describe("A craft's mini game in words (Issue-491)", () => {
