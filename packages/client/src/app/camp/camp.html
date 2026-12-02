@@ -1,5 +1,9 @@
 <section class="camp" [class.side]="side()" [class.labels]="labels()">
-  <div #stage class="stage region" [style.height.px]="stageHeight()"></div>
+  <div #stage class="stage region" [style.height.px]="stageHeight()">
+    @if (workStage.controls(); as controls) {
+      <ng-container [ngTemplateOutlet]="controls" />
+    }
+  </div>
 
   <nav class="menu" aria-label="Facilities" [class.region]="side()">
     @for (facility of state.facilities(); track facility.kind) {

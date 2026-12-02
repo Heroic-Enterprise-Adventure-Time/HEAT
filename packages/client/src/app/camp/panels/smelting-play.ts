@@ -54,7 +54,12 @@ export function shareWords(view: GaugeView): string {
   return `In the band for ${view.inBand}% of the smelt: ${view.tier}.`;
 }
 
-/** Where the tiers begin, under the meter that carries their marks: "Good from 50%, perfect from 80%." */
+/** The same in the few words there is room for over the stage, under the meter: "62% in the band: good." */
+export function shareLine(view: GaugeView): string {
+  return `${String(view.inBand)}% in the band: ${view.tier}.`;
+}
+
+/** Where the tiers begin, for the meter that carries their marks: "Good from 50%, perfect from 80%." */
 export const MARKS_WORDS = `Good from ${SMELTING_MARKS.good}%, perfect from ${SMELTING_MARKS.perfect}%.`;
 
 export class SmeltingPlay {

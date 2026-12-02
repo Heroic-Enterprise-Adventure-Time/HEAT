@@ -29,7 +29,9 @@ export const signedIn: CanActivateFn = (_route, state) => {
  * `job-board/recent` and a job's `<job>/replays` (decision 0061); a
  * recipe's mini game sits under the facility that offers it,
  * `/camp/<location>/forge/recipes/<recipe>`, with the hero and the count in
- * the query (Issue-491); and the
+ * the query (Issue-491), and is played in the stage, which shows the
+ * forge's working scene while the forge's panel or a page under it is open
+ * (Issue-499); and the
  * open adventure is `/adventure`, outside any camp (Issue-115), and any settled
  * adventure's replay is `/replays/<id>`, beside it (Issue-290). The Handbook
  * is `/handbook`, outside any camp too, with its sections under it, the

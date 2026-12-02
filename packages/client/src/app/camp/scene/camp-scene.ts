@@ -1,4 +1,4 @@
-import { AnimatedSprite, Application, Assets, Container, type FrameObject, Rectangle, Sprite, Texture, TextureStyle } from 'pixi.js';
+import { AnimatedSprite, type Application, Assets, Container, type FrameObject, Rectangle, Sprite, Texture } from 'pixi.js';
 import * as z from 'zod/mini';
 
 import { facilityArtLevel, type FacilityKind, must } from '@heat/engine';
@@ -10,6 +10,8 @@ import { fetchJson } from '../../static-json';
 import { sceneView, type SceneView } from '../page-layout';
 import { layGround, TilesetJsonSchema } from './ground';
 import { type CampLayout, cornersAround, MAP_HEIGHT, MAP_WIDTH, TILE } from './layout';
+import { sceneApp } from './scene-app';
+import { watchSceneBox } from './scene-box';
 import { type Facing, gone, leave, newWalker, randomSpot, step, WALK_SPEED, type Walker } from './wander';
 
 /**
@@ -112,16 +114,15 @@ const PicturesSchema = z.record(z.string(), z.object({ image: z.string(), base: 
 /** What the canvas is called, to a screen reader and to the browser test. */
 const SCENE_LABEL = 'The camp';
 
-export async function createCampScene(
+/** Builds the camp on its application's canvas; `undo` is what to stop if the building fails (`sceneApp`). */
+async function buildCampScene(
+  app: Application,
+  undo: (() => void)[],
   host: HTMLElement,
   layout: CampLayout,
   levels: Readonly<Partial<Record<FacilityKind, number>>>,
   callbacks: SceneCallbacks,
 ): Promise<CampSceneHandle> {
-  // Nearest-neighbour everywhere: pixel art blurs under any other filter.
-  TextureStyle.defaultOptions.scaleMode = 'nearest';
-  const app = new Application();
-  await app.init({ width: MAP_WIDTH, height: MAP_HEIGHT, background: GROUNDS[layout.ground].backdrop, antialias: false, resolution: 1, roundPixels: true });
   app.canvas.style.imageRendering = 'pixelated';
   app.canvas.style.display = 'block';
   app.canvas.setAttribute('role', 'img');
@@ -141,9 +142,18 @@ export async function createCampScene(
   world.addChild(ground, things);
   app.stage.addChild(world);
 
+  /**
+   * Takes the ground's tiles away, each with the texture made for it: a
+   * texture listens to the sheet it is cut from, so one left alive is held
+   * by the sheet, which the art's cache keeps. The sheet itself stays.
+   */
+  const clearGround = () => {
+    for (const child of ground.removeChildren()) child.destroy({ texture: true });
+  };
+
   /** Lays the ground over the window, the map's tiles where it overlaps the map and its upper terrain around it. */
   const layWindow = (x0: number, y0: number, width: number, height: number) => {
-    for (const child of ground.removeChildren()) child.destroy();
+    clearGround();
     const col0 = Math.floor(x0 / TILE);
     const row0 = Math.floor(y0 / TILE);
     const cols = Math.ceil((x0 + width) / TILE) - col0;
@@ -156,22 +166,12 @@ export async function createCampScene(
     }
   };
 
-  // The box in device pixels, which the browser reports exactly where it
-  // can (`device-pixel-content-box`; not Safari, which falls back to the CSS
-  // size times the ratio), and in CSS pixels for the canvas's own size.
-  const measured = () => ({
-    cssWidth: host.clientWidth,
-    cssHeight: host.clientHeight,
-    width: Math.round(host.clientWidth * window.devicePixelRatio),
-    height: Math.round(host.clientHeight * window.devicePixelRatio),
-  });
-  let box = measured();
+  // Set at once by the watch below, and again whenever the box or the device pixel ratio changes.
+  let view: SceneView = sceneView(1, 1);
   let shown = '';
-  let view: SceneView = sceneView(box.width, box.height, window.devicePixelRatio);
-  const resize = () => {
-    const ratio = window.devicePixelRatio;
-    view = sceneView(box.width, box.height, ratio);
-    const key = `${box.width}x${box.height}@${ratio}`;
+  const stopWatching = watchSceneBox(host, (box) => {
+    view = sceneView(box.width, box.height, box.ratio);
+    const key = `${box.width}x${box.height}@${box.ratio}`;
     app.canvas.style.width = `${box.cssWidth}px`;
     app.canvas.style.height = `${box.cssHeight}px`;
     if (key === shown) return;
@@ -183,43 +183,9 @@ export async function createCampScene(
     app.renderer.resize(box.width / view.scale, box.height / view.scale, view.scale);
     world.position.set(view.mapX, view.mapY);
     layWindow(-view.mapX, -view.mapY, view.width, view.height);
-  };
-  const observer = new ResizeObserver(([entry]) => {
-    if (!entry) return;
-    const ratio = window.devicePixelRatio;
-    const css = entry.contentBoxSize[0];
-    // Safari has no devicePixelContentBoxSize, though the DOM types say every browser does.
-    const device = 'devicePixelContentBoxSize' in entry ? entry.devicePixelContentBoxSize[0] : undefined;
-    const cssWidth = css?.inlineSize ?? entry.contentRect.width;
-    const cssHeight = css?.blockSize ?? entry.contentRect.height;
-    box = {
-      cssWidth,
-      cssHeight,
-      width: device?.inlineSize ?? Math.round(cssWidth * ratio),
-      height: device?.blockSize ?? Math.round(cssHeight * ratio),
-    };
-    resize();
   });
-  try {
-    observer.observe(host, { box: 'device-pixel-content-box' });
-  } catch {
-    observer.observe(host);
-  }
-  // A change of ratio alone, browser zoom or another screen, may leave the
-  // device size as it was; the canvas's CSS size and the heroes' scale follow it.
-  let ratioQuery: MediaQueryList | null = null;
-  const watchRatio = () => {
-    ratioQuery?.removeEventListener('change', onRatio);
-    ratioQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
-    ratioQuery.addEventListener('change', onRatio);
-  };
-  const onRatio = () => {
-    box = measured();
-    resize();
-    watchRatio();
-  };
-  watchRatio();
-  resize();
+  // The facilities' pictures are still to load, and the watch would call into an application that a failed load destroyed.
+  undo.push(stopWatching);
 
   let destroyed = false;
 
@@ -322,9 +288,22 @@ export async function createCampScene(
     },
     destroy() {
       destroyed = true;
-      observer.disconnect();
-      ratioQuery?.removeEventListener('change', onRatio);
+      stopWatching();
+      clearGround();
       app.destroy(true, { children: true });
     },
   };
+}
+
+/** Draws the camp in the host element; a scene whose art does not load leaves nothing there (`sceneApp`). */
+export function createCampScene(
+  host: HTMLElement,
+  layout: CampLayout,
+  levels: Readonly<Partial<Record<FacilityKind, number>>>,
+  callbacks: SceneCallbacks,
+): Promise<CampSceneHandle> {
+  return sceneApp(
+    { width: MAP_WIDTH, height: MAP_HEIGHT, background: GROUNDS[layout.ground].backdrop, antialias: false, resolution: 1, roundPixels: true },
+    (app, undo) => buildCampScene(app, undo, host, layout, levels, callbacks),
+  );
 }

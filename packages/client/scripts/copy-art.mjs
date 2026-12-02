@@ -12,6 +12,11 @@
 // glyphs a scene draws, cut from its atlas and given the scene glyph and its
 // outline from src/styles.css (Issue-344, decision 0061). art/effects and art/ground are copied
 // as they are.
+// A working scene's parts, the sets under art/minigames that
+// src/app/work-sets.ts names, are copied file by file under names that carry
+// a hash of the file, with pictures.json beside the sets naming them and
+// saying what the build read about each (scene-art.mjs; Issue-499). A set
+// there that the page does not name is not published.
 // An icon is copied under a name that carries a hash of its file, and beside
 // the icons goes pictures.json, that name for each icon: everything under
 // /art is published to be kept for a year, so an icon made again has to be a
@@ -44,8 +49,10 @@ import sharp from "sharp";
 
 import { GROUND_FILES, GROUNDS } from "../src/app/ground-sets.ts";
 import { FRAMES, PACKED_AREAS, PORTRAIT, SET_CLIPS } from "../src/app/sprite-sets.ts";
+import { WORK_SETS } from "../src/app/work-sets.ts";
 import { checkBand, checkFrameNames, checkSlice, clearInside, frameStyles, opaqueBox, portraitStyle } from "./frame-art.mjs";
 import { glyphFrames, opaqueRows, packSet, pictureName, portraitBox } from "./pack-art.mjs";
+import { partProvenance, scenePart } from "./scene-art.mjs";
 import { colourToken } from "./style-tokens.mjs";
 
 const from = fileURLToPath(new URL("../../../art/", import.meta.url));
@@ -99,6 +106,21 @@ for (const set of Object.keys(GROUNDS)) {
   const missing = GROUND_FILES.filter((file) => !copied.has(file));
   if (missing.length > 0) throw new Error(`art/ground/${set} lacks ${missing.join(" and ")}, which the page asks the ground set ${set} for (src/app/ground-sets.ts)`);
 }
+
+const sceneParts = {};
+for (const [set, kind] of Object.entries(WORK_SETS)) {
+  const dir = join(from, "minigames", set);
+  if (!existsSync(dir)) throw new Error(`art/minigames has no ${set}, which the page asks for (src/app/work-sets.ts)`);
+  const files = new Map();
+  for (const file of readdirSync(dir)) {
+    files.set(file, { bytes: readFileSync(join(dir, file)), ...(file.endsWith(".png") && { picture: await pixels(join(dir, file)) }) });
+  }
+  const { entry, published } = scenePart({ set, kind, provenance: partProvenance(set, files), files });
+  mkdirSync(join(to, "minigames", set), { recursive: true });
+  for (const [as, bytes] of published) writeFileSync(join(to, "minigames", as), bytes);
+  sceneParts[set] = entry;
+}
+writeFileSync(join(to, "minigames", "pictures.json"), JSON.stringify(sceneParts));
 
 const facilityPictures = {};
 for (const kind of directories(join(from, "facilities"))) {
@@ -161,4 +183,4 @@ for (const [name, { file, slice, inside }] of Object.entries(frameProvenance.fra
 if (framePictures.size > 0) throw new Error(`art/frames holds ${[...framePictures].join(" and ")}, which its provenance names for no frame`);
 writeFileSync(fileURLToPath(new URL("../generated/frames.css", import.meta.url)), frameStyles(frames) + portraitStyle(PORTRAIT));
 
-console.log(`packed ${sheets} sprite sets from art/${Object.keys(PACKED_AREAS).join(", art/")}, copied art/${[...COPIED_AREAS, "facilities", "icons"].join(", art/")}, cut ${Object.keys(portraitNames).length} portraits from art/heroes and trimmed ${Object.keys(frames).length} frames from art/frames into packages/client/generated`);
+console.log(`packed ${sheets} sprite sets from art/${Object.keys(PACKED_AREAS).join(", art/")}, copied art/${[...COPIED_AREAS, "facilities", "icons"].join(", art/")} and ${Object.keys(sceneParts).length} sets of art/minigames, cut ${Object.keys(portraitNames).length} portraits from art/heroes and trimmed ${Object.keys(frames).length} frames from art/frames into packages/client/generated`);

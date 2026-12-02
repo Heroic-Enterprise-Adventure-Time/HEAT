@@ -1,27 +1,22 @@
 /*
- * The smelting gauge (Issue-491): an upright scale, with the band and the
- * heat placed on it as shares of its height, and the readings beside it.
- * The scale's size is in rem, so it follows the player's font size, and what
- * moves is bound from the play, a share in 100 each (angular.md, rule 12).
- * Nothing here is animated: the page's frame loop moves the play, and the
- * gauge is drawn where the play is.
+ * The smelting gauge, over the stage (Issue-491; on the stage since
+ * Issue-499): an upright scale, with the band and the heat placed on it as
+ * shares of its height, and the readings in the stage's top corner. The
+ * scale stands beside the furnace, where the scene's own arithmetic says
+ * that is: the game binds its box, in the stage's CSS pixels, from the view
+ * the scene drew (scene/forge-layout.ts), and until a scene has drawn there
+ * is no scale: its place is written nowhere but there (angular.md, rule 11).
+ * What moves is bound from the play, a share in 100 each (angular.md,
+ * rule 12). Nothing here is animated: the page's frame loop moves the play,
+ * and the gauge is drawn where the play is.
  */
 :host {
-  display: block;
-  margin-bottom: var(--space-lg);
-}
-
-.gauge {
-  display: flex;
-  gap: var(--space-lg);
+  display: contents;
 }
 
 .scale {
-  position: relative;
-  flex: none;
+  position: absolute;
   box-sizing: border-box;
-  inline-size: 3rem;
-  block-size: 12rem;
   overflow: hidden;
   border: var(--border) solid var(--line-frame);
   background: var(--gauge-track);
@@ -50,12 +45,18 @@
   background: var(--gauge-heat);
 }
 
+/* The readings stand on a panel's surface of their own, so that they read over the scene. */
 .readings {
+  position: absolute;
+  inset-block-start: var(--space-md);
+  inset-inline-start: var(--space-md);
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: var(--space-sm);
-  min-inline-size: 0;
+  gap: var(--space-xs);
+  min-inline-size: 9em;
+  padding: var(--space-sm) var(--space-md);
+  border: var(--border) solid var(--line-frame);
+  background: var(--surface-panel);
 }
 
 .readings p {
@@ -66,14 +67,10 @@
   font-weight: bold;
 }
 
-.detail {
-  font-size: var(--text-sm);
-}
-
 .share {
   position: relative;
   box-sizing: border-box;
-  block-size: var(--space-xl);
+  block-size: 0.75em;
   border: var(--border) solid var(--line-frame);
   background: var(--gauge-track);
 }

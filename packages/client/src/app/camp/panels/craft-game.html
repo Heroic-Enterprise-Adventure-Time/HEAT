@@ -4,39 +4,19 @@
   <h2 id="panel-title">{{ order.offer.name }}</h2>
   <p class="status">{{ summary() }}</p>
   <p>{{ odds() }}</p>
-  @if (still && stage() !== 'made') {
-    <p>The gauge below moves while it is played. Crafting without playing makes the same batch at the standard tier.</p>
-    <div class="actions">
-      <button type="button" class="button primary" [disabled]="stage() !== 'ready'" (click)="craftUnplayed()">Craft without playing</button>
-    </div>
-  }
-  @if (gaugeShown()) {
-    <heat-smelting-gauge [view]="gauge()" />
-  }
   @if (stage() !== 'made') {
+    @if (still) {
+      <p>The forge moves while the smelt is played. Crafting without playing makes the same batch at the standard tier.</p>
+    }
     <div class="actions">
-      <button
-        type="button"
-        class="button hold"
-        [attr.aria-pressed]="held()"
-        [class.primary]="!still"
-        [disabled]="!playable()"
-        (blur)="release()"
-        (keydown.enter)="press()"
-        (keydown.space)="press()"
-        (keyup.enter)="release()"
-        (keyup.space)="release()"
-        (pointerdown)="press()"
-      >
-        Heat
-      </button>
-      @if (!still) {
-        <button type="button" class="button" [disabled]="stage() !== 'ready'" (click)="craftUnplayed()">Craft without playing</button>
-      }
+      <button #unplayed type="button" class="button" [class.primary]="still" [disabled]="stage() !== 'ready'" (click)="craftUnplayed()">Craft without playing</button>
     </div>
   }
   @if (line(); as line) {
     <p class="detail">{{ line }}</p>
+  }
+  @if (gaugeShown()) {
+    <p class="detail">{{ marksWords }}</p>
   }
   <div role="status" aria-label="Crafted">
     @for (words of result(); track words) {
@@ -53,3 +33,27 @@
   <h2 id="panel-title">Crafting</h2>
   <p>The camp cannot make this craft now.</p>
 }
+
+<!-- The play's controls, which the camp draws over the stage (WorkStage): a press anywhere on them is a press of Heat. -->
+<ng-template #controls>
+  <div class="play" role="group" aria-label="Smelting" [class.open]="playable()" [style.--art-px.px]="artPx()" (mousedown)="keepFocus($event)" (pointerdown)="pressStage($event)">
+    <heat-smelting-gauge [box]="box()" [view]="gauge()" />
+    @if (stage() !== 'made') {
+      <button
+        #heat
+        type="button"
+        class="button"
+        [attr.aria-pressed]="held()"
+        [class.primary]="!still"
+        [disabled]="!playable()"
+        (blur)="release()"
+        (keydown.enter)="press()"
+        (keydown.space)="press()"
+        (keyup.enter)="release()"
+        (keyup.space)="release()"
+      >
+        Heat
+      </button>
+    }
+  </div>
+</ng-template>

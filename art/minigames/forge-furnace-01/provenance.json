@@ -3,7 +3,7 @@
   "kind": "scene fixture",
   "scene": "forge",
   "fixture": "furnace",
-  "madeFor": "The forge's working scene, where a mini game plays (decision 0070; Issue-498). Nothing draws it yet: Issue-499 draws the scene.",
+  "madeFor": "The forge's working scene, where a mini game plays (decision 0070; Issue-498). Drawn by packages/client/src/app/camp/scene/forge-scene.ts (Issue-499).",
   "service": {
     "name": "PixelLab",
     "plan": "Tier 1: Pixel Apprentice",
