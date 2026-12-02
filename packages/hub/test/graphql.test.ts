@@ -119,7 +119,7 @@ const RETIRE = `mutation($id: ID!) {
 const CRAFT = `mutation($requestId: UUID!, $heroId: ID!, $count: PositiveInt!, $inputLog: [NonNegativeInt!] = []) {
   craftRecipe(input: { requestId: $requestId, location: "millbrook", recipe: "smelt-copper", heroId: $heroId, count: $count, inputLog: $inputLog }) {
     __typename
-    ... on CraftRecipeSuccess { craft { id location recipe heroId count made { material amount } tier bonus lost madeAt camp { location } } }
+    ... on CraftRecipeSuccess { craft { id location recipe heroId count made { material amount } upgraded { material amount } tier bonus lost madeAt camp { location } } }
     ... on WarehouseFull { material amount room }
     ... on EngineUpdated { version }
     ... on Error { message }
@@ -240,7 +240,7 @@ describe("the camp through the graph", () => {
     expect(made.errors).toBeUndefined();
     expect(made.data?.craftRecipe).toEqual({
       __typename: "CraftRecipeSuccess",
-      craft: { id: requestId, location: "millbrook", recipe: "smelt-copper", heroId, count: 2, made: { material: "COPPER_INGOTS", amount: 2 }, tier: "STANDARD", bonus: 0, lost: 0, madeAt: expect.any(String) as unknown, camp: { location: "millbrook" } },
+      craft: { id: requestId, location: "millbrook", recipe: "smelt-copper", heroId, count: 2, made: { material: "COPPER_INGOTS", amount: 2 }, upgraded: null, tier: "STANDARD", bonus: 0, lost: 0, madeAt: expect.any(String) as unknown, camp: { location: "millbrook" } },
     });
     const again = await gql(CRAFT, { requestId: requestId.toUpperCase(), heroId: heroId.toUpperCase(), count: 2 }, p);
     expect(again.data?.craftRecipe).toEqual(made.data?.craftRecipe);

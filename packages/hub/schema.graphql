@@ -212,11 +212,11 @@ type Conflict implements Error {
 }
 
 """
-A craft made (decision 0070): one batch of a recipe, by one hero, with the tier the hub played the request's log to and what its rolls added. The caller's own, answered by the mutation that made it.
+A craft made (decision 0070): one batch of a recipe, by one hero, with the tier the hub played the request's log to and what its rolls added or upgraded. The caller's own, answered by the mutation that made it.
 """
 type Craft {
   """
-  How much of what was made the rolls added: one for each roll won, up to the warehouse's cap.
+  What the rolls won that went into the warehouse: how much of `made` they added, one for each roll won, up to the warehouse's cap; or, for a recipe with an upgraded output, the amount of `upgraded`.
   """
   bonus: NonNegativeInt!
 
@@ -235,11 +235,13 @@ type Craft {
   """The camp's location."""
   location: ID!
 
-  """How much more the rolls won that the warehouse had no room for."""
+  """
+  How much more the rolls won that the warehouse had no room for: turned away at its cap; or, for a recipe with an upgraded output, made as the standard output and counted in `made`, so nothing of it is gone.
+  """
   lost: NonNegativeInt!
 
   """
-  What went into the camp's warehouse: the standard result, all of it, since a craft is never cut short, and the bonus.
+  What went into the camp's warehouse of the recipe's output. For a recipe whose roll adds one more: the standard result, all of it, since a craft is never cut short, and the bonus. For a recipe with an upgraded output: the units no roll upgraded, which is an amount of 0 when every unit was.
   """
   made: Reward!
   madeAt: DateTime!
@@ -249,6 +251,11 @@ type Craft {
 
   """The tier of the play, which bought the odds of the rolls."""
   tier: CraftTier!
+
+  """
+  What went into the camp's warehouse of the recipe's upgraded output, in place of as much of `made`: one unit for each roll won, while the warehouse had room for it. Null for a recipe with no upgraded output, and for a craft no roll upgraded a unit of.
+  """
+  upgraded: Reward
 }
 
 """
@@ -266,7 +273,7 @@ input CraftRecipeInput {
   heroId: ID!
 
   """
-  The input log of the recipe's mini game: the ticks at which the player pressed or let go, in order, the first a press. Empty for a craft nobody played, which is the standard tier. At most 900 entries.
+  The input log of the recipe's mini game: the ticks at which the player pressed or let go, in order, the first a press. Empty for a craft nobody played, which is the standard tier. At most 1200 entries.
   """
   inputLog: [NonNegativeInt!]!
 
@@ -367,6 +374,7 @@ enum FacilityKind {
   LUMBER_CAMP
   MINE
   QUARRY
+  SMITHY
   WAREHOUSE
 }
 
@@ -522,6 +530,8 @@ enum Material {
   CLOTH
   COPPER_INGOTS
   COPPER_ORE
+  COPPER_SWORDS
+  FINE_COPPER_SWORDS
   HIDE
   PINE_LOGS
   STONE
@@ -543,7 +553,7 @@ type Mutation {
   buildFacility(input: BuildFacilityInput!): BuildFacilityResult
 
   """
-  Crafts a batch of a recipe at the facility of the player's camp that offers it, by one of the player's heroes there, at once: what the batch takes leaves the camp's holdings and what it makes goes into them. The hub plays the input log again with the engine's core, seeded by the request's id, to a tier, and rolls once for each unit against the chance the recipe gives that tier at the hero's level of its trait; a roll won adds one more, up to the warehouse's cap. An empty log is the standard tier. The client names the request, so a repeat makes nothing, rolls nothing again and is answered with the craft already made, whatever log it brings; the request id with another location, recipe, hero or count is BAD_USER_INPUT. Refused with EngineUpdated when the log is not empty and the page that played it does not say this deploy's version in its heat-version header, Requires while the facility is not built to the level that crafts the count, HeroDead, HeroRetired, HeroNotHere or HeroAdventuring for the hero, InsufficientResources, WarehouseFull when the standard result does not fit under the warehouse's cap, or Conflict; a log that is no play of the recipe's game, a location the player has no camp at, a recipe the location does not offer or the player does not know, a count no level of the facility crafts at once, a hero that is not the player's or one whose unit type does not carry the recipe's trait at its level, is BAD_USER_INPUT.
+  Crafts a batch of a recipe at the facility of the player's camp that offers it, by one of the player's heroes there, at once: what the batch takes leaves the camp's holdings and what it makes goes into them. The hub plays the input log again with the engine's core, seeded by the request's id, to a tier, and rolls once for each unit against the chance the recipe gives that tier at the hero's level of its trait; a roll won adds one more, up to the warehouse's cap, or, for a recipe with an upgraded output, makes that unit as the upgraded resource in place of the standard one, while the warehouse has room for it, and as the standard one after that. An empty log is the standard tier. The client names the request, so a repeat makes nothing, rolls nothing again and is answered with the craft already made, whatever log it brings; the request id with another location, recipe, hero or count is BAD_USER_INPUT. Refused with EngineUpdated when the log is not empty and the page that played it does not say this deploy's version in its heat-version header, Requires while the facility is not built to the level that crafts the count, HeroDead, HeroRetired, HeroNotHere or HeroAdventuring for the hero, InsufficientResources, WarehouseFull when the standard result does not fit under the warehouse's cap, or Conflict; a log that is no play of the recipe's game, a location the player has no camp at, a recipe the location does not offer or the player does not know, a count no level of the facility crafts at once, a hero that is not the player's or one whose unit type does not carry the recipe's trait at its level, is BAD_USER_INPUT.
   """
   craftRecipe(input: CraftRecipeInput!): CraftRecipeResult
 
@@ -924,12 +934,13 @@ type SubmitAdventureSuccess {
 }
 
 """
-The traits a unit may carry, the engine's `Trait`, each named for its craft: a gathering trait is what a party must carry for an enemy's drop to fall to it, and a crafting trait, SMELTING, is what a hero must carry to craft a recipe that needs it.
+The traits a unit may carry, the engine's `Trait`, each named for its craft: a gathering trait is what a party must carry for an enemy's drop to fall to it, and a crafting trait, SMELTING or SMITHING, is what a hero must carry to craft a recipe that needs it.
 """
 enum Trait {
   MINING
   SKINNING
   SMELTING
+  SMITHING
   WOODCUTTING
 }
 
@@ -967,6 +978,7 @@ type UnitStats {
 The unit types, the engine's `UnitType`: what a hero is and what the hall recruits.
 """
 enum UnitType {
+  BLACKSMITH
   FIGHTER
   KNIGHT
   LUMBERJACK

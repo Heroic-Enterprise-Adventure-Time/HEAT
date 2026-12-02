@@ -15,6 +15,7 @@ import {
   playedTier,
   type Recipe,
   recipeOf,
+  type Reward,
   validInputLog,
 } from "@heat/engine";
 
@@ -24,6 +25,8 @@ import {
   type Camp,
   CampChanged,
   campLevels,
+  type CappedCredit,
+  type Crafting,
   type CraftRecord,
   FacilityMissing,
   HeroChanged,
@@ -58,6 +61,14 @@ import { cappedCredits, SETTLE_ATTEMPTS } from "./submit.js";
  * craft that does not fit is refused for; what the rolls add stops at the
  * warehouse's cap, and the record says the tier, what the rolls added and
  * what the cap turned away.
+ *
+ * The upgraded output (Issue-492). For a recipe that names one, a draw won
+ * adds nothing: it makes that unit as the upgraded resource in place of the
+ * standard one, so the batch is as many units either way, credited as two
+ * resources, each under the warehouse's cap for it. A unit whose upgraded
+ * resource the warehouse has no room for is made standard, which is known to
+ * fit, the whole batch having been checked as standard; the record says how
+ * many were, and nothing is lost (`rolled`).
  *
  * A log is a play only under the engine that ran it, and the hub holds one
  * engine, its own: a log that is not empty from a page that does not say
@@ -158,6 +169,40 @@ function barred(camp: Camp, recipe: Recipe, count: number): Refusal | undefined 
   }
 }
 
+/**
+ * What the rolls won make of a batch at the camp as read, as the craft's
+ * credits and what its record says of them. The batch's standard result
+ * fits: the camp was not refused.
+ *
+ * A recipe with no upgraded output: one more of what it makes for each roll
+ * won, up to the warehouse's cap, the rest lost. One with an upgraded output:
+ * a unit made as that for each roll won while the warehouse has room for a
+ * whole unit of it, and the units past that made standard, counted as `lost`
+ * though they are in `makes`.
+ */
+export function rolled(recipe: Recipe, count: number, won: number, camp: Camp): Pick<Crafting, "bonus" | "lost" | "makes" | "upgraded"> {
+  const standard = craftMakes(recipe, count);
+  const credit = (reward: Reward): CappedCredit => {
+    const [capped] = cappedCredits([reward], camp);
+    if (!capped) throw new Error(`${recipe.id} makes nothing`);
+    return capped;
+  };
+  if (recipe.upgraded === undefined) {
+    const makes = credit({ material: standard.material, amount: standard.amount + won });
+    return { makes, bonus: makes.credit - standard.amount, lost: makes.lost };
+  }
+  const each = recipe.makes.amount;
+  const room = credit({ material: recipe.upgraded, amount: won * each });
+  const units = Math.floor(room.credit / each);
+  return {
+    makes: credit({ material: standard.material, amount: (count - units) * each }),
+    // Whole units of it, and nothing of it turned away: a unit with no room is in `makes`.
+    upgraded: units > 0 ? { ...room, credit: units * each, lost: 0 } : undefined,
+    bonus: units * each,
+    lost: (won - units) * each,
+  };
+}
+
 export function craftRecipe(
   repo: Repository,
   playerId: string,
@@ -227,16 +272,25 @@ async function craftOnce(
       throw refusal;
     }
 
-    // The standard result fits, or the camp refused above; what the rolls won goes in with it, up to the cap.
+    // The standard result fits, or the camp refused above; what the rolls won goes in with it, or in its place, up to the cap.
     const chance = bonusChance(recipe, trait, tier);
     const won = rolls().filter((roll) => roll < chance).length;
-    const [makes] = cappedCredits([{ material: standard.material, amount: standard.amount + won }], camp);
-    if (!makes) throw new Error(`${recipe.id} makes nothing`);
     try {
       const craft = await repo.craft(
         playerId,
         camp,
-        { requestId, recipe: recipe.id, count, hero, needs: { kind: recipe.facility, level }, takes: craftTakes(recipe, count), standard: standard.amount, makes, tier, unlock: recipe.unlock },
+        {
+          requestId,
+          recipe: recipe.id,
+          count,
+          hero,
+          needs: { kind: recipe.facility, level },
+          takes: craftTakes(recipe, count),
+          standard: standard.amount,
+          ...rolled(recipe, count, won, camp),
+          tier,
+          unlock: recipe.unlock,
+        },
         now,
       );
       return { craft, camp: await repo.camp(playerId, at.id) };

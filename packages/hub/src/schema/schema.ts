@@ -95,7 +95,7 @@ const UnitTypeRef = enumOf("UnitType", "The unit types, the engine's `UnitType`:
 const MaterialRef = enumOf("Material", "The resources, the engine's `Material`: there is no currency.", MATERIALS);
 const TraitRef = enumOf(
   "Trait",
-  "The traits a unit may carry, the engine's `Trait`, each named for its craft: a gathering trait is what a party must carry for an enemy's drop to fall to it, and a crafting trait, SMELTING, is what a hero must carry to craft a recipe that needs it.",
+  "The traits a unit may carry, the engine's `Trait`, each named for its craft: a gathering trait is what a party must carry for an enemy's drop to fall to it, and a crafting trait, SMELTING or SMITHING, is what a hero must carry to craft a recipe that needs it.",
   TRAITS,
 );
 const FacilityKindRef = enumOf("FacilityKind", "A camp's own facilities, the engine's `FacilityKind`, those every camp has and those it may build.", FACILITY_KINDS);
@@ -270,7 +270,7 @@ const RewardRef = builder.objectRef<Reward>("Reward").implement({
 
 const CraftRef = builder.objectRef<Crafted>("Craft").implement({
   description:
-    "A craft made (decision 0070): one batch of a recipe, by one hero, with the tier the hub played the request's log to and what its rolls added. The caller's own, answered by the mutation that made it.",
+    "A craft made (decision 0070): one batch of a recipe, by one hero, with the tier the hub played the request's log to and what its rolls added or upgraded. The caller's own, answered by the mutation that made it.",
   fields: (t) => ({
     id: t.id({ description: "The request's id, which names the craft.", resolve: ({ craft }) => craft.requestId }),
     location: t.id({ description: "The camp's location.", resolve: ({ craft }) => craft.location }),
@@ -279,12 +279,29 @@ const CraftRef = builder.objectRef<Crafted>("Craft").implement({
     count: t.int({ description: "How many of the recipe the batch was.", resolve: ({ craft }) => craft.count }),
     made: t.field({
       type: RewardRef,
-      description: "What went into the camp's warehouse: the standard result, all of it, since a craft is never cut short, and the bonus.",
+      description:
+        "What went into the camp's warehouse of the recipe's output. For a recipe whose roll adds one more: the standard result, all of it, since a craft is never cut short, and the bonus. For a recipe with an upgraded output: the units no roll upgraded, which is an amount of 0 when every unit was.",
       resolve: ({ craft }) => craft.made,
     }),
+    upgraded: t.field({
+      type: RewardRef,
+      nullable: true,
+      description:
+        "What went into the camp's warehouse of the recipe's upgraded output, in place of as much of `made`: one unit for each roll won, while the warehouse had room for it. Null for a recipe with no upgraded output, and for a craft no roll upgraded a unit of.",
+      resolve: ({ craft }) => craft.upgraded ?? null,
+    }),
     tier: t.field({ type: CraftTierRef, description: "The tier of the play, which bought the odds of the rolls.", resolve: ({ craft }) => craft.tier }),
-    bonus: t.field({ type: "NonNegativeInt", description: "How much of what was made the rolls added: one for each roll won, up to the warehouse's cap.", resolve: ({ craft }) => craft.bonus }),
-    lost: t.field({ type: "NonNegativeInt", description: "How much more the rolls won that the warehouse had no room for.", resolve: ({ craft }) => craft.lost }),
+    bonus: t.field({
+      type: "NonNegativeInt",
+      description: "What the rolls won that went into the warehouse: how much of `made` they added, one for each roll won, up to the warehouse's cap; or, for a recipe with an upgraded output, the amount of `upgraded`.",
+      resolve: ({ craft }) => craft.bonus,
+    }),
+    lost: t.field({
+      type: "NonNegativeInt",
+      description:
+        "How much more the rolls won that the warehouse had no room for: turned away at its cap; or, for a recipe with an upgraded output, made as the standard output and counted in `made`, so nothing of it is gone.",
+      resolve: ({ craft }) => craft.lost,
+    }),
     madeAt: t.field({ type: "DateTime", resolve: ({ craft }) => craft.madeAt }),
     camp: t.field({ type: CampRef, description: "The camp as it is now, with what the craft took and made.", resolve: ({ camp }) => camp }),
   }),
@@ -865,7 +882,7 @@ builder.mutationFields((t) => ({
     nullable: true,
     authScopes: { authenticated: true },
     description:
-      "Crafts a batch of a recipe at the facility of the player's camp that offers it, by one of the player's heroes there, at once: what the batch takes leaves the camp's holdings and what it makes goes into them. The hub plays the input log again with the engine's core, seeded by the request's id, to a tier, and rolls once for each unit against the chance the recipe gives that tier at the hero's level of its trait; a roll won adds one more, up to the warehouse's cap. An empty log is the standard tier. The client names the request, so a repeat makes nothing, rolls nothing again and is answered with the craft already made, whatever log it brings; the request id with another location, recipe, hero or count is BAD_USER_INPUT. Refused with EngineUpdated when the log is not empty and the page that played it does not say this deploy's version in its heat-version header, Requires while the facility is not built to the level that crafts the count, HeroDead, HeroRetired, HeroNotHere or HeroAdventuring for the hero, InsufficientResources, WarehouseFull when the standard result does not fit under the warehouse's cap, or Conflict; a log that is no play of the recipe's game, a location the player has no camp at, a recipe the location does not offer or the player does not know, a count no level of the facility crafts at once, a hero that is not the player's or one whose unit type does not carry the recipe's trait at its level, is BAD_USER_INPUT.",
+      "Crafts a batch of a recipe at the facility of the player's camp that offers it, by one of the player's heroes there, at once: what the batch takes leaves the camp's holdings and what it makes goes into them. The hub plays the input log again with the engine's core, seeded by the request's id, to a tier, and rolls once for each unit against the chance the recipe gives that tier at the hero's level of its trait; a roll won adds one more, up to the warehouse's cap, or, for a recipe with an upgraded output, makes that unit as the upgraded resource in place of the standard one, while the warehouse has room for it, and as the standard one after that. An empty log is the standard tier. The client names the request, so a repeat makes nothing, rolls nothing again and is answered with the craft already made, whatever log it brings; the request id with another location, recipe, hero or count is BAD_USER_INPUT. Refused with EngineUpdated when the log is not empty and the page that played it does not say this deploy's version in its heat-version header, Requires while the facility is not built to the level that crafts the count, HeroDead, HeroRetired, HeroNotHere or HeroAdventuring for the hero, InsufficientResources, WarehouseFull when the standard result does not fit under the warehouse's cap, or Conflict; a log that is no play of the recipe's game, a location the player has no camp at, a recipe the location does not offer or the player does not know, a count no level of the facility crafts at once, a hero that is not the player's or one whose unit type does not carry the recipe's trait at its level, is BAD_USER_INPUT.",
     errors: answers("CraftRecipe", { field: "craft", what: "the craft made, or already made by this request" }, [
       EngineUpdated,
       Requires,
