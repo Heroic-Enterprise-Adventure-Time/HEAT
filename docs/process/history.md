@@ -123,6 +123,8 @@ The review of PR-500, on 2026-12-01, found one note, four nits and two candidate
 - The banked fire's provenance said it was started with `--fps 12`, and its manifest says 10. The session's calls set no rate after `start`: the tool's own report read 12 frames at 10 fps as soon as the `scorch_mark` part was added. The provenance's `edits` now say so, and rule 36 says a rate is read from the manifest.
 - The first candidate rule: the two mock-ups of the kept parts together are evidence of a judgement and of no choice, which rule 19 had no place for. It now names `shownIn`.
 
+Rule 17, art made before the engine has its facility. The review of PR-507, on 2026-12-01 (Issue-504), raised it as a candidate rule and the owner accepted it; PR-507 was merged before the change was committed, so it landed in Issue-508. The smithy's directory and the icons of the smithy and the two swords were made before Issue-492 adds them to the engine, as the forge's art was by Issue-489, and the content test's facility check read only the facilities `FACILITIES` names, so art under a name that the issue adding it spelled differently would have been left where nothing reads it, and no test would fail. A facility's directory now names that issue in its `madeFor`, which the content test holds; an icon's entry does the same, which no test holds.
+
 ## deployment.md
 
 The first release. Run on 2026-10-18 (Issue-64), after Issue-41 built the path.
