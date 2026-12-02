@@ -529,10 +529,12 @@ if (mineLevel(atMine) === 0) {
 // under the engine that ran it (decision 0030). The crafts themselves are a
 // sandbox stack's alone, because each starts from a facility and a hero who
 // carries the recipe's trait, which the playtest grant (decision 0067) pays
-// for and dev has no grant: the grant gives what the facility, while the camp
-// has none, the hero and one craft cost, so the camp's stock of what they are
-// paid in ends each run where it began; the hero is refused while the camp
-// has no such facility, which is a stack's first run, and the facility is
+// for and dev has no grant: the grant gives what the hero and one craft
+// cost, so the camp's stock of what they are paid in ends each run where it
+// began; the hero is refused while the camp has no such facility, which is a
+// stack's first run, and a second grant gives what the facility costs, apart
+// from the first because the blacksmith's, a blacksmith and a sword together
+// cost more pine logs than a first warehouse holds, and the facility is
 // built; then one craft takes what the recipe takes and makes what it makes
 // at the standard tier, the hub's answer checked against the engine's recipe,
 // or is refused whole at the warehouse's cap once a stack's runs have filled
@@ -566,15 +568,18 @@ async function craftOnTheStack(recipe, unitType) {
   const makes = craftMakes(recipe, 1);
   const hireCost = recruitCost(recruitAt(unitType), 1);
   const unbuilt = levelOf(campIn((await graphql(token, facilitiesQuery)).data?.me), kind) === 0;
-  const needed = new Map();
-  for (const { material, amount } of [...(unbuilt ? first.cost : []), ...hireCost, ...takes]) needed.set(material, (needed.get(material) ?? 0) + amount);
-  const resources = [...needed].map(([material, amount]) => ({ material, amount }));
-  const supplied = await grantOf(token, { location: at, requestId: crypto.randomUUID(), resources });
-  const suppliedWith = (material) => supplied.body.holdings?.find((h) => h.material === material)?.balance ?? 0;
-  check(
-    supplied.status === 200 && resources.every((r) => suppliedWith(r.material) >= r.amount),
-    `the grant left the camp what ${unbuilt ? `the ${facility}, ` : ""}a ${unitType} and one craft of ${recipe.id} cost, ${priced(resources)}: ${JSON.stringify(supplied.body.holdings)}`,
-  );
+  const sumOf = (...costs) => {
+    const needed = new Map();
+    for (const { material, amount } of costs.flat()) needed.set(material, (needed.get(material) ?? 0) + amount);
+    return [...needed].map(([material, amount]) => ({ material, amount }));
+  };
+  /** Grants these resources and checks that the camp then holds what is about to be paid, which the warehouse's cap may have kept the grant short of. */
+  const supply = async (resources, toPay, what) => {
+    const supplied = await grantOf(token, { location: at, requestId: crypto.randomUUID(), resources });
+    const suppliedWith = (material) => supplied.body.holdings?.find((h) => h.material === material)?.balance ?? 0;
+    check(supplied.status === 200 && toPay.every((r) => suppliedWith(r.material) >= r.amount), `the grant left the camp what ${what} cost, ${priced(toPay)}: ${JSON.stringify(supplied.body.holdings)}`);
+  };
+  await supply(sumOf(hireCost, takes), sumOf(hireCost, takes), `a ${unitType} and one craft of ${recipe.id}`);
 
   const hired = await graphql(token, `mutation($id: UUID!) { recruitHero(input: { location: "${at}", unitType: ${wire(unitType)}, requestId: $id }) { ${recruitFields} } }`, { id: crypto.randomUUID() });
   const crafter = success(hired, "recruitHero", "hero");
@@ -583,6 +588,7 @@ async function craftOnTheStack(recipe, unitType) {
     const early = await crafting(recipe, crafter.id);
     const why = early.data?.craftRecipe;
     check(!early.errors && why?.__typename === "Requires" && why.missing?.[0]?.kind === kind, `the craft is refused while the camp has no ${facility}: ${JSON.stringify(why)} (${early.ms} ms)`);
+    await supply(first.cost, sumOf(first.cost, takes), `the ${facility} and the craft after it`);
     const raised = await graphql(token, `mutation { buildFacility(input: { location: "${at}", kind: ${kind}, level: 1 }) { __typename ... on Error { message } ... on BuildFacilitySuccess { camp { location facilities { kind level } } } } }`);
     check(!raised.errors && levelOf(success(raised, "buildFacility", "camp"), kind) === 1, `buildFacility built the ${facility} for ${priced(first.cost)}: ${JSON.stringify(raised.data)} (${raised.ms} ms)`);
   }
