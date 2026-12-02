@@ -52,7 +52,7 @@ import { FRAMES, PACKED_AREAS, PORTRAIT, SET_CLIPS } from "../src/app/sprite-set
 import { WORK_SETS } from "../src/app/work-sets.ts";
 import { checkBand, checkFrameNames, checkSlice, clearInside, frameStyles, opaqueBox, portraitStyle } from "./frame-art.mjs";
 import { glyphFrames, opaqueRows, packSet, pictureName, portraitBox } from "./pack-art.mjs";
-import { scenePart } from "./scene-art.mjs";
+import { partProvenance, scenePart } from "./scene-art.mjs";
 import { colourToken } from "./style-tokens.mjs";
 
 const from = fileURLToPath(new URL("../../../art/", import.meta.url));
@@ -115,8 +115,7 @@ for (const [set, kind] of Object.entries(WORK_SETS)) {
   for (const file of readdirSync(dir)) {
     files.set(file, { bytes: readFileSync(join(dir, file)), ...(file.endsWith(".png") && { picture: await pixels(join(dir, file)) }) });
   }
-  const provenance = JSON.parse(files.get("provenance.json").bytes.toString("utf8"));
-  const { entry, published } = scenePart({ set, kind, provenance, files });
+  const { entry, published } = scenePart({ set, kind, provenance: partProvenance(set, files), files });
   mkdirSync(join(to, "minigames", set), { recursive: true });
   for (const [as, bytes] of published) writeFileSync(join(to, "minigames", as), bytes);
   sceneParts[set] = entry;

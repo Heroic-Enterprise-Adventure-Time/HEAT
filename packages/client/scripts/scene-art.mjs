@@ -31,6 +31,13 @@ export function hashedName(file, bytes) {
   return `${file.slice(0, dot)}.${createHash("sha256").update(bytes).digest("hex").slice(0, 12)}${file.slice(dot)}`;
 }
 
+/** A set's provenance, read from its files; a set with none is refused by name, as a missing file of any other kind is. */
+export function partProvenance(set, files) {
+  const file = files.get("provenance.json");
+  if (!file) throw new Error(`art/minigames/${set} lacks provenance.json, which says what kind of part the set is (src/app/work-sets.ts)`);
+  return JSON.parse(file.bytes.toString("utf8"));
+}
+
 /** The files of the bellows' press, as many as its provenance says. */
 function pressFiles(set, provenance) {
   const frames = provenance.animations?.press?.frames;

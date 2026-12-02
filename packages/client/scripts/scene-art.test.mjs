@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hashedName, scenePart } from "./scene-art.mjs";
+import { hashedName, partProvenance, scenePart } from "./scene-art.mjs";
 
 /** A picture `width` by `height`, opaque on the rows from `top` to `bottom`, as the build reads one: its bytes, here its name's, and its pixels. */
 function picture(name, width, height, top, bottom) {
@@ -25,6 +25,11 @@ test("hashedName carries a hash of the file before its extension, so a file made
   assert.match(first, /^tileset\.[0-9a-f]{12}\.json$/);
   assert.equal(hashedName("tileset.json", Buffer.from("a")), first);
   assert.notEqual(hashedName("tileset.json", Buffer.from("b")), first);
+});
+
+test("a set's provenance is read from its files, and a set with none is refused by name", () => {
+  assert.deepEqual(partProvenance("test-room", new Map([json("provenance.json", { kind: "scene ground tileset" })])), { kind: "scene ground tileset" });
+  assert.throws(() => partProvenance("test-room", room()), /^Error: art\/minigames\/test-room lacks provenance\.json/);
 });
 
 test("a room is its tileset and its sheet, each published under the name the index gives it", () => {
