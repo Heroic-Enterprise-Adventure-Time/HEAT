@@ -16,7 +16,7 @@ import { LINES } from "./battle/unit.js";
 import { amountWords, type Material } from "./index.js";
 
 /** The unit types that have a sprite set. Those with a combat profile are in `UNIT_PROFILES`. The list declares the union (typescript.md, rule 18). */
-export const UNIT_TYPES = ["villager", "miner", "lumberjack", "fighter", "knight", "ranger", "wizard", "priest"] as const;
+export const UNIT_TYPES = ["villager", "miner", "lumberjack", "fighter", "knight", "ranger", "wizard", "priest", "blacksmith"] as const;
 export type UnitType = (typeof UNIT_TYPES)[number];
 
 /** A camp's own facilities: those every camp has and those it may build. */
@@ -385,6 +385,7 @@ export const SPRITE_SETS: Readonly<Record<UnitType, readonly string[]>> = {
   ranger: ["ranger-01"],
   wizard: ["wizard-01", "wizard-03"],
   priest: ["priest-02"],
+  blacksmith: ["blacksmith-01", "blacksmith-02"],
 };
 
 /**
@@ -415,6 +416,8 @@ export const SPRITE_SET_PRESENTATION: Readonly<Record<string, Presentation>> = {
   "priest-02": "either",
   "miner-01": "masculine",
   "lumberjack-02": "feminine",
+  "blacksmith-01": "masculine",
+  "blacksmith-02": "feminine",
 };
 
 /**

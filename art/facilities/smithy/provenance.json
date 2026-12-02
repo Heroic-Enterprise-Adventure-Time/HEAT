@@ -1,0 +1,122 @@
+{
+  "set": "smithy",
+  "kind": "facility",
+  "facility": {
+    "kind": "smithy",
+    "owner": "player",
+    "buildable": true
+  },
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "levels": {
+    "0": {
+      "file": "level-0.png",
+      "canvas": [
+        48,
+        48
+      ],
+      "pixellab": {
+        "mapObjectId": "066f780e-279a-4d0b-bd48-914bde2b12ef",
+        "tags": [
+          "heat",
+          "facility",
+          "smithy"
+        ]
+      },
+      "tool": "create_map_object",
+      "via": "MCP",
+      "createdAt": "2026-12-01",
+      "parameters": {
+        "description": "unbuilt blacksmith's site: a bare timber frame of four corner posts with no walls and no roof yet, a dark iron anvil on a tree stump, a small pile of sawn planks and wooden survey stakes, seen at a slight angle so its side shows, three-quarter view, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 48,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail",
+        "background_image": null
+      },
+      "generations": 1
+    },
+    "1": {
+      "file": "level-1.png",
+      "canvas": [
+        48,
+        48
+      ],
+      "pixellab": {
+        "mapObjectId": "052c07df-1e56-48f0-86a4-d3f223c4b2dc",
+        "tags": [
+          "heat",
+          "facility",
+          "smithy"
+        ]
+      },
+      "tool": "create_map_object",
+      "via": "MCP",
+      "createdAt": "2026-12-01",
+      "parameters": {
+        "description": "small blacksmith's workshop: an open-fronted timber smithy with plank walls under a shingled roof, a stone hearth with a glowing coal fire inside, a dark iron anvil on a tree stump in front, hammers and tongs hanging on the wall, a water barrel, seen at a slight angle so its side wall shows, three-quarter view, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 48,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail",
+        "background_image": null
+      },
+      "generations": 1
+    }
+  },
+  "rejectedTags": "Every rejected map object below is tagged heat, facility, smithy and rejected in PixelLab.",
+  "rejected": [
+    {
+      "mapObjectId": "b16fd30d-a582-4515-be2a-bb8a3cca7d54",
+      "tool": "create_map_object",
+      "via": "MCP",
+      "createdAt": "2026-12-01",
+      "parameters": {
+        "description": "small blacksmith's workshop: an open-fronted timber smithy with plank walls under a shingled roof, a stone hearth with a glowing coal fire inside, a dark iron anvil on a tree stump in front, hammers and tongs hanging on the wall, a water barrel, seen at a slight angle so its side wall shows, three-quarter view, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 48,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail",
+        "background_image": null
+      },
+      "generations": 1,
+      "why": "Level 1 a, the same description as the kept: a dark timber workshop with a brazier at its open front, darker than the camp beside it, as the forge's rejected level 1 b was."
+    },
+    {
+      "mapObjectId": "4f81592a-a862-4886-887d-48f41b24aaf3",
+      "tool": "create_map_object",
+      "via": "MCP",
+      "createdAt": "2026-12-01",
+      "parameters": {
+        "description": "unbuilt blacksmith's site: a bare timber frame of four corner posts with no walls and no roof yet, a dark iron anvil on a tree stump, a small pile of sawn planks and wooden survey stakes, seen at a slight angle so its side shows, three-quarter view, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 48,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail",
+        "background_image": null
+      },
+      "generations": 1,
+      "why": "Level 0 a, the same description as the kept: a timber frame and an anvil on a sand patch wider than the built level 1 stands on."
+    }
+  ],
+  "chosenBy": "The owner's picks, 2026-12-01 (Issue-504), taking the agent's recommendation of level 1 b, a timber workshop with its hearth and anvil showing, and level 0 b, a timber frame with an anvil on a small patch. Every candidate at each level is one piece, with no pixel detached from it. The candidates were compared side by side at 3× on the meadow's ground beside the forge's two levels, with a villager on the road (art/mockups/millbrook-smithy-3x.png, level 1 on the left and level 0 on the right); the two kept are shown on the 400×225 Millbrook map at 3× at site A, beside the forge at the foot of the square, at (236, 214) in the map's pixels, which the owner took over sites B (160, 214) and C (124, 80) and which Issue-492 writes into the camp's layout (art/mockups/millbrook-smithy-400x225-3x.png, level 1 above and level 0 below). Both mock-ups are drawn by a script from the camp's layout as packages/client/src/app/camp/scene/layout.ts held it on 2026-12-01 and the committed art, not captured from the scene: the ground laid by its corners from art/ground/meadow-01, each facility by its base at the scene's scale and each hero by its feet at half of it, rounded up.",
+  "verified": "Each level-<n>.png is byte-identical to its download from /mcp/map-objects/<id>/download and to a second download of it, 2026-12-01.",
+  "generations": {
+    "kept": 2,
+    "rejected": 2,
+    "total": 4
+  }
+}
