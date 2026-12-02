@@ -178,7 +178,11 @@ describe("static content", () => {
     // Art made before the engine has its facility is kept only with the issue that adds it (assets.md, rule 17).
     for (const { set, provenance } of artSets("facilities")) {
       if (Object.hasOwn(FACILITIES, set)) continue;
-      expect(provenance["madeFor"], `art/facilities/${set}/provenance.json's madeFor, as FACILITIES has no ${set}`).toMatch(/Issue-\d+/);
+      const madeFor = provenance["madeFor"];
+      const where = `art/facilities/${set}/provenance.json's madeFor, as FACILITIES has no ${set}`;
+      expect(typeof madeFor, where).toBe("string");
+      // The issue that adds the facility, not the one that made its art.
+      expect(madeFor, where).toMatch(/Issue-\d+ adds/);
     }
   });
 

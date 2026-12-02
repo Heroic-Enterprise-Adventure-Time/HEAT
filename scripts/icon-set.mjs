@@ -3,7 +3,7 @@
 // (docs/process/assets.md, rules 25 to 27; docs/runbooks/resource-icon.md):
 //
 //   node scripts/icon-set.mjs sheet --frames "<url with {i}>" --indices 1-5,7-63 --out <file.png> [--scale 3]
-//   node scripts/icon-set.mjs keep --object <id> --name <name> --pack <pack> --candidate <n> [--frames "<url with {i}>"]
+//   node scripts/icon-set.mjs keep --object <id> --name <name> --pack <pack> --candidate <n> [--frames "<url with {i}>"] [--made-for "<text>"]
 //
 // `sheet` draws the numbered sheet the owner picks from: every candidate of
 // a pack's review object, side by side at a whole-number scale on the battle
@@ -18,8 +18,11 @@
 // `--frames` the file is also compared with its candidate frame in the
 // review object, which is only possible before the pick is promoted out of
 // it or from a copy kept from then; without it that check is reported as not
-// made. Run again for an icon already kept, it checks the committed file
-// against the service and changes nothing. What is true of the pack, who
+// made. `--made-for` writes the entry's `madeFor`, for an icon made before the
+// engine names its resource or facility (rule 17). Run again for an icon
+// already kept, it checks the committed file against the service and its
+// entry against the pick, `madeFor` included when it is given, and changes
+// nothing. What is true of the pack, who
 // chose and how the files were verified, is written into the pack's entry by
 // hand. Prints a JSON report and exits 1 if a check fails.
 import { createHash } from "node:crypto";
@@ -62,6 +65,7 @@ const { positionals, values } = parseArgs({
     name: { type: "string" },
     pack: { type: "string" },
     candidate: { type: "string" },
+    "made-for": { type: "string" },
   },
 });
 
@@ -134,7 +138,8 @@ async function sheet() {
 async function keep() {
   const { object, name, pack } = values;
   const candidate = Number(values.candidate);
-  if (!object || !name || !pack || !Number.isInteger(candidate)) throw new Error('usage: icon-set.mjs keep --object <id> --name <name> --pack <pack> --candidate <n> [--frames "<url with {i}>"]');
+  const madeFor = values["made-for"];
+  if (!object || !name || !pack || !Number.isInteger(candidate)) throw new Error('usage: icon-set.mjs keep --object <id> --name <name> --pack <pack> --candidate <n> [--frames "<url with {i}>"] [--made-for "<text>"]');
   if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new Error(`--name: ${name} is not a file's name`);
   const failures = [];
   const provenanceFile = art("icons/provenance.json");
@@ -152,13 +157,22 @@ async function keep() {
   }
 
   const file = art(`icons/${name}.png`);
-  const entry = { file: `${name}.png`, canvas: [ICON, ICON], pack, candidate, pixellab: { objectId: object, tags: ["heat", "ui-icon", name] } };
+  const entry = {
+    file: `${name}.png`,
+    canvas: [ICON, ICON],
+    pack,
+    candidate,
+    ...(madeFor === undefined ? {} : { madeFor }),
+    pixellab: { objectId: object, tags: ["heat", "ui-icon", name] },
+  };
   const kept = provenance.icons[name];
   let wrote = false;
   if (existsSync(file) || kept) {
-    // Already kept: the committed file and its entry are checked, and nothing is written.
+    // Already kept: the committed file and its entry are checked, and nothing is written. A run
+    // given no `--made-for` checks the rest of the entry, so a re-run that leaves it out still passes.
     if (!existsSync(file) || sha256(readFileSync(file)) !== sha256(bytes)) failures.push(`art/icons/${name}.png is not the service's download of ${object}`);
-    if (JSON.stringify(kept) !== JSON.stringify(entry)) failures.push(`the entry of ${name} in art/icons/provenance.json is not this pick`);
+    const compared = madeFor === undefined && kept ? Object.fromEntries(Object.entries(kept).filter(([key]) => key !== "madeFor")) : kept;
+    if (JSON.stringify(compared) !== JSON.stringify(entry)) failures.push(`the entry of ${name} in art/icons/provenance.json is not this pick`);
   } else if (failures.length === 0) {
     writeFileSync(file, bytes);
     provenance.icons[name] = entry;
