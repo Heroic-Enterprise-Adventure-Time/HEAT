@@ -37,7 +37,7 @@ export const FORGE = {
 export interface WorkView {
   /** Device pixels per art pixel. */
   readonly scale: number;
-  /** CSS pixels per art pixel, the scale over the device pixel ratio. */
+  /** CSS pixels per art pixel: the scale, by the box's CSS width over its width in device pixels. */
   readonly cssScale: number;
   /** The window of the room the canvas shows, in art pixels. */
   readonly width: number;
@@ -52,14 +52,18 @@ export interface WorkView {
  * given device pixel ratio: the core at the largest whole number of device
  * pixels at which it fits, and at no more than `MAX_CSS_SCALE` CSS pixels,
  * centred, with the wall running on above it and the floor below and to the
- * sides.
+ * sides. What stands over the canvas is placed by `cssScale`, which is counted
+ * from the box's own CSS width and not from the ratio: the canvas is drawn that
+ * wide with that many pixels whatever the ratio says, and the two disagree in
+ * a browser that emulates a ratio without drawing at it.
  */
-export function workView(boxWidth: number, boxHeight: number, ratio = 1): WorkView {
+export function workView(boxWidth: number, boxHeight: number, ratio = 1, cssWidth = boxWidth / ratio): WorkView {
   const fits = Math.floor(Math.min(boxWidth / CORE.width, boxHeight / CORE.height));
   const scale = clamp(fits, 1, Math.max(1, Math.floor(MAX_CSS_SCALE * ratio)));
   const width = Math.max(1, Math.ceil(boxWidth / scale));
   const height = Math.max(1, Math.ceil(boxHeight / scale));
-  return { scale, cssScale: scale / ratio, width, height, x: Math.floor((width - CORE.width) / 2), y: Math.floor((height - CORE.height) / 2) };
+  const cssScale = boxWidth > 0 && cssWidth > 0 ? (scale * cssWidth) / boxWidth : scale / ratio;
+  return { scale, cssScale, width, height, x: Math.floor((width - CORE.width) / 2), y: Math.floor((height - CORE.height) / 2) };
 }
 
 /**

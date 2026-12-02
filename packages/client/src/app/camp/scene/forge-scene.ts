@@ -177,7 +177,7 @@ async function buildForgeScene(app: Application, host: HTMLElement, callbacks: F
 
   let shown = '';
   const stopWatching = watchSceneBox(host, (box) => {
-    const view = workView(box.width, box.height, box.ratio);
+    const view = workView(box.width, box.height, box.ratio, box.cssWidth);
     app.canvas.style.width = `${String(box.cssWidth)}px`;
     app.canvas.style.height = `${String(box.cssHeight)}px`;
     const key = `${String(box.width)}x${String(box.height)}@${String(box.ratio)}`;

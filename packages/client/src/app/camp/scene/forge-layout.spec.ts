@@ -45,6 +45,10 @@ describe("Where the forge's working scene stands (Issue-499)", () => {
     // The same on a dense phone, since the page is laid out in CSS pixels.
     expect(gaugeBox(workView(PHONE.width * 3, PHONE.height * 3, 3))).toEqual({ left: 308, top: 36, width: 24, height: 136 });
     expect(gaugeBox(workView(WIDE.width, WIDE.height))).toEqual({ left: (30 + 154) * 6, top: (29 + 18) * 6, width: 72, height: 408 });
+    // A browser that says the ratio is 2 and draws the box at 1: the canvas is 352 pixels in 352 CSS pixels, and the scale follows the canvas.
+    expect(gaugeBox(workView(PHONE.width, PHONE.height, 2, PHONE.width))).toEqual({ left: 308, top: 36, width: 24, height: 136 });
+    // A box with no size yet has no width to count from, and falls back to the ratio.
+    expect(workView(0, 0, 2, 0).cssScale).toBe(0.5);
     // The scale is inside the core, right of the furnace, and ends at the line everything stands on or above it.
     const { x, y, width, height } = FORGE.gauge;
     expect(x + width).toBeLessThanOrEqual(CORE.width);
