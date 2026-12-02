@@ -9,7 +9,7 @@ import { REDUCED_MOTION } from '../../reduced-motion';
 import { fakeCraftingGame, forgeCamp, renderCrafting } from '../../testing/crafting-camp';
 import { fakeFrameLoop } from '../../testing/fake-battle';
 import { fakeForgeScene } from '../../testing/fake-camp-scene';
-import { panel } from '../../testing/page';
+import { menu, panel } from '../../testing/page';
 import { textsOf } from '../../testing/texts-of';
 import { FORGE_SCENE_FACTORY } from '../camp';
 import type { Fire } from '../scene/forge-work';
@@ -42,6 +42,8 @@ const playBox = () => screen.getByRole('group', { name: 'Smelting' });
 const play = () => within(playBox());
 const heat = () => play().getByRole('button', { name: 'Heat' });
 const unplayed = () => panel().getByRole('button', { name: 'Craft without playing' });
+const back = () => panel().getByRole('link', { name: 'Back to Forge' });
+const tryAgain = () => panel().getByRole('button', { name: 'Try again' });
 const gauge = () => play().getByRole('meter', { name: 'Heat' });
 const timeInBand = () => play().getByRole('meter', { name: 'Time in the band' });
 /** The game's own controls, in the page's order, the stage before the panel; the panel has a lesson's beside them. */
@@ -231,6 +233,8 @@ describe("A recipe's mini game (Issue-491)", () => {
     // The play is over: its last reading stays over the stage, and its controls are gone.
     expect(play().getByText('0 seconds left')).toBeInTheDocument();
     expect(controls()).toEqual([]);
+    // Heat had the focus and is gone, so the focus is on the way back, and the result is told by its live region (Issue-502).
+    expect(back()).toHaveFocus();
   });
 
   it('plays out a press let go before a frame came: the log is empty, the craft standard, and the gauge stays beside the result (seen on the stack, Issue-491)', async () => {
@@ -259,6 +263,8 @@ describe("A recipe's mini game (Issue-491)", () => {
     expect(screen.queryByRole('group', { name: 'Smelting' })).not.toBeInTheDocument();
     expect(panel().queryByText('Good from 50%, perfect from 80%.')).not.toBeInTheDocument();
     expect(game.crafting()).toBe(true);
+    // The button that sent it is gone, and the focus has gone on to the way back (Issue-502).
+    expect(back()).toHaveFocus();
   });
 
   it('says what the rolls won that the warehouse had no room for', async () => {
@@ -301,16 +307,20 @@ describe("A recipe's mini game (Issue-491)", () => {
     await run(PLAY_MS);
     expect(await panel().findByRole('alert')).toHaveTextContent(/^The warehouse has no room for what this makes\.$/);
     expect(result()).toEqual([]);
+    // Heat went with the play, and the focus is on what the refusal offers (Issue-502).
+    expect(tryAgain()).toHaveFocus();
 
     // The hub was not reached: no refusal of the game's, said as the failure put it.
     game.answer = new Error('the hub answered 502');
-    await user.click(panel().getByRole('button', { name: 'Try again' }));
+    await user.click(tryAgain());
     await waitFor(() => { expect(panel().getByRole('alert')).toHaveTextContent(/^the hub answered 502$/); });
+    expect(tryAgain()).toHaveFocus();
 
     game.answer = null;
-    await user.click(panel().getByRole('button', { name: 'Try again' }));
+    await user.click(tryAgain());
     await waitFor(() => { expect(result()).toEqual(['A standard craft.', 'Made 2 copper ingots.']); });
     expect(panel().queryByRole('alert')).not.toBeInTheDocument();
+    expect(back()).toHaveFocus();
     // The same request each time: the hub makes a craft once for an id, and plays the same log to the same tier.
     expect(game.crafted).toHaveLength(3);
     expect(new Set(game.crafted.map((sent) => sent.requestId)).size).toBe(1);
@@ -326,10 +336,23 @@ describe("A recipe's mini game (Issue-491)", () => {
     expect(await panel().findByRole('alert')).toHaveTextContent(/^The game was updated while this was played, so nothing was crafted\. Go back, and the page loads the new game\.$/);
     expect(panel().queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     expect(game.crafting()).toBe(true);
+    expect(back()).toHaveFocus();
 
-    await user.click(panel().getByRole('link', { name: 'Back to Forge' }));
+    await user.click(back());
     await waitFor(() => { expect(router.url).toBe('/camp/millbrook/forge'); });
     expect(game.crafting()).toBe(false);
+  });
+
+  it('leaves the focus where the player took it during the play, away from Heat, when the play ends (Issue-502)', async () => {
+    const game = fakeCraftingGame(forgeCamp(1, 40));
+    const { user, run } = await open(game);
+    await hold(user);
+    await run(1000);
+    await letGo(user);
+    menu().getByRole('link', { name: 'Forge' }).focus();
+    await run(PLAY_MS);
+    await waitFor(() => { expect(result()).not.toEqual([]); });
+    expect(menu().getByRole('link', { name: 'Forge' })).toHaveFocus();
   });
 
   it('crafts nothing for a player who leaves before the time runs out: the play stops, its controls leave the stage, the forge is at rest, and the page may reload again', async () => {
@@ -386,5 +409,13 @@ describe("A recipe's mini game (Issue-491)", () => {
     await run(100);
     expect(forge.shown.at(-1)).toMatchObject({ shut: 0, hero: { pose: 'stance' } });
     expect(new Set(forge.shown.map((work) => work.shut))).toEqual(new Set([0, 1]));
+  });
+
+  it('moves the focus on to the way back when a player who asked for less motion crafts without playing from the keyboard (Issue-502)', async () => {
+    const game = fakeCraftingGame(forgeCamp(1, 40));
+    const { user } = await open(game, { lessMotion: true });
+    await user.keyboard('[Enter]');
+    await waitFor(() => { expect(result()).toEqual(['A standard craft.', 'Made 2 copper ingots.']); });
+    expect(back()).toHaveFocus();
   });
 });
