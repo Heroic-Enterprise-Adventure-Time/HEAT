@@ -190,13 +190,14 @@ export class CraftGame {
       this.focused = true;
       leading.focus();
     });
-    // A refusal that offers to send the craft again: the focus the page moved as it sent goes on to Try again. It follows
-    // the refusal as well as the button, since a refusal that comes before the page draws keeps the button there was.
+    // A refusal that offers to send the craft again: the focus the page moved as it sent goes on to Try again, while it is
+    // still where the page put it, so a player who moved it while the craft was out keeps it there (the review of PR-503).
+    // It follows the refusal as well as the button, since a refusal that comes before the page draws keeps the button there was.
     effect(() => {
       const [refused, again] = [this.refused(), this.tryAgain()?.nativeElement];
       if (!refused?.again || !again || !this.refocus) return;
       this.refocus = false;
-      again.focus();
+      if (this.back().hasFocus()) again.focus({ preventScroll: true });
     });
     inject(DestroyRef).onDestroy(() => {
       this.stop();

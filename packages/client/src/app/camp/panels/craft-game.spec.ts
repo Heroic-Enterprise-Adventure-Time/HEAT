@@ -46,6 +46,7 @@ const back = () => panel().getByRole('link', { name: 'Back to Forge' });
 const tryAgain = () => panel().getByRole('button', { name: 'Try again' });
 const gauge = () => play().getByRole('meter', { name: 'Heat' });
 const timeInBand = () => play().getByRole('meter', { name: 'Time in the band' });
+/** What holds the focus now. */
 /** The game's own controls, in the page's order, the stage before the panel; the panel has a lesson's beside them. */
 const controls = () => screen.queryAllByRole('button', { name: /^(Heat|Craft without playing|Try again)$/ });
 /** The fire the scene burns for where the gauge says the heat is. */
@@ -349,10 +350,33 @@ describe("A recipe's mini game (Issue-491)", () => {
     await hold(user);
     await run(1000);
     await letGo(user);
-    menu().getByRole('link', { name: 'Forge' }).focus();
+    // The player takes the focus from Heat with the keyboard, to the menu after the stage.
+    await user.tab();
+    const heroesHall = menu().getByRole('link', { name: 'Heroes hall' });
+    expect(heroesHall).toHaveFocus();
     await run(PLAY_MS);
     await waitFor(() => { expect(result()).not.toEqual([]); });
-    expect(menu().getByRole('link', { name: 'Forge' })).toHaveFocus();
+    expect(heroesHall).toHaveFocus();
+  });
+
+  it('leaves the focus where the player took it while the craft was out, away from the way back, when a refusal comes (the review of PR-503)', async () => {
+    const game = fakeCraftingGame(forgeCamp(1, 40));
+    let refuse = (): void => undefined;
+    game.craft = () => new Promise((_resolve, reject) => {
+      refuse = () => { reject(new Refusal('WarehouseFull', 'The warehouse is short of room for copper ingots: this makes 2, and it has room for 0.')); };
+    });
+    const { user, run } = await open(game);
+    await hold(user);
+    await run(PLAY_MS);
+    expect(back()).toHaveFocus();
+    // While the craft is out, the player takes the focus from the way back with the keyboard, to the lesson's control before it.
+    await user.tab({ shift: true });
+    const tipsOff = screen.getByRole('button', { name: 'Tips off' });
+    expect(tipsOff).toHaveFocus();
+    refuse();
+    expect(await panel().findByRole('alert')).toHaveTextContent(/^The warehouse has no room for what this makes\.$/);
+    expect(tipsOff).toHaveFocus();
+    expect(tryAgain()).not.toHaveFocus();
   });
 
   it('crafts nothing for a player who leaves before the time runs out: the play stops, its controls leave the stage, the forge is at rest, and the page may reload again', async () => {

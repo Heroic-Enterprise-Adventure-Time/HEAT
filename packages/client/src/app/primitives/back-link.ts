@@ -30,8 +30,18 @@ export class BackLink {
   readonly kind = input<'back' | 'close'>('back');
   private readonly link = viewChild.required<ElementRef<HTMLAnchorElement>>('link');
 
-  /** Moves the focus to the way back. */
+  /**
+   * Moves the focus to the way back, without scrolling the page to it, so
+   * that a page whose control was pressed by a finger does not jump under it
+   * (the review of PR-503).
+   */
   focus(): void {
-    this.link().nativeElement.focus();
+    this.link().nativeElement.focus({ preventScroll: true });
+  }
+
+  /** Whether the focus is on the way back. */
+  hasFocus(): boolean {
+    const link = this.link().nativeElement;
+    return link === link.ownerDocument.activeElement;
   }
 }
