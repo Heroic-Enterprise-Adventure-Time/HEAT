@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Writes an effect from PixelLab's game pack of a vfx_workbench effect, its
 // sheet and manifest, and its provenance: an action's effect (docs/process/assets.md,
-// rules 32 to 35), or a scene's, which loops on what stands in a mini game's
-// scene (rule 45).
+// rules 32 to 35), or a scene's, which stands on a fixture of a mini game's
+// scene and loops there or plays once (rule 45).
 //
 //   node scripts/effect-set.mjs --out art/effects/<set> --record <file> [--zip <file>]
 //   node scripts/effect-set.mjs --out art/minigames/<set> --record <file> [--zip <file>]
@@ -22,10 +22,11 @@
 //     "file": "heat-slash-01-game.zip", "createdAt": "...", "madeAround": "...",
 //     "parts": [{ "name": "slash_trail", "size": 0.7, "colour": [...], ... }], "edits": ["..."] }
 // "madeFor" says what a set is for while its "abilities" are still empty, before the engine has the ability.
-// A scene's effect names its "scene" in place of "abilities", and what it "shows" there:
-//   { "name": "HEAT forge fire right 01", "scene": "forge", "shows": "the fire at the right heat", "madeFor": "...", ... }
-// It loops, where an action's plays once; a pack that does the other is refused, and so is a scene's record
-// with no "shows" or with "abilities", and a set written outside its kind's directory.
+// A scene's effect names its "scene" in place of "abilities", what it "shows" there, and how it "plays":
+// "loop", for as long as the scene is in a state, or "once", on something that happens in it:
+//   { "name": "HEAT forge fire right 01", "scene": "forge", "shows": "the fire at the right heat", "plays": "loop", "madeFor": "...", ... }
+// An action's plays once. A pack that plays the other way is refused, and so is a scene's record with no
+// "shows", with no "plays" or with "abilities", and a set written outside its kind's directory.
 // "chosenBy" says who chose a set that was judged in a mock-up, when, and in which file (rule 19).
 
 import { createHash } from "node:crypto";
@@ -48,6 +49,8 @@ const refused = [];
 if (scene && area !== "minigames") refused.push(`a scene's effect is written under art/minigames, not ${area}`);
 if (!scene && area !== "effects") refused.push(`an action's effect is written under art/effects, not ${area}`);
 if (scene && [record.scene, record.shows].some((said) => typeof said !== "string" || !said)) refused.push("a scene's effect names its scene and says what it shows");
+if (scene && !["loop", "once"].includes(record.plays)) refused.push(`a scene's effect says how it plays: "loop" or "once"`);
+if (!scene && record.plays !== undefined) refused.push("an action's effect plays once; its record does not say how it plays");
 if (scene && record.abilities !== undefined) refused.push("the record names a scene and abilities; an effect is a scene's or an action's");
 if (refused.length) {
   console.log(JSON.stringify({ set, failures: refused }, null, 2));
@@ -128,9 +131,10 @@ for (const file of readdirSync(values.out)) {
 }
 const whole = manifest.clips?.find((c) => c.name === "whole");
 if (!whole) failures.push("the manifest has no whole clip");
-// A scene's effect stands in its scene for as long as the scene shows it; an action's is one blow.
+// A scene's effect plays as its record says, in a loop or once; an action's is one blow.
 const feet = scene ? "the feet of what it stands on" : "the target's feet";
-if (scene && !manifest.loop) failures.push("the effect plays once; a scene's effect loops");
+if (scene && Boolean(manifest.loop) !== (record.plays === "loop"))
+  failures.push(`the record says the effect plays ${record.plays === "loop" ? "in a loop" : "once"}, and the pack ${manifest.loop ? "loops" : "plays once"}`);
 if (!scene && manifest.loop) failures.push("the effect loops; an action's effect plays once");
 if (manifest.anchor?.kind !== "feet") failures.push(`the anchor is the ${manifest.anchor?.kind}, not ${feet}`);
 
@@ -150,7 +154,7 @@ if (failures.length) {
 const provenance = {
   set,
   kind: scene ? "scene effect" : "action effect",
-  ...(scene ? { scene: record.scene, shows: record.shows } : { abilities: record.abilities }),
+  ...(scene ? { scene: record.scene, shows: record.shows, plays: record.plays } : { abilities: record.abilities }),
   ...(record.madeFor ? { madeFor: record.madeFor } : {}),
   service: SERVICE,
   pixellab: { effectId: record.effectId, name: record.name, imageId: record.imageId },
