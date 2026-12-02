@@ -13,7 +13,7 @@
 import type { AdventureContent, Job, RetreatRule, Stage } from "./adventure/index.js";
 import type { AbilityDefinition, BattleContent, CartProfile, CombatProfile, LineReach, MonsterProfile, ResourceNodeProfile } from "./battle/index.js";
 import { LINES } from "./battle/unit.js";
-import { type Material, materialName } from "./index.js";
+import { amountWords, type Material } from "./index.js";
 
 /** The unit types that have a sprite set. Those with a combat profile are in `UNIT_PROFILES`. The list declares the union (typescript.md, rule 18). */
 export const UNIT_TYPES = ["villager", "miner", "lumberjack", "fighter", "knight", "ranger", "wizard", "priest"] as const;
@@ -194,7 +194,7 @@ export function buildRefusal(camp: BuildingCamp, kind: FacilityKind): BuildRefus
     .map(({ material, amount }) => ({ material, amount, balance: camp.holdings.find((h) => h.material === material)?.balance ?? 0 }))
     .filter((s) => s.balance < s.amount);
   if (short.length > 0) {
-    const words = short.map((s) => `${s.amount} ${materialName(s.material)}, and the camp has ${s.balance}`).join("; ");
+    const words = short.map((s) => `${amountWords(s.material, s.amount)}, and the camp has ${s.balance}`).join("; ");
     return { code: "INSUFFICIENT_RESOURCES", message: `Level ${next.level} costs ${words}.`, short };
   }
   return null;
@@ -246,7 +246,7 @@ export function recruitRefusal(camp: RecruitingCamp, recruit: Recruit): RecruitR
     .map(({ material, amount }) => ({ material, amount, balance: camp.holdings.find((h) => h.material === material)?.balance ?? 0 }))
     .filter((s) => s.balance < s.amount);
   if (short.length > 0) {
-    const words = short.map((s) => `${s.amount} ${materialName(s.material)}, and the camp has ${s.balance}`).join("; ");
+    const words = short.map((s) => `${amountWords(s.material, s.amount)}, and the camp has ${s.balance}`).join("; ");
     return { code: "INSUFFICIENT_RESOURCES", message: `a ${recruit.unitType} costs ${words}`, short };
   }
   return null;

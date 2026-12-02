@@ -1,6 +1,6 @@
 import { clamp } from 'es-toolkit';
 
-import { CRAFT_TIERS, materialName } from '@heat/engine';
+import { amountWords, CRAFT_TIERS } from '@heat/engine';
 
 import type { Crafter, CraftView, MadeView, RecipeOffer } from '../../game';
 import { type Steps, stepsOf } from '../../primitives/steps';
@@ -50,9 +50,9 @@ export function crafterWords(offer: RecipeOffer, crafter: Crafter): string {
   return `${offer.trait} ${crafter.level}`;
 }
 
-/** What a craft made: "Made 3 copper ingots." */
+/** What a craft made: "Made 3 copper ingots.", and "Made 1 copper ingot." for one. */
 export function madeWords(made: MadeView): string {
-  return `Made ${made.amount} ${materialName(made.material)}.`;
+  return `Made ${amountWords(made.material, made.amount)}.`;
 }
 
 /** The craft a mini game's page was opened for: the recipe as the camp offers it now, the hero who crafts and how many. */

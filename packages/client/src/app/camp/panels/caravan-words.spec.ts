@@ -56,6 +56,9 @@ describe('caravan words', () => {
 
   it('says why a cargo or who stays cannot depart, in the order the hub refuses them', () => {
     expect(caravanReason(millbrook, highcrag, [{ material: 'copper-ore', amount: 41 }], 0)).toBe('Millbrook holds only 40 copper ore.');
+    // One of a resource is named as one (Issue-502).
+    const lastLog: CampView = { ...millbrook, holdings: [{ material: 'pine-logs', balance: 1 }] };
+    expect(caravanReason(lastLog, highcrag, [{ material: 'pine-logs', amount: 2 }], 0)).toBe('Millbrook holds only 1 pine log.');
     expect(caravanReason(millbrook, highcrag, [{ material: 'pine-logs', amount: 70 }, { material: 'copper-ore', amount: 31 }], 0)).toBe('The cart carries 100 in all.');
     expect(caravanReason(millbrook, highcrag, [], 3)).toBe("Highcrag's heroes hall has room for 2 more.");
   });
@@ -90,6 +93,11 @@ describe('caravan words', () => {
     expect(cargoWords(caravan, result('complete', [], [{ material: 'pine-logs', amount: 60 }, { material: 'copper-ore', amount: 40 }]), 'Millbrook', 'Highcrag')).toEqual([
       "60 pine logs lost: Highcrag's warehouse was full.",
       "40 copper ore lost: Highcrag's warehouse was full.",
+    ]);
+    // One of a resource is named as one (Issue-502).
+    expect(cargoWords(caravan, result('complete', [{ material: 'pine-logs', amount: 1 }], [{ material: 'pine-logs', amount: 1 }]), 'Millbrook', 'Highcrag')).toEqual([
+      'Delivered to Highcrag: 1 pine log.',
+      "1 pine log lost: Highcrag's warehouse was full.",
     ]);
     // Arrived, cart broken: nothing delivered and nothing turned away.
     expect(cargoWords(caravan, result('complete'), 'Millbrook', 'Highcrag')).toEqual(['The cart broke on the road, and its cargo was lost.']);

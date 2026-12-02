@@ -4,6 +4,7 @@ import { sumBy } from "es-toolkit";
 
 import {
   type AdventureSnapshot,
+  amountWords,
   FACILITIES,
   hallCapacity,
   hubLevelCarrying,
@@ -11,7 +12,6 @@ import {
   jobFacilityLevel,
   jobOf,
   type Location,
-  materialName,
   must,
   type Requirement,
   type Reward,
@@ -286,7 +286,7 @@ async function startOnce(
       .map(({ material, amount }) => ({ material, amount, balance: origin.holdings.find((h) => h.material === material)?.balance ?? 0 }))
       .filter((c) => c.balance < c.amount);
     if (short.length > 0) {
-      const words = short.map((c) => `${c.amount} ${materialName(c.material)}, and the camp has ${c.balance}`).join("; ");
+      const words = short.map((c) => `${amountWords(c.material, c.amount)}, and the camp has ${c.balance}`).join("; ");
       return refuseCaravan(new InsufficientResources(`the cargo needs ${words}`, short));
     }
     const there = await repo.camp(playerId, destination.id);

@@ -49,15 +49,30 @@ export function placeWords(place: HeatPlace): string {
   return PLACES[place];
 }
 
+/** The seconds of the play left, in the readings: "15 seconds left", and "1 second left" for its last (the review of PR-503). */
+export function secondsWords(secondsLeft: number): string {
+  return `${String(secondsLeft)} ${secondsLeft === 1 ? 'second' : 'seconds'} left`;
+}
+
 /** How much of the play the heat has spent in the band, and the tier that is so far: "In the band for 62% of the smelt: good." */
 export function shareWords(view: GaugeView): string {
   return `In the band for ${view.inBand}% of the smelt: ${view.tier}.`;
 }
 
 /** The same in the few words there is room for over the stage, under the meter: "62% in the band: good." */
-export function shareLine(view: GaugeView): string {
+export function shareLine(view: Pick<GaugeView, 'inBand' | 'tier'>): string {
   return `${String(view.inBand)}% in the band: ${view.tier}.`;
 }
+
+/**
+ * The longest the share line can say, which the readings keep their width
+ * by (Issue-502): the most a standard play can have spent in the band, and a
+ * whole play in it. Which of the two is wider is the player's font's to say.
+ */
+export const SHARE_LINE_WIDEST = {
+  standard: shareLine({ inBand: SMELTING_MARKS.good - 1, tier: 'standard' }),
+  perfect: shareLine({ inBand: 100, tier: 'perfect' }),
+} as const;
 
 /** Where the tiers begin, for the meter that carries their marks: "Good from 50%, perfect from 80%." */
 export const MARKS_WORDS = `Good from ${SMELTING_MARKS.good}%, perfect from ${SMELTING_MARKS.perfect}%.`;

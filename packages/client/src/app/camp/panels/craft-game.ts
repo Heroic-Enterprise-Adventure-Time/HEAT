@@ -60,7 +60,9 @@ interface Refused {
  * the bellows pump while Heat is held, and the hero the craft names stands
  * at them. A press anywhere on the stage is a press of Heat, the one control
  * a keyboard and a screen reader meet, so the page moves the focus to Heat
- * as it opens and keeps it there through a press on the stage.
+ * as it opens and keeps it there through a press on the stage. Sending the
+ * craft takes away the control that sent it, so the focus goes on to the
+ * way back, and to Try again where a refusal offers it (Issue-502).
  *
  * The request's id is made when the page opens, because it seeds the play
  * and the hub's replay of it; a craft sent again after a failure is the same
@@ -148,6 +150,8 @@ export class CraftGame {
   private readonly controls = viewChild<TemplateRef<unknown>>('controls');
   private readonly heat = viewChild<ElementRef<HTMLButtonElement>>('heat');
   private readonly unplayed = viewChild<ElementRef<HTMLButtonElement>>('unplayed');
+  private readonly tryAgain = viewChild<ElementRef<HTMLButtonElement>>('tryAgain');
+  private readonly back = viewChild.required(BackLink);
   /** Where the heat's scale stands on the stage, beside the furnace; null until the working scene has drawn. */
   protected readonly box = computed(() => {
     const view = this.workStage.view();
@@ -167,6 +171,8 @@ export class CraftGame {
   };
   /** Whether the page has moved the focus to its leading control, which it does once. */
   private focused = false;
+  /** Whether the page moved the focus to the way back as it sent the craft, and so moves it on to Try again if a refusal offers it. */
+  private refocus = false;
   /** What the page says under its controls, by where the craft stands. */
   protected readonly line = computed(() => LINES[this.stage()]);
   /** What the craft made, a line for each thing to say; empty until it is made. */
@@ -183,6 +189,15 @@ export class CraftGame {
       if (!leading || this.focused) return;
       this.focused = true;
       leading.focus();
+    });
+    // A refusal that offers to send the craft again: the focus the page moved as it sent goes on to Try again, while it is
+    // still where the page put it, so a player who moved it while the craft was out keeps it there (the review of PR-503).
+    // It follows the refusal as well as the button, since a refusal that comes before the page draws keeps the button there was.
+    effect(() => {
+      const [refused, again] = [this.refused(), this.tryAgain()?.nativeElement];
+      if (!refused?.again || !again || !this.refocus) return;
+      this.refocus = false;
+      if (this.back().hasFocus()) again.focus({ preventScroll: true });
     });
     inject(DestroyRef).onDestroy(() => {
       this.stop();
@@ -246,6 +261,19 @@ export class CraftGame {
     return true;
   }
 
+  /**
+   * Sending a craft takes away the control that sent it, Heat at the play's
+   * end, "Craft without playing" or Try again, and the focus would fall to
+   * the page's body: where it is on one of them, it goes to the way back,
+   * which is still there (angular.md, rule 23; Issue-502). The result is told
+   * by its live region, and a refusal by its alert.
+   */
+  private keepFocusOnPage(): void {
+    const taken = [this.heat(), this.unplayed(), this.tryAgain()].some((control) => control && control.nativeElement === control.nativeElement.ownerDocument.activeElement);
+    this.refocus = taken;
+    if (taken) this.back().focus();
+  }
+
   private frame(elapsedMs: number): void {
     this.play.advance(elapsedMs, this.held());
     this.gauge.set(this.play.view());
@@ -260,6 +288,7 @@ export class CraftGame {
   private async send(log: readonly number[]): Promise<void> {
     const order = this.taken();
     if (!order) return;
+    this.keepFocusOnPage();
     this.sent.set(log);
     this.refused.set(null);
     this.stage.set('sending');
