@@ -400,7 +400,7 @@ export const SPRITE_SETS: Readonly<Record<UnitType, readonly string[]>> = {
   ranger: ["ranger-01"],
   wizard: ["wizard-01", "wizard-03"],
   priest: ["priest-02"],
-  blacksmith: ["blacksmith-01"],
+  blacksmith: ["blacksmith-01", "blacksmith-02"],
 };
 
 /**
@@ -431,7 +431,8 @@ export const SPRITE_SET_PRESENTATION: Readonly<Record<string, Presentation>> = {
   "priest-02": "either",
   "miner-01": "masculine",
   "lumberjack-02": "feminine",
-  "blacksmith-01": "either",
+  "blacksmith-01": "masculine",
+  "blacksmith-02": "feminine",
 };
 
 /**
