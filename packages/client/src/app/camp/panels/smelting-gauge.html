@@ -20,7 +20,7 @@
 }
 <div class="readings">
   <p class="place">{{ place() }}</p>
-  <p>{{ view.secondsLeft }} seconds left</p>
+  <p>{{ seconds() }}</p>
   <div class="share" role="meter" aria-label="Time in the band" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="view.inBand" [attr.aria-valuetext]="share()">
     <span class="fill" [style.inline-size.%]="view.inBand"></span>
     <span class="mark" [style.inset-inline-start.%]="marks.good"></span>

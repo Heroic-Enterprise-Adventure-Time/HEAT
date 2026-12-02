@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 
 import type { StageBox } from '../scene/forge-layout';
-import { type GaugeView, placeWords, SHARE_LINE_WIDEST, shareLine, shareWords, SMELTING_MARKS } from './smelting-play';
+import { type GaugeView, placeWords, secondsWords, SHARE_LINE_WIDEST, shareLine, shareWords, SMELTING_MARKS } from './smelting-play';
 
 /**
  * The smelting mini game's gauge (Issue-491; game.md, "Crafting"): an
@@ -32,6 +32,7 @@ export class SmeltingGauge {
   readonly box = input<StageBox | null>(null);
   protected readonly marks = SMELTING_MARKS;
   protected readonly place = computed(() => placeWords(this.view().place));
+  protected readonly seconds = computed(() => secondsWords(this.view().secondsLeft));
   protected readonly share = computed(() => shareWords(this.view()));
   protected readonly shareLine = computed(() => shareLine(this.view()));
   /** The longest the share line can say, held under it unseen, which the readings take their width from. */

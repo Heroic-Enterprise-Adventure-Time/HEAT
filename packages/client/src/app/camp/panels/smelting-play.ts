@@ -49,6 +49,11 @@ export function placeWords(place: HeatPlace): string {
   return PLACES[place];
 }
 
+/** The seconds of the play left, in the readings: "15 seconds left", and "1 second left" for its last (the review of PR-503). */
+export function secondsWords(secondsLeft: number): string {
+  return `${String(secondsLeft)} ${secondsLeft === 1 ? 'second' : 'seconds'} left`;
+}
+
 /** How much of the play the heat has spent in the band, and the tier that is so far: "In the band for 62% of the smelt: good." */
 export function shareWords(view: GaugeView): string {
   return `In the band for ${view.inBand}% of the smelt: ${view.tier}.`;

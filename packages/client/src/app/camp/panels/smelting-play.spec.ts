@@ -1,6 +1,6 @@
 import { replaySmelting, SMELTING, tierOfScore, validInputLog } from '@heat/engine';
 
-import { type GaugeView, MARKS_WORDS, placeWords, SHARE_LINE_WIDEST, shareLine, shareWords, SMELTING_MARKS, SMELTING_SECONDS, SmeltingPlay } from './smelting-play';
+import { type GaugeView, MARKS_WORDS, placeWords, secondsWords, SHARE_LINE_WIDEST, shareLine, shareWords, SMELTING_MARKS, SMELTING_SECONDS, SmeltingPlay } from './smelting-play';
 
 /** A craft's request id, which seeds the play. */
 const SEED = '3f2b1c9e-5a47-4d1e-9b0a-6c2d8e4f7a10';
@@ -75,6 +75,8 @@ describe('A play of the smelting mini game on the page (Issue-491)', () => {
 
   it('says where the heat is, how much of the smelt it has spent in the band, and where the tiers begin', () => {
     expect([placeWords('below'), placeWords('in'), placeWords('above')]).toEqual(['Below the band', 'In the band', 'Above the band']);
+    // The seconds left, and the last of them as one (the review of PR-503).
+    expect([secondsWords(15), secondsWords(2), secondsWords(1), secondsWords(0)]).toEqual(['15 seconds left', '2 seconds left', '1 second left', '0 seconds left']);
     expect(shareWords({ ...new SmeltingPlay(SEED).view(), inBand: 62, tier: 'good' })).toBe('In the band for 62% of the smelt: good.');
     // The same in the few words there is room for over the stage.
     expect(shareLine({ ...new SmeltingPlay(SEED).view(), inBand: 62, tier: 'good' })).toBe('62% in the band: good.');
