@@ -15,7 +15,9 @@ import { type GaugeView, placeWords, shareLine, shareWords, SMELTING_MARKS } fro
  *
  * It stands over the stage (Issue-499): it has no box of its own, and its
  * two parts are placed against the stage, the readings in the top corner and
- * the scale in `box`, beside the furnace of the scene under it.
+ * the scale in `box`, beside the furnace of the scene under it. The scale
+ * is drawn once the scene has said where that is, and not before: the
+ * readings say where the heat is in the meantime.
  */
 @Component({
   selector: 'heat-smelting-gauge',
@@ -24,7 +26,7 @@ import { type GaugeView, placeWords, shareLine, shareWords, SMELTING_MARKS } fro
 })
 export class SmeltingGauge {
   readonly view = input.required<GaugeView>();
-  /** Where the scale stands, in the stage's CSS pixels; null until the scene has said, when the stylesheet places it. */
+  /** Where the scale stands, in the stage's CSS pixels; null until the scene has said, and the scale is not drawn until then. */
   readonly box = input<StageBox | null>(null);
   protected readonly marks = SMELTING_MARKS;
   protected readonly place = computed(() => placeWords(this.view().place));

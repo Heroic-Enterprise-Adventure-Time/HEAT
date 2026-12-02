@@ -4,8 +4,8 @@
  * shares of its height, and the readings in the stage's top corner. The
  * scale stands beside the furnace, where the scene's own arithmetic says
  * that is: the game binds its box, in the stage's CSS pixels, from the view
- * the scene drew (scene/forge-layout.ts). Until a scene has drawn, the scale
- * stands at the same shares of the stage that it has of the room's core.
+ * the scene drew (scene/forge-layout.ts), and until a scene has drawn there
+ * is no scale: its place is written nowhere but there (angular.md, rule 11).
  * What moves is bound from the play, a share in 100 each (angular.md,
  * rule 12). Nothing here is animated: the page's frame loop moves the play,
  * and the gauge is drawn where the play is.
@@ -16,11 +16,7 @@
 
 .scale {
   position: absolute;
-  top: 16%;
-  left: 87.5%;
   box-sizing: border-box;
-  width: 7%;
-  height: 60.5%;
   overflow: hidden;
   border: var(--border) solid var(--line-frame);
   background: var(--gauge-track);

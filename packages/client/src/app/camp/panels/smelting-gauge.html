@@ -1,21 +1,23 @@
 @let view = this.view();
 @let box = this.box();
-<div
-  class="scale"
-  role="meter"
-  aria-label="Heat"
-  aria-valuemin="0"
-  aria-valuemax="100"
-  [attr.aria-valuenow]="heat()"
-  [attr.aria-valuetext]="place()"
-  [style.height.px]="box?.height"
-  [style.left.px]="box?.left"
-  [style.top.px]="box?.top"
-  [style.width.px]="box?.width"
->
-  <span class="band" [class.met]="view.place === 'in'" [style.block-size.%]="view.bandSize" [style.inset-block-end.%]="view.bandLow"></span>
-  <span class="heat" [style.block-size.%]="view.heat"></span>
-</div>
+@if (box) {
+  <div
+    class="scale"
+    role="meter"
+    aria-label="Heat"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    [attr.aria-valuenow]="heat()"
+    [attr.aria-valuetext]="place()"
+    [style.height.px]="box.height"
+    [style.left.px]="box.left"
+    [style.top.px]="box.top"
+    [style.width.px]="box.width"
+  >
+    <span class="band" [class.met]="view.place === 'in'" [style.block-size.%]="view.bandSize" [style.inset-block-end.%]="view.bandLow"></span>
+    <span class="heat" [style.block-size.%]="view.heat"></span>
+  </div>
+}
 <div class="readings">
   <p class="place">{{ place() }}</p>
   <p>{{ view.secondsLeft }} seconds left</p>
