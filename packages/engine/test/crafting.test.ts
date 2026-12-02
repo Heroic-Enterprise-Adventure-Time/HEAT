@@ -41,14 +41,9 @@ const SWORD = RECIPES["forge-copper-sword"];
 /** A forge with a second level that crafts more at once, which the content does not have yet. */
 const TWO_LEVELS = [{ batch: 5 }, { batch: 20 }];
 
-/** A camp with a forge at a level, a warehouse at a level and these balances. */
-function camp(forge: number, balances: Partial<Record<(typeof MATERIALS)[number], number>> = {}, warehouse = 1): BuildingCamp {
-  return { levels: { forge, warehouse }, holdings: Object.entries(balances).map(([material, balance]) => ({ material, balance })) };
-}
-
-/** A camp with a level 1 blacksmith's and a level 1 warehouse, and these balances. */
-function smithyCamp(balances: Partial<Record<(typeof MATERIALS)[number], number>> = {}): BuildingCamp {
-  return { levels: { smithy: 1, warehouse: 1 }, holdings: Object.entries(balances).map(([material, balance]) => ({ material, balance })) };
+/** A camp with its crafting facility at a level, `{ forge: 1 }` or `{ smithy: 1 }`, a warehouse at a level and these balances. */
+function camp(facility: BuildingCamp["levels"], balances: Partial<Record<(typeof MATERIALS)[number], number>> = {}, warehouse = 1): BuildingCamp {
+  return { levels: { ...facility, warehouse }, holdings: Object.entries(balances).map(([material, balance]) => ({ material, balance })) };
 }
 
 /** The warehouse level a facility needs to be built at all: its first level's requirement, 1 where it names none. */
@@ -225,16 +220,16 @@ describe("the blacksmith's and the copper sword, by the first numbers (Issue-492
   });
 
   it("says each resource a batch is short of, and reads the warehouse's room for the standard sword alone", () => {
-    expect(craftRefusal(smithyCamp({ "copper-ingots": 9, "pine-logs": 5 }), SWORD, 2)?.message).toBe(
+    expect(craftRefusal(camp({ smithy: 1 }, { "copper-ingots": 9, "pine-logs": 5 }), SWORD, 2)?.message).toBe(
       "2 of Forge a copper sword takes 10 copper ingots, and the camp has 9; 20 pine logs, and the camp has 5.",
     );
     const stocked = { "copper-ingots": 25, "pine-logs": 50 };
-    expect(craftRefusal(smithyCamp(stocked), SWORD, 5)).toBeNull();
+    expect(craftRefusal(camp({ smithy: 1 }, stocked), SWORD, 5)).toBeNull();
     // No room for a fine sword refuses nothing: a roll won there makes the sword a standard one.
-    expect(craftRefusal(smithyCamp({ ...stocked, "fine-copper-swords": 100 }), SWORD, 5)).toBeNull();
-    expect(craftable(smithyCamp({ ...stocked, "fine-copper-swords": 100 }), SWORD)).toBe(5);
-    expect(craftRefusal(smithyCamp({ ...stocked, "copper-swords": 98 }), SWORD, 3)).toMatchObject({ code: "WAREHOUSE_FULL", material: "copper-swords", amount: 3, room: 2 });
-    expect(craftable(smithyCamp({ ...stocked, "copper-swords": 98 }), SWORD)).toBe(2);
+    expect(craftRefusal(camp({ smithy: 1 }, { ...stocked, "fine-copper-swords": 100 }), SWORD, 5)).toBeNull();
+    expect(craftable(camp({ smithy: 1 }, { ...stocked, "fine-copper-swords": 100 }), SWORD)).toBe(5);
+    expect(craftRefusal(camp({ smithy: 1 }, { ...stocked, "copper-swords": 98 }), SWORD, 3)).toMatchObject({ code: "WAREHOUSE_FULL", material: "copper-swords", amount: 3, room: 2 });
+    expect(craftable(camp({ smithy: 1 }, { ...stocked, "copper-swords": 98 }), SWORD)).toBe(2);
   });
 });
 
@@ -284,19 +279,19 @@ describe("a facility's batch", () => {
 
 describe("craftRefusal", () => {
   it("lets a camp with the forge, the ore and the room craft", () => {
-    expect(craftRefusal(camp(1, { "copper-ore": 25 }), SMELT, 5)).toBeNull();
-    expect(craftRefusal(camp(1, { "copper-ore": 5, "copper-ingots": 99 }), SMELT, 1)).toBeNull();
+    expect(craftRefusal(camp({ forge: 1 }, { "copper-ore": 25 }), SMELT, 5)).toBeNull();
+    expect(craftRefusal(camp({ forge: 1 }, { "copper-ore": 5, "copper-ingots": 99 }), SMELT, 1)).toBeNull();
   });
 
   it("refuses for the facility's level, then for the cost, then for the warehouse's room", () => {
-    expect(craftRefusal(camp(0), SMELT, 1)).toEqual({ code: "REQUIRES", message: "Smelt copper needs a level 1 forge first.", missing: [{ kind: "forge", level: 1 }] });
-    expect(craftRefusal(camp(1, { "copper-ore": 12, "copper-ingots": 100 }), SMELT, 3)).toEqual({
+    expect(craftRefusal(camp({ forge: 0 }), SMELT, 1)).toEqual({ code: "REQUIRES", message: "Smelt copper needs a level 1 forge first.", missing: [{ kind: "forge", level: 1 }] });
+    expect(craftRefusal(camp({ forge: 1 }, { "copper-ore": 12, "copper-ingots": 100 }), SMELT, 3)).toEqual({
       code: "INSUFFICIENT_RESOURCES",
       message: "3 of Smelt copper takes 15 copper ore, and the camp has 12.",
       short: [{ material: "copper-ore", amount: 15, balance: 12 }],
     });
-    expect(craftRefusal(camp(1, { "copper-ore": 4 }), SMELT, 1)?.message).toBe("Smelt copper takes 5 copper ore, and the camp has 4.");
-    expect(craftRefusal(camp(1, { "copper-ore": 25, "copper-ingots": 98 }), SMELT, 3)).toEqual({
+    expect(craftRefusal(camp({ forge: 1 }, { "copper-ore": 4 }), SMELT, 1)?.message).toBe("Smelt copper takes 5 copper ore, and the camp has 4.");
+    expect(craftRefusal(camp({ forge: 1 }, { "copper-ore": 25, "copper-ingots": 98 }), SMELT, 3)).toEqual({
       code: "WAREHOUSE_FULL",
       message: "The warehouse is short of room for copper ingots: this makes 3, and it has room for 2.",
       material: "copper-ingots",
@@ -306,39 +301,39 @@ describe("craftRefusal", () => {
   });
 
   it("refuses a batch that needs a higher level than the camp has built, naming that level, and lets it through there", () => {
-    expect(craftRefusal(camp(1, { "copper-ore": 100 }), SMELT, 6, TWO_LEVELS)).toEqual({
+    expect(craftRefusal(camp({ forge: 1 }, { "copper-ore": 100 }), SMELT, 6, TWO_LEVELS)).toEqual({
       code: "REQUIRES",
       message: "A batch of 6 needs a level 2 forge first.",
       missing: [{ kind: "forge", level: 2 }],
     });
-    expect(craftRefusal(camp(1, { "copper-ore": 100 }), SMELT, 5, TWO_LEVELS)).toBeNull();
-    expect(craftRefusal(camp(2, { "copper-ore": 100 }), SMELT, 6, TWO_LEVELS)).toBeNull();
-    expect(craftRefusal(camp(0, { "copper-ore": 100 }), SMELT, 6, TWO_LEVELS)?.message).toBe("A batch of 6 needs a level 2 forge first.");
+    expect(craftRefusal(camp({ forge: 1 }, { "copper-ore": 100 }), SMELT, 5, TWO_LEVELS)).toBeNull();
+    expect(craftRefusal(camp({ forge: 2 }, { "copper-ore": 100 }), SMELT, 6, TWO_LEVELS)).toBeNull();
+    expect(craftRefusal(camp({ forge: 0 }, { "copper-ore": 100 }), SMELT, 6, TWO_LEVELS)?.message).toBe("A batch of 6 needs a level 2 forge first.");
   });
 
   it("reads the room from the warehouse's own level", () => {
-    expect(craftRefusal(camp(1, { "copper-ore": 25, "copper-ingots": 98 }, 2), SMELT, 3)).toBeNull();
+    expect(craftRefusal(camp({ forge: 1 }, { "copper-ore": 25, "copper-ingots": 98 }, 2), SMELT, 3)).toBeNull();
   });
 
   it("fails on a count no level of the facility crafts, which the caller refuses first", () => {
-    expect(() => craftRefusal(camp(1, { "copper-ore": 100 }), SMELT, 6)).toThrow(/crafts 6 of smelt-copper/);
+    expect(() => craftRefusal(camp({ forge: 1 }, { "copper-ore": 100 }), SMELT, 6)).toThrow(/crafts 6 of smelt-copper/);
   });
 });
 
 describe("craftable", () => {
   it("is the least of the facility's batch, what the stock pays for and what the warehouse has room for", () => {
-    expect(craftable(camp(0, { "copper-ore": 100 }), SMELT)).toBe(0);
-    expect(craftable(camp(1, { "copper-ore": 100 }), SMELT)).toBe(5);
-    expect(craftable(camp(1, { "copper-ore": 14 }), SMELT)).toBe(2);
-    expect(craftable(camp(1), SMELT)).toBe(0);
-    expect(craftable(camp(1, { "copper-ore": 100, "copper-ingots": 97 }), SMELT)).toBe(3);
-    expect(craftable(camp(1, { "copper-ore": 100, "copper-ingots": 100 }), SMELT)).toBe(0);
+    expect(craftable(camp({ forge: 0 }, { "copper-ore": 100 }), SMELT)).toBe(0);
+    expect(craftable(camp({ forge: 1 }, { "copper-ore": 100 }), SMELT)).toBe(5);
+    expect(craftable(camp({ forge: 1 }, { "copper-ore": 14 }), SMELT)).toBe(2);
+    expect(craftable(camp({ forge: 1 }), SMELT)).toBe(0);
+    expect(craftable(camp({ forge: 1 }, { "copper-ore": 100, "copper-ingots": 97 }), SMELT)).toBe(3);
+    expect(craftable(camp({ forge: 1 }, { "copper-ore": 100, "copper-ingots": 100 }), SMELT)).toBe(0);
   });
 
   it("is always a count the camp is not refused", () => {
     for (const ore of [0, 4, 5, 26, 100]) {
       for (const ingots of [0, 96, 99, 100]) {
-        const at = camp(1, { "copper-ore": ore, "copper-ingots": ingots });
+        const at = camp({ forge: 1 }, { "copper-ore": ore, "copper-ingots": ingots });
         const most = craftable(at, SMELT);
         if (most > 0) expect(craftRefusal(at, SMELT, most), `${ore} ore, ${ingots} ingots`).toBeNull();
         if (most < batchOf("forge", 1)) expect(craftRefusal(at, SMELT, most + 1), `${ore} ore, ${ingots} ingots`).not.toBeNull();
