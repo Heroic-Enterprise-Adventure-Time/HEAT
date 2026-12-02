@@ -123,6 +123,14 @@ The review of PR-500, on 2026-12-01, found one note, four nits and two candidate
 - The banked fire's provenance said it was started with `--fps 12`, and its manifest says 10. The session's calls set no rate after `start`: the tool's own report read 12 frames at 10 fps as soon as the `scorch_mark` part was added. The provenance's `edits` now say so, and rule 36 says a rate is read from the manifest.
 - The first candidate rule: the two mock-ups of the kept parts together are evidence of a judgement and of no choice, which rule 19 had no place for. It now names `shownIn`.
 
+Rule 17, art made before the engine has its facility. The review of PR-507, on 2026-12-01 (Issue-504), raised it as a candidate rule and the owner accepted it; PR-507 was merged before the change was committed, so it landed in Issue-508. The smithy's directory and the icons of the smithy and the two swords were made before Issue-492 adds them to the engine, as the forge's art was by Issue-489, and the content test's facility check read only the facilities `FACILITIES` names, so art under a name that the issue adding it spelled differently would have been left where nothing reads it, and no test would fail. A facility's directory now names that issue in its `madeFor`, which the content test holds; an icon's entry does the same, which no test holds.
+
+The review of PR-509, on 2026-12-01, found one finding, one important comment and one nit, and raised a candidate rule; the owner accepted all four:
+
+- Rule 17 asked an icon's entry for a `madeFor` that `docs/runbooks/resource-icon.md` never wrote, and `scripts/icon-set.mjs keep`, run again, compared the whole entry with one it built without the field, so the three icons failed the check the runbook promises. `keep` now takes `--made-for`, writes it after `candidate`, and checks it when given; a run without it checks the rest. The runbook's steps 1 and 6 say so.
+- The content test accepted a `madeFor` that named any issue, the one that made the art among them, and a missing one failed on its type before the test's message. It now checks the type first, with the message, and asks for the words `Issue-<n> adds`, which rule 17 now names.
+- Rule 47, the candidate rule: a field a rule adds to a provenance that a script writes is written by that script and checked when it runs again.
+
 ## deployment.md
 
 The first release. Run on 2026-10-18 (Issue-64), after Issue-41 built the path.
