@@ -71,7 +71,7 @@
     "what": "Where the scene as drawn differs from the mock-ups (Issue-506).",
     "heroLine": 74,
     "heroLineNote": "The scene shows the piece to frame 3 and never frame 4, the blade (the piece's `shown`; the owner, 2026-12-02), and frame 3 is 3 rows thick where the blade is 2. So the smith stands 12 px behind the fixtures' line, a row further back than the mock-ups have it: the top of the piece as worked is 21 above the line, the face's 18 and frame 3's 3, less the 9 of the hammer's head. At the blow the head rests on frame 3, and is 3 px into the billet on frames 0 and 1 and 1 into frame 2.",
-    "overlay": "The bar is a page element where the mock-ups put it, x 134 to 142 and y 26 to 81 of the core; what the mock-ups drew as a count of the blows left is the game's readings, in the stage's top corner, and Strike is at the stage's foot, each a page element at a size of its own, in the page's units."
+    "overlay": "The bar is a page element where the mock-ups put it, x 134 to 142 and y 26 to 81 of the core; what the mock-ups drew as a count of the blows left is the game's readings, two rows in the stage's top corner that on a phone's stage stand on the wall, over no part, and Strike is at the stage's foot, each a page element at a size of its own, in the page's units."
   },
   "files": {
     "tileset.png": "The 64×64 sheet of 16 tiles, 16×16 each.",
