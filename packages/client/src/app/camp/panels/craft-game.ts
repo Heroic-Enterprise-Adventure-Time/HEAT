@@ -10,7 +10,7 @@ import { REDUCED_MOTION } from '../../reduced-motion';
 import { CampState } from '../camp-state';
 import { gaugeBox } from '../scene/forge-layout';
 import { atWork, OPEN, stepPump } from '../scene/forge-work';
-import { WorkStage } from '../work-stage';
+import { type StagedPlay, WorkStage } from '../work-stage';
 import { bonusWords, type CraftOrder, craftOrder, madeWords, oddsWords, orderWords, tierWords } from './crafting-words';
 import { SmeltingGauge } from './smelting-gauge';
 import { MARKS_WORDS, SMELTING_SECONDS, SmeltingPlay } from './smelting-play';
@@ -144,8 +144,8 @@ export class CraftGame {
   /** Where the tiers begin, under the craft's words while the gauge shows their marks. */
   protected readonly marksWords = MARKS_WORDS;
 
-  /** The play's controls, which the camp draws over its stage. */
-  private readonly controls = viewChild.required<TemplateRef<unknown>>('controls');
+  /** The play's controls, which the camp draws over its stage; the stage may ask before this page has drawn, when there is none yet. */
+  private readonly controls = viewChild<TemplateRef<unknown>>('controls');
   private readonly heat = viewChild<ElementRef<HTMLButtonElement>>('heat');
   private readonly unplayed = viewChild<ElementRef<HTMLButtonElement>>('unplayed');
   /** Where the heat's scale stands on the stage, beside the furnace; null until the working scene has drawn. */
@@ -155,6 +155,16 @@ export class CraftGame {
   });
   /** CSS pixels to one of the scene's art pixels, which the controls size their words from; null until the scene has drawn. */
   protected readonly artPx = computed(() => this.workStage.view()?.cssScale ?? null);
+  /** What the stage shows of this craft: its controls while there is a gauge to show, and the forge following the play. */
+  private readonly staged: StagedPlay = {
+    controls: computed(() => (this.order() && this.gaugeShown() ? (this.controls() ?? null) : null)),
+    work: computed(() => {
+      const order = this.order();
+      return order
+        ? atWork({ playing: this.stage() === 'playing', place: this.place(), held: this.held(), pump: this.pump() }, order.crafter.hero.spriteSet, this.still)
+        : null;
+    }),
+  };
   /** Whether the page has moved the focus to its leading control, which it does once. */
   private focused = false;
   /** What the page says under its controls, by where the craft stands. */
@@ -166,16 +176,7 @@ export class CraftGame {
   });
 
   constructor() {
-    // The stage shows this craft: its controls while there is a gauge to show, and the forge following the play.
-    effect(() => {
-      const order = this.order();
-      this.workStage.controls.set(order && this.gaugeShown() ? this.controls() : null);
-      this.workStage.work.set(
-        order
-          ? atWork({ playing: this.stage() === 'playing', place: this.place(), held: this.held(), pump: this.pump() }, order.crafter.hero.spriteSet, this.still)
-          : null,
-      );
-    });
+    this.workStage.open(this.staged);
     // Craft opened this page, and the play is in the stage: the focus goes to Heat, or to the craft that needs no motion.
     effect(() => {
       const leading = (this.still ? this.unplayed() : this.heat())?.nativeElement;
@@ -186,8 +187,7 @@ export class CraftGame {
     inject(DestroyRef).onDestroy(() => {
       this.stop();
       this.game.crafting.set(false);
-      this.workStage.controls.set(null);
-      this.workStage.work.set(null);
+      this.workStage.close(this.staged);
     });
   }
 
