@@ -455,7 +455,7 @@ describe('A recipe whose mini game the page does not play yet (Issue-492)', () =
     expect(panel().getByRole('heading', { name: 'Forge a copper sword', level: 2 })).toBeInTheDocument();
     expect(panel().getByRole('link', { name: "Back to Blacksmith's" })).toHaveAttribute('href', '/camp/millbrook/smithy');
     expect(panel().getByText('Tess crafts 2, with smithing 2.')).toBeInTheDocument();
-    expect(panel().getByText('Each one crafted is made as fine copper swords on 5 rolls in 100 at standard, 15 at good and 25 at perfect.')).toBeInTheDocument();
+    expect(panel().getByText('Each one crafted is made as 1 fine copper sword on 5 rolls in 100 at standard, 15 at good and 25 at perfect.')).toBeInTheDocument();
     expect(panel().getByText('This craft has no game to play yet, so it is made at the standard tier.')).toBeInTheDocument();
     expect(unplayed()).toHaveFocus();
     expect(unplayed()).toHaveClass('primary');

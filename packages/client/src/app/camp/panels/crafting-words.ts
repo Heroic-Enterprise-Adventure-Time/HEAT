@@ -107,14 +107,14 @@ export function orderWords(order: CraftOrder): string {
  * What the mini game can win at the hero's level of the trait, tier by tier,
  * leaving out a tier that wins nothing: "Each one crafted wins one more on
  * 10 rolls in 100 at good and 20 at perfect.", and of a recipe with an
- * upgraded output, "Each one crafted is made as fine copper swords on 5
+ * upgraded output, "Each one crafted is made as 1 fine copper sword on 5
  * rolls in 100 at standard, 15 at good and 25 at perfect."; where no tier
  * wins anything, that the play wins nothing more.
  */
 export function oddsWords({ offer, crafter }: Pick<CraftOrder, 'crafter' | 'offer'>): string {
   const [first, ...rest] = CRAFT_TIERS.filter((tier) => crafter.odds[tier] > 0);
   if (first === undefined) return 'At this level of the trait the play wins nothing more.';
-  const wins = offer.upgraded ? `is made as ${materialName(offer.upgraded.material)}` : 'wins one more';
+  const wins = offer.upgraded ? `is made as ${amountWords(offer.upgraded.material, offer.makes.amount)}` : 'wins one more';
   return `Each one crafted ${wins} on ${listWords([`${crafter.odds[first]} rolls in 100 at ${first}`, ...rest.map((tier) => `${crafter.odds[tier]} at ${tier}`)])}.`;
 }
 

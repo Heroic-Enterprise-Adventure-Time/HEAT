@@ -159,7 +159,7 @@ describe('A craft whose roll makes the upgraded output, in words (Issue-492)', (
   });
 
   it('says the odds as what each one crafted is made as', () => {
-    expect(oddsWords(order)).toBe('Each one crafted is made as fine copper swords on 5 rolls in 100 at standard, 15 at good and 25 at perfect.');
+    expect(oddsWords(order)).toBe('Each one crafted is made as 1 fine copper sword on 5 rolls in 100 at standard, 15 at good and 25 at perfect.');
   });
 
   it('says what was made of each, leaving out one the craft made none of', () => {
