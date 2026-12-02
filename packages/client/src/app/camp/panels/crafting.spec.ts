@@ -2,7 +2,7 @@ import { waitFor, within } from '@testing-library/angular/zoneless';
 
 import { must } from '@heat/engine';
 
-import { fakeCraftingGame, forgeCamp, renderCrafting, WREN } from '../../testing/crafting-camp';
+import { BRAM, fakeCraftingGame, forgeCamp, renderCrafting, smithyCamp, TESS, WREN } from '../../testing/crafting-camp';
 import { panel } from '../../testing/page';
 import { wordsOf } from '../../testing/texts-of';
 
@@ -101,6 +101,29 @@ describe("A facility's recipes (Issue-490)", () => {
     expect(craft()).toBeDisabled();
     expect(recipe().getByText('No hero here knows smelting at level 1.')).toBeInTheDocument();
     expect(recipe().queryByRole('list', { name: 'Who crafts Smelt copper' })).not.toBeInTheDocument();
+  });
+
+  it("lists the blacksmith's recipe with what a roll won makes of one, beside the warehouse's room for it, and the blacksmith who forges it; the forge's recipe has no such line (Issue-492)", async () => {
+    const SWORD = 'Forge a copper sword';
+    // 198 fine copper swords in a warehouse of 200: room for two more.
+    const { user, router, settle } = await renderCrafting(fakeCraftingGame(smithyCamp(20, 0, 198), [BRAM, TESS]), 'smithy');
+    expect(panel().getByRole('heading', { name: "Blacksmith's", level: 2 })).toBeInTheDocument();
+    expect(wordsOf(recipe(SWORD).getAllByRole('term'))).toEqual(['Takes', 'Makes', 'On a roll won']);
+    expect(wordsOf(recipe(SWORD).getAllByRole('definition'))).toEqual([
+      'copper ingots 5 the camp has 20 pine logs 10 the camp has 90',
+      'copper swords 1 room for 200 more',
+      'fine copper swords 1 in place of 1 copper sword, with room for 2 more',
+    ]);
+    // The blacksmith smiths; the miner smelts and does not.
+    expect(wordsOf(within(recipe(SWORD).getByRole('list', { name: `Who crafts ${SWORD}` })).getAllByRole('listitem'))).toEqual(['Tess blacksmith, level 2 smithing 2']);
+    await user.click(recipe(SWORD).getByRole('button', { name: 'Craft' }));
+    await waitFor(() => { expect(router.url).toBe('/camp/millbrook/smithy/recipes/forge-copper-sword?hero=h4&count=1'); });
+
+    await router.navigateByUrl('/camp/millbrook/forge');
+    await settle();
+    expect(wordsOf(recipe().getAllByRole('term'))).toEqual(['Takes', 'Makes']);
+    // The blacksmith smelts too, and better than the miner, so stands first.
+    expect(wordsOf(crafters().getAllByRole('listitem'))).toEqual(['Tess blacksmith, level 2 smelting 2', 'Bram miner, level 2 smelting 1']);
   });
 
   it('lists no recipe before the forge is built, and none at a facility that offers none', async () => {

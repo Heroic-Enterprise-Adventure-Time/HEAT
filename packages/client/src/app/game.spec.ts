@@ -412,6 +412,8 @@ describe('Game', () => {
       { unitType: 'fighter', cost: [{ material: 'copper-ore', amount: 40, balance: 0 }], reason: 'Not enough copper ore.' },
       // The first unit type a hall's level gates (Issue-286): the level is said before what it costs.
       { unitType: 'ranger', cost: [{ material: 'pine-logs', amount: 40, balance: 0 }, { material: 'cloth', amount: 10, balance: 0 }], reason: 'Needs a level 2 hall.' },
+      // The first recruit paid for in something crafted (Issue-492).
+      { unitType: 'blacksmith', cost: [{ material: 'copper-ingots', amount: 10, balance: 0 }, { material: 'pine-logs', amount: 20, balance: 0 }], reason: 'Not enough copper ingots or pine logs.' },
     ]);
 
     const hero = must(await run(game.recruit('villager')), 'the hero');
@@ -439,7 +441,8 @@ describe('Game', () => {
   it('says the hall is full when every slot holds a dead hero, before what it costs', async () => {
     const { game, run } = setup(playerWith([], 4, 0));
     await run();
-    expect(game.recruits().map((r) => r.reason)).toEqual(['The hall is full. Retire a hero to free a slot.', 'The hall is full. Retire a hero to free a slot.', 'The hall is full. Retire a hero to free a slot.', 'The hall is full. Retire a hero to free a slot.', 'Needs a level 2 hall.']);
+    const full = 'The hall is full. Retire a hero to free a slot.';
+    expect(game.recruits().map((r) => r.reason)).toEqual([full, full, full, full, 'Needs a level 2 hall.', full]);
   });
 
   it('retires a hero, which moves it to the retired and makes the villager free again', async () => {

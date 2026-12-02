@@ -6,7 +6,7 @@ import { replaySmelting, SMELTING } from '@heat/engine';
 import { FRAME_LOOP } from '../../frame-loop';
 import { Refusal } from '../../hub';
 import { REDUCED_MOTION } from '../../reduced-motion';
-import { fakeCraftingGame, forgeCamp, renderCrafting } from '../../testing/crafting-camp';
+import { BRAM, fakeCraftingGame, forgeCamp, renderCrafting, smithyCamp, TESS } from '../../testing/crafting-camp';
 import { fakeFrameLoop } from '../../testing/fake-battle';
 import { fakeForgeScene } from '../../testing/fake-camp-scene';
 import { menu, panel } from '../../testing/page';
@@ -441,5 +441,61 @@ describe("A recipe's mini game (Issue-491)", () => {
     await user.keyboard('[Enter]');
     await waitFor(() => { expect(result()).toEqual(['A standard craft.', 'Made 2 copper ingots.']); });
     expect(back()).toHaveFocus();
+  });
+});
+
+describe('A recipe whose mini game the page does not play yet (Issue-492)', () => {
+  /** "Forge a copper sword" for Tess, the blacksmith, and a batch of two. */
+  const SWORD = 'smithy/recipes/forge-copper-sword?hero=h4&count=2';
+  /** Millbrook with a blacksmith's and 20 copper ingots, a miner and a blacksmith there. */
+  const smithing = () => fakeCraftingGame(smithyCamp(20), [BRAM, TESS]);
+
+  it('opens on the craft, with what a tier makes of each one and the craft that needs no play, which leads and holds the focus; no gauge and no Heat stand over the stage, and no working scene under it', async () => {
+    const { forge } = await open(smithing(), { address: SWORD });
+    expect(panel().getByRole('heading', { name: 'Forge a copper sword', level: 2 })).toBeInTheDocument();
+    expect(panel().getByRole('link', { name: "Back to Blacksmith's" })).toHaveAttribute('href', '/camp/millbrook/smithy');
+    expect(panel().getByText('Tess crafts 2, with smithing 2.')).toBeInTheDocument();
+    expect(panel().getByText('Each one crafted is made as fine copper swords on 5 rolls in 100 at standard, 15 at good and 25 at perfect.')).toBeInTheDocument();
+    expect(panel().getByText('This craft has no game to play yet, so it is made at the standard tier.')).toBeInTheDocument();
+    expect(unplayed()).toHaveFocus();
+    expect(unplayed()).toHaveClass('primary');
+    expect(controls()).toEqual([unplayed()]);
+    expect(screen.queryByRole('group', { name: 'Smelting' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('meter')).not.toBeInTheDocument();
+    expect(panel().queryByText('Good from 50%, perfect from 80%.')).not.toBeInTheDocument();
+    // The blacksmith's has no working scene yet (Issue-505): the stage keeps the camp.
+    expect(forge.standing).toBe(0);
+    expect(forge.shown).toEqual([]);
+  });
+
+  it('says nothing of the forge to a player who asked for less motion, since nothing here moves', async () => {
+    await open(smithing(), { address: SWORD, lessMotion: true });
+    expect(panel().queryByText(/The forge moves/)).not.toBeInTheDocument();
+    expect(unplayed()).toHaveFocus();
+  });
+
+  it('crafts without playing, an empty log, and says what was made of each where a roll made one the upgraded output', async () => {
+    const game = smithing();
+    game.rolls = { tier: 'standard', bonus: 1, lost: 0 };
+    const { user } = await open(game, { address: SWORD });
+    await user.click(unplayed());
+    await waitFor(() => { expect(result()).toEqual(['A standard craft.', 'Made 1 copper sword and 1 fine copper sword.']); });
+    expect(game.crafted).toMatchObject([{ recipe: 'forge-copper-sword', heroId: 'h4', count: 2, inputLog: [] }]);
+    expect(panel().getByRole('link', { name: "Back to Blacksmith's" })).toHaveFocus();
+  });
+
+  it('says that the rolls made none of them the upgraded output, since the standard tier had a chance to', async () => {
+    const { user } = await open(smithing(), { address: SWORD });
+    await user.click(unplayed());
+    await waitFor(() => { expect(result()).toEqual(['A standard craft.', 'Made 2 copper swords.', 'The rolls made none of them fine copper swords this time.']); });
+  });
+
+  it('says what the rolls won that the warehouse had no room for as the upgraded output, which was made as the recipe names it', async () => {
+    const game = smithing();
+    game.rolls = { tier: 'standard', bonus: 0, lost: 1 };
+    const { user } = await open(game, { address: SWORD });
+    await user.click(unplayed());
+    const lost = 'The rolls won 1 more as fine copper swords that the warehouse had no room for, so they were made as copper swords.';
+    await waitFor(() => { expect(result()).toEqual(['A standard craft.', 'Made 2 copper swords.', lost]); });
   });
 });

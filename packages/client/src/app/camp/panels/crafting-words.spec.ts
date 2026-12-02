@@ -1,7 +1,7 @@
 import { must } from '@heat/engine';
 
 import type { Crafter, CraftView, HeroView, RecipeOffer } from '../../game';
-import { batchMakes, batchTakes, bonusWords, countOf, countSteps, crafterWords, craftOrder, madeWords, mostWords, oddsWords, orderWords, tierWords } from './crafting-words';
+import { batchMakes, batchTakes, bonusWords, countOf, countSteps, crafterWords, craftOrder, madeWords, mostWords, oddsWords, orderWords, tierWords, upgradedWords } from './crafting-words';
 
 const bram: HeroView = { id: 'h1', name: 'Bram', unitType: 'miner', spriteSet: 'miner-01', location: 'millbrook', recruitedAt: '2026-10-20T07:00:00.000Z', level: 2, xp: 30, status: 'ALIVE', retiredAt: null };
 
@@ -11,6 +11,7 @@ const smelt: RecipeOffer = {
   name: 'Smelt copper',
   takes: [{ material: 'copper-ore', amount: 5, balance: 40 }],
   makes: { material: 'copper-ingots', amount: 1, room: 100 },
+  upgraded: null,
   trait: 'smelting',
   traitLevel: 1,
   crafters: [{ hero: bram, level: 1, odds: { standard: 0, good: 10, perfect: 20 } }],
@@ -51,11 +52,11 @@ describe('A craft in words (Issue-490)', () => {
 
   it("says a hero's level in the recipe's trait, and what a craft made", () => {
     expect(crafterWords(smelt, { hero: bram, level: 2, odds: { standard: 10, good: 20, perfect: 35 } })).toBe('smelting 2');
-    expect(madeWords({ material: 'copper-ingots', amount: 3 })).toBe('Made 3 copper ingots.');
+    expect(madeWords({ made: { material: 'copper-ingots', amount: 3 }, upgraded: null })).toBe('Made 3 copper ingots.');
   });
 
   it('names one ingot as one (Issue-502)', () => {
-    expect(madeWords({ material: 'copper-ingots', amount: 1 })).toBe('Made 1 copper ingot.');
+    expect(madeWords({ made: { material: 'copper-ingots', amount: 1 }, upgraded: null })).toBe('Made 1 copper ingot.');
   });
 });
 
@@ -98,10 +99,11 @@ describe("A craft's mini game in words (Issue-491)", () => {
   });
 
   it("says what each tier wins at the hero's level, leaving out a tier that wins nothing", () => {
-    expect(oddsWords(first)).toBe('Each one crafted wins one more on 10 rolls in 100 at good and 20 at perfect.');
-    expect(oddsWords(second)).toBe('Each one crafted wins one more on 10 rolls in 100 at standard, 20 at good and 35 at perfect.');
-    expect(oddsWords({ ...first, odds: { standard: 0, good: 0, perfect: 20 } })).toBe('Each one crafted wins one more on 20 rolls in 100 at perfect.');
-    expect(oddsWords({ ...first, odds: { standard: 0, good: 0, perfect: 0 } })).toBe('At this level of the trait the play wins nothing more.');
+    const odds = (crafter: Crafter) => oddsWords({ offer, crafter });
+    expect(odds(first)).toBe('Each one crafted wins one more on 10 rolls in 100 at good and 20 at perfect.');
+    expect(odds(second)).toBe('Each one crafted wins one more on 10 rolls in 100 at standard, 20 at good and 35 at perfect.');
+    expect(odds({ ...first, odds: { standard: 0, good: 0, perfect: 20 } })).toBe('Each one crafted wins one more on 20 rolls in 100 at perfect.');
+    expect(odds({ ...first, odds: { standard: 0, good: 0, perfect: 0 } })).toBe('At this level of the trait the play wins nothing more.');
   });
 
   it('names the tier the hub played a craft to, and a tier it does not know as the hub named it', () => {
@@ -110,13 +112,68 @@ describe("A craft's mini game in words (Issue-491)", () => {
   });
 
   it("says what the hub's rolls added and what the warehouse turned away, and nothing of rolls the tier gave no chance", () => {
-    const craft = (tier: string, bonus: number, lost: number): CraftView => ({ id: 'r1', made: { material: 'copper-ingots', amount: 2 + bonus }, tier, bonus, lost });
-    expect(bonusWords(craft('good', 1, 0), first)).toEqual(['The rolls won 1 of them.']);
-    expect(bonusWords(craft('perfect', 1, 2), first)).toEqual(['The rolls won 1 of them.', 'The rolls won 2 more that the warehouse had no room for.']);
-    expect(bonusWords(craft('perfect', 0, 2), first)).toEqual(['The rolls won 2 more that the warehouse had no room for.']);
-    expect(bonusWords(craft('good', 0, 0), first)).toEqual(['The rolls won nothing more this time.']);
+    const words = (tier: string, bonus: number, lost: number) =>
+      bonusWords({ id: 'r1', made: { material: 'copper-ingots', amount: 2 + bonus }, upgraded: null, tier, bonus, lost }, { offer, crafter: first });
+    expect(words('good', 1, 0)).toEqual(['The rolls won 1 of them.']);
+    expect(words('perfect', 1, 2)).toEqual(['The rolls won 1 of them.', 'The rolls won 2 more that the warehouse had no room for.']);
+    expect(words('perfect', 0, 2)).toEqual(['The rolls won 2 more that the warehouse had no room for.']);
+    expect(words('good', 0, 0)).toEqual(['The rolls won nothing more this time.']);
     // Standard wins nothing at smelting 1, which the page said before the craft; and a tier this client does not know has no chance it can name.
-    expect(bonusWords(craft('standard', 0, 0), first)).toEqual([]);
-    expect(bonusWords(craft('masterwork', 0, 0), first)).toEqual([]);
+    expect(words('standard', 0, 0)).toEqual([]);
+    expect(words('masterwork', 0, 0)).toEqual([]);
+  });
+});
+
+describe('A craft whose roll makes the upgraded output, in words (Issue-492)', () => {
+  /** Forge a copper sword as a camp with a level 1 blacksmith's and a blacksmith is offered it, with room for 3 fine copper swords. */
+  const sword: RecipeOffer = {
+    id: 'forge-copper-sword',
+    name: 'Forge a copper sword',
+    takes: [
+      { material: 'copper-ingots', amount: 5, balance: 20 },
+      { material: 'pine-logs', amount: 10, balance: 90 },
+    ],
+    makes: { material: 'copper-swords', amount: 1, room: 100 },
+    upgraded: { material: 'fine-copper-swords', room: 3 },
+    trait: 'smithing',
+    traitLevel: 1,
+    crafters: [{ hero: { ...bram, unitType: 'blacksmith', spriteSet: 'blacksmith-01' }, level: 2, odds: { standard: 5, good: 15, perfect: 25 } }],
+    most: 4,
+    reason: null,
+    game: 'smithing',
+  };
+  const order = { offer: sword, crafter: must(sword.crafters[0], 'Bram') };
+  /** A craft of three: how many the rolls made fine, and how many more they won that there was no room for as fine. */
+  const craft = (tier: string, fine: number, lost = 0): CraftView => ({
+    id: 'r1',
+    made: { material: 'copper-swords', amount: 3 - fine },
+    upgraded: fine > 0 ? { material: 'fine-copper-swords', amount: fine } : null,
+    tier,
+    bonus: fine,
+    lost,
+  });
+
+  it('says what a roll won makes of one crafted, and the room the warehouse has for it; nothing for a recipe whose roll wins one more', () => {
+    expect(upgradedWords(sword)).toBe('in place of 1 copper sword, with room for 3 more');
+    expect(upgradedWords(smelt)).toBeNull();
+  });
+
+  it('says the odds as what each one crafted is made as', () => {
+    expect(oddsWords(order)).toBe('Each one crafted is made as fine copper swords on 5 rolls in 100 at standard, 15 at good and 25 at perfect.');
+  });
+
+  it('says what was made of each, leaving out one the craft made none of', () => {
+    expect(madeWords(craft('standard', 0))).toBe('Made 3 copper swords.');
+    expect(madeWords(craft('good', 1))).toBe('Made 2 copper swords and 1 fine copper sword.');
+    expect(madeWords(craft('perfect', 3))).toBe('Made 3 fine copper swords.');
+  });
+
+  it('says of the rolls only what the made line does not: none won, and what the warehouse had no room for as the upgraded output', () => {
+    expect(bonusWords(craft('good', 1), order)).toEqual([]);
+    expect(bonusWords(craft('standard', 0), order)).toEqual(['The rolls made none of them fine copper swords this time.']);
+    expect(bonusWords(craft('perfect', 1, 2), order)).toEqual(['The rolls won 2 more as fine copper swords that the warehouse had no room for, so they were made as copper swords.']);
+    expect(bonusWords(craft('perfect', 0, 1), order)).toEqual(['The rolls won 1 more as fine copper swords that the warehouse had no room for, so they were made as copper swords.']);
+    // A tier this client does not know has no chance it can name.
+    expect(bonusWords(craft('masterwork', 0), order)).toEqual([]);
   });
 });

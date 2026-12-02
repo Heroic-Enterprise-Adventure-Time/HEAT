@@ -1,6 +1,6 @@
 import { computed, type EnvironmentProviders, type Provider, signal } from '@angular/core';
 
-import type { FacilityKind } from '@heat/engine';
+import { type FacilityKind, must, recipeOf } from '@heat/engine';
 
 import { BATTLE_SCENE_FACTORY } from '../adventure/battle-view';
 import { routes } from '../app.routes';
@@ -18,8 +18,9 @@ import { renderAt } from './render-at';
 
 /**
  * A camp that crafts, for the specs of a facility's recipes and of a
- * recipe's mini game (Issue-490, Issue-491): Millbrook with a forge, its
- * heroes, and a game whose craft records what it was sent.
+ * recipe's mini game (Issue-490, Issue-491): Millbrook with a forge, or with
+ * a blacksmith's beside it (Issue-492), its heroes, and a game whose craft
+ * records what it was sent.
  */
 
 function hero(id: string, name: string, unitType: string): HeroView {
@@ -30,6 +31,8 @@ function hero(id: string, name: string, unitType: string): HeroView {
 export const BRAM = hero('h1', 'Bram', 'miner');
 export const WREN = hero('h2', 'Wren', 'villager');
 export const CORA = hero('h3', 'Cora', 'miner');
+/** A blacksmith, who smiths and smelts. */
+export const TESS = hero('h4', 'Tess', 'blacksmith');
 
 /** Millbrook with its forge at the level given, holding this much copper ore and this many copper ingots, in a warehouse of 200. */
 export function forgeCamp(forge: number, ore: number, ingots = 0): CampView {
@@ -43,7 +46,29 @@ export function forgeCamp(forge: number, ore: number, ingots = 0): CampView {
   };
 }
 
-/** What the fake's hub does with a craft beyond making it: the tier it plays the log to, and what its rolls add and lose. */
+/**
+ * Millbrook with its forge and its blacksmith's built, holding 90 pine logs,
+ * this many copper ingots and these swords, in a warehouse of 200.
+ */
+export function smithyCamp(ingots: number, swords = 0, fine = 0): CampView {
+  return {
+    ...CARAVAN_ORIGIN,
+    holdings: [
+      { material: 'pine-logs', balance: 90 },
+      { material: 'copper-ingots', balance: ingots },
+      { material: 'copper-swords', balance: swords },
+      { material: 'fine-copper-swords', balance: fine },
+    ],
+    facilities: CARAVAN_ORIGIN.facilities.map((f) => (f.kind === 'forge' || f.kind === 'smithy' ? { ...f, level: 1 } : f)),
+  };
+}
+
+/**
+ * What the fake's hub does with a craft beyond making it: the tier it plays
+ * the log to, and what its rolls add and lose. Of a recipe with an upgraded
+ * output, `bonus` is how much of the batch the rolls made that, and `lost`
+ * how much more they won that was made as the recipe names it.
+ */
 export interface FakeRolls {
   readonly tier: string;
   readonly bonus: number;
@@ -53,8 +78,8 @@ export interface FakeRolls {
 /**
  * A game at Millbrook with the camp and heroes given, and a craft that
  * records what it was sent and answers as the test says: by default as the
- * hub does for a craft nobody played, 5 copper ore for each copper ingot at
- * the standard tier, with the camp then read again.
+ * hub does for a craft nobody played, what the engine's recipe takes for
+ * what it makes at the standard tier, with the camp then read again.
  */
 export function fakeCraftingGame(start: CampView, heroes: readonly HeroView[] = [BRAM, WREN, CORA]) {
   const camp = signal(start);
@@ -88,17 +113,21 @@ export function fakeCraftingGame(start: CampView, heroes: readonly HeroView[] = 
       fake.crafted.push({ recipe, heroId, count, requestId, inputLog: [...inputLog] });
       if (fake.answer === 'never') return new Promise<never>(() => undefined);
       if (fake.answer) return Promise.reject(fake.answer);
-      const amount = count + fake.rolls.bonus;
-      const made = { 'copper-ore': -5 * count, 'copper-ingots': amount } as Readonly<Record<string, number>>;
-      camp.update((c) => ({ ...c, holdings: c.holdings.map((h) => ({ ...h, balance: h.balance + (made[h.material] ?? 0) })) }));
-      return Promise.resolve({ id: requestId, made: { material: 'copper-ingots', amount }, ...fake.rolls });
+      const { takes, makes, upgraded: finer } = must(recipeOf(recipe), `the recipe ${recipe}`);
+      const batch = makes.amount * count;
+      const made = { material: makes.material, amount: finer === undefined ? batch + fake.rolls.bonus : batch - fake.rolls.bonus };
+      const upgraded = finer !== undefined && fake.rolls.bonus > 0 ? { material: finer, amount: fake.rolls.bonus } : null;
+      const change = new Map<string, number>(takes.map((take) => [take.material, -take.amount * count]));
+      for (const one of [made, ...(upgraded ? [upgraded] : [])]) change.set(one.material, one.amount);
+      camp.update((c) => ({ ...c, holdings: c.holdings.map((h) => ({ ...h, balance: h.balance + (change.get(h.material) ?? 0) })) }));
+      return Promise.resolve({ id: requestId, made, upgraded, ...fake.rolls });
     },
   };
   return fake;
 }
 
 /**
- * Renders an address under Millbrook's camp, `forge` or
+ * Renders an address under Millbrook's camp, `forge`, `smithy` or
  * `forge/recipes/smelt-copper?hero=h1`, with the fake game. A spec that
  * steps frames provides its own loop after the still one here, and one that
  * reads what the forge's scene was shown provides its own fake of that.

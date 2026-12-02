@@ -6,7 +6,7 @@ import { HeroTile } from '../../primitives/hero-tile';
 import { Icon } from '../../primitives/icon';
 import { ResourceChip } from '../../primitives/resource-chip';
 import { Stepper } from '../../primitives/stepper';
-import { batchMakes, batchTakes, countOf, countSteps, crafterWords, mostWords } from './crafting-words';
+import { batchMakes, batchTakes, countOf, countSteps, crafterWords, mostWords, upgradedWords } from './crafting-words';
 
 /** Numbers each recipe's ids, unique on the page. */
 let recipes = 0;
@@ -14,7 +14,9 @@ let recipes = 0;
 /**
  * One recipe of a facility, inside the facility's panel (Issue-490; game.md,
  * "Crafting"): what a batch takes beside the camp's balance, what it makes
- * beside the room the warehouse has left, the heroes here who can craft it,
+ * beside the room the warehouse has left, what one of it is made as on a
+ * roll won where the recipe has an upgraded output (Issue-492), the heroes
+ * here who can craft it,
  * the best at its trait first and picked until the player picks another, the
  * count, set by steps as a caravan's cargo is, and the control, disabled with
  * the reason when the camp cannot craft even one. The control crafts nothing
@@ -42,6 +44,7 @@ export class RecipeCraft {
   protected readonly takes = computed(() => batchTakes(this.offer(), this.count()));
   protected readonly makes = computed(() => batchMakes(this.offer(), this.count()));
   protected readonly most = computed(() => mostWords(this.offer().most));
+  protected readonly upgradedWords = computed(() => upgradedWords(this.offer()));
 
   /** The hero the player picked, by id; null until they pick. */
   private readonly picked = signal<string | null>(null);
