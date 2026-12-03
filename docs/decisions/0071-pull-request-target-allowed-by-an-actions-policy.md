@@ -44,7 +44,7 @@ Read on 2026-12-02, except where a run is named.
   - After the owner's apply, the policy read back as committed: `workflow_path` takes the path from the repository's root.
   - `gh run rerun` refused the failed run ("This workflow run cannot be retried"). Closing and reopening PR-512 started run 47014670712 (`pull_request_target`), which planned `sandbox-base` and `dev` and posted both plans.
   - PR-512's merge ran 47017482557 (`push`), which applied both roots and passed the stack test.
-  - `release.yml` has not run under the policy. Its first run is read in Issue-514.
+  - `release.yml` first ran under the policy for the twentieth release (Issue-514, Issue-516). PR-517's run 47043475762 (`pull_request_target`) started, passed "Release source" and posted the `prod` plan. Its merge ran 47044322868 (`push`), which applied `prod`, ran the migrations and the smoke test, and wrote the tag `v2026.12.03` and its Release. Policy insights is read by no agent role; the owner's reading of it for both runs is a task item on the pull request that wrote this line.
 
 ## Where it is described
 

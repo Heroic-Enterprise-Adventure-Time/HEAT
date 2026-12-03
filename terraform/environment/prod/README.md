@@ -2,26 +2,27 @@
 
 HEAT's production environment, `heat.dcg-games.com` in the `heat-prod` account, in one root and one apply, the shape of the `dev` root: the `base` module (the hosted zone, the certificate for the zone name and its wildcard, the account's one user pool with Google as its identity provider), the `environment` module on top of it (the two tables, the functions, the hub and the migrate function, the HTTP API, the site at the zone apex, the browser client, the alarms) and the `login-domain` module last (`auth.heat.dcg-games.com`). Applied by the pipeline on every merge to `release`, through the release pull request, followed by the smoke test, the tag and the GitHub Release (decisions 0016 as confirmed, 0017, 0018 as amended, 0020, 0021 as amended; the overview's "Environments"). History: Issue-41.
 
-**Status: at `v2026.11.30` (8518371), the nineteenth release, applied by the pipeline on 2026-11-30 by the `Release` run on the merge of PR-485 (Issue-484), run 46397073617, under the `prod` GitHub environment.** The run:
+**Status: at `v2026.12.03` (c5be565), the twentieth release, applied by the pipeline on 2026-12-03 by the `Release` run on the merge of PR-517 (Issue-516), run 47044322868, under the `prod` GitHub environment.** It is the first release since GitHub began blocking `pull_request_target` in public repositories; the pull request's plan, run 47043475762, and the merge's run both started under the repository's Actions event policy (decision 0071). The run:
 - passed the guard, "Release source", on the merge from `main`
-- applied 6 added, 3 changed, 0 destroyed from the bundles its no-role build job handed over, from a plan of 6 to add, 4 to change:
-  - added: the migrate function `heat-prod-migrate`, with its log group, role, role policy and two aliases;
-  - changed: the hub with a new code hash, and both its aliases moved;
-  - the hub's role policy, planned as known after apply, came out unchanged
+- applied 0 added, 5 changed, 0 destroyed from the bundles its no-role build job handed over, as planned:
+  - changed: the hub and the migrate function, each with a new code hash and new version variables;
+  - both `live` aliases moved, and the hub's `previous`; the migrate function's `previous` was already at version 1, from its creation in the nineteenth release, and did not move
 - passed the allow-list check
 - published the client and `config.json`
-- ran the data migrations for the first time in prod, the step green
-- passed the anonymous smoke test, including 404 at the API's `/playtest/grant`
-- wrote the tag `v2026.11.30` and its GitHub Release; its last step, which fails the run on a failed migration, was skipped
+- ran the data migrations, the step green
+- passed the anonymous smoke test
+- wrote the tag `v2026.12.03` and its GitHub Release; its last step, which fails the run on a failed migration, was skipped
 
-It brings prod jobs made of stages that grow harder, with a beat between fights (PR-478, PR-483), and the data migrations shipped with the code (PR-476, decision 0068). Prod has no function, route or role of the playtest grant (PR-466, decision 0067). Its one migration, `0001-the-journal-begins`, changes no data; the rename of ore and timber is Issue-471. Read back at about 10:12 UTC:
+It brings prod crafting: the forge with its smelting game and the blacksmith's with its smithing game and the copper sword, each played in its working scene (decision 0070; PR-496, PR-497, PR-501, PR-503, PR-510, PR-512), and the rename of ore and timber to copper ore and pine logs (PR-488, Issue-471), whose migration `0002-copper-ore-and-pine-logs` is the first in prod that changes data. Read back at about 05:46 UTC:
 - **Through `audit-heat-prod`:**
-  - `heat-prod-hub` is `Active` on `nodejs26.x`, with a new code hash at version 19, `HEAT_VERSION` 8518371 and `HEAT_PREVIOUS_VERSION` a898b15 (`v2026.11.29`), and the layer `AWSOpenTelemetryDistroJs:16`. `live` is at 19 and `previous` at 18.
-  - `heat-prod-migrate` is `Active` on `nodejs26.x`, arm64, 512 MB, 300 s, with tracing active and the same layer. It is at version 1, with `live` and `previous` both at 1 on its first deploy, and both version variables are 8518371.
+  - `heat-prod-hub` is `Active` on `nodejs26.x`, with a new code hash, `HEAT_VERSION` c5be565 and `HEAT_PREVIOUS_VERSION` 8518371 (`v2026.11.30`), and the layer `AWSOpenTelemetryDistroJs:16`.
+  - `heat-prod-migrate` is `Active` on `nodejs26.x`, arm64, 512 MB, 300 s, with tracing active and the same layer, a new code hash and the same two version variables.
   - No playtest function exists. The alarms are still eight, all `OK`. Both log groups keep 30 days.
-- **Under `plan-heat-prod`:** the migrate function's `migrate run` line at 10:10:23 UTC says `ran: ["0001-the-journal-begins"]` and `more: false`, with `0001` `complete` after one pass that scanned 0 and changed 0 (Issue-477).
-- **From the laptop:** `/` is 200, `/config.json` reports version 8518371, and an anonymous `POST /graphql` is 401.
-- **Not read:** the traces from prod. `scripts/trace-report.mjs` was not run for this release, because the read-back came before the owner's signed-in play at 8518371. Also the run's job summary, which a signed-out page does not show; the function's log line is the journal's own report.
+- **Under `plan-heat-prod`,** which reads the aliases `audit-heat-prod` may not:
+  - the hub's `live` is at version 20 and its `previous` at 19; the migrate function's `live` is at 2 and its `previous` at 1.
+  - the migrate function's `migrate run` line at 05:43:50 UTC says `ran: ["0002-copper-ore-and-pine-logs"]` and `more: false`. `0002` scanned 444 items and changed 15 in one pass, and is `open`, as decision 0068 has it for a pass by the version that first ran it: the next release's pass completes it, and the read of the old keys stays until Issue-472, at the release after that. `0001` is still `complete` and did not run.
+- **From the laptop:** `/` is 200, `/config.json` reports version c5be565, and an anonymous `POST /graphql` is 401.
+- **Not read:** the traces from prod, since `scripts/trace-report.mjs` was not run for this release, and the run's job summary, which a signed-out page does not show; the function's log line is the journal's own report.
 
 The first apply, below, is kept as the record of that apply and its read-back. Later releases have changed the root since.
 
