@@ -287,12 +287,17 @@ describe("Resource nodes", () => {
     expect(ofKind(outcome.timeline.events, "drop").every((e) => e.timestamp === down.timestamp)).toBe(true);
   });
 
-  it("are worked only by the ability of their kind", () => {
-    const outcome = resolveBattle(setup([hero("villager-1", "villager")], [opponent("tree-1", "tree"), opponent("vein-1", "ore-vein")]));
-    const resolved = ofKind(outcome.timeline.events, "action-resolved");
-    expect(resolved.filter((e) => e.abilityId === "chop").every((e) => e.targetIds[0] === "tree-1")).toBe(true);
-    expect(resolved.filter((e) => e.abilityId === "mine").every((e) => e.targetIds[0] === "vein-1")).toBe(true);
-    expect(resolved.some((e) => e.abilityId === "chop") && resolved.some((e) => e.abilityId === "mine")).toBe(true);
+  it("are struck, one finished before the next is started, a tree or a vein alike (decision 0072)", () => {
+    for (const seed of seeds.slice(0, 50)) {
+      const outcome = resolveBattle(setup([hero("villager-1", "villager")], [opponent("tree-1", "tree"), opponent("vein-1", "ore-vein")], seed));
+      const resolved = ofKind(outcome.timeline.events, "action-resolved").filter((e) => e.abilityId !== "move-up");
+      expect(resolved.every((e) => e.abilityId === "strike"), seed).toBe(true);
+      const struck = resolved.map((e) => e.targetIds[0]);
+      const first = must(struck[0], "the first node struck");
+      // Every blow at the first node, then every blow at the other: never back and forth.
+      expect(struck.slice(0, struck.lastIndexOf(first) + 1).every((id) => id === first), seed).toBe(true);
+      expect(new Set(struck), seed).toEqual(new Set(["tree-1", "vein-1"]));
+    }
   });
 
   it("stand with monsters in one battle, which ends only when all of them are down", () => {
@@ -308,8 +313,8 @@ describe("Resource nodes", () => {
     const events = resolveBattle(setup([hero("villager-1", "villager"), hero("villager-2", "villager")], [opponent("wolf-1", "wolf"), opponent("tree-1", "tree")])).timeline.events;
     const wolfDown = ofKind(events, "unit-down").find((e) => e.unitId === "wolf-1");
     expect(wolfDown).toBeDefined();
-    const firstChop = ofKind(events, "action-declared").find((e) => e.abilityId === "chop");
-    expect(firstChop?.timestamp).toBeGreaterThanOrEqual(wolfDown?.timestamp ?? Infinity);
+    const firstAtTree = ofKind(events, "action-declared").find((e) => e.targetIds.includes("tree-1"));
+    expect(firstAtTree?.timestamp).toBeGreaterThanOrEqual(wolfDown?.timestamp ?? Infinity);
   });
 });
 
@@ -401,7 +406,7 @@ describe("Drops (decision 0058)", () => {
     }
   });
 
-  it("are the same for a seed whatever is forced: strikes in place of chops change the fight and not the roll", () => {
+  it("are the same for a seed whatever is forced: a strike forced every turn changes the fight and not the roll", () => {
     for (const seed of seeds.slice(0, 50)) {
       const engine = new CombatEngine(setup([hero("villager-1", "villager")], [opponent("tree-1", "tree")], seed));
       while (!engine.isComplete()) {

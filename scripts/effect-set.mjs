@@ -22,6 +22,8 @@
 //     "file": "heat-slash-01-game.zip", "createdAt": "...", "madeAround": "...",
 //     "parts": [{ "name": "slash_trail", "size": 0.7, "colour": [...], ... }], "edits": ["..."] }
 // "madeFor" says what a set is for while its "abilities" are still empty, before the engine has the ability.
+// An action's effect that a blow draws on a resource node names the node types in "nodes", in place of
+// "abilities" or beside them, since a node's look goes by the node and not by the blow (decision 0072).
 // A scene's effect names its "scene" in place of "abilities", what it "shows" there, and how it "plays":
 // "loop", for as long as the scene is in a state, or "once", on something that happens in it:
 //   { "name": "HEAT forge fire right 01", "scene": "forge", "shows": "the fire at the right heat", "plays": "loop", "madeFor": "...", ... }
@@ -51,7 +53,7 @@ if (!scene && area !== "effects") refused.push(`an action's effect is written un
 if (scene && [record.scene, record.shows].some((said) => typeof said !== "string" || !said)) refused.push("a scene's effect names its scene and says what it shows");
 if (scene && !["loop", "once"].includes(record.plays)) refused.push(`a scene's effect says how it plays: "loop" or "once"`);
 if (!scene && record.plays !== undefined) refused.push("an action's effect plays once; its record does not say how it plays");
-if (scene && record.abilities !== undefined) refused.push("the record names a scene and abilities; an effect is a scene's or an action's");
+if (scene && (record.abilities !== undefined || record.nodes !== undefined)) refused.push("the record names a scene and abilities or nodes; an effect is a scene's or an action's");
 if (refused.length) {
   console.log(JSON.stringify({ set, failures: refused }, null, 2));
   process.exit(1);
@@ -154,7 +156,7 @@ if (failures.length) {
 const provenance = {
   set,
   kind: scene ? "scene effect" : "action effect",
-  ...(scene ? { scene: record.scene, shows: record.shows, plays: record.plays } : { abilities: record.abilities }),
+  ...(scene ? { scene: record.scene, shows: record.shows, plays: record.plays } : { abilities: record.abilities, nodes: record.nodes }),
   ...(record.madeFor ? { madeFor: record.madeFor } : {}),
   service: SERVICE,
   pixellab: { effectId: record.effectId, name: record.name, imageId: record.imageId },

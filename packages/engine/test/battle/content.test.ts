@@ -15,7 +15,7 @@ describe("The battle's content", () => {
   });
 
   it("has the design's home lines and lists (battle.md)", () => {
-    expect(UNIT_PROFILES.villager).toMatchObject({ homeLine: "near", actions: ["strike", "chop", "mine", "move-up"] });
+    expect(UNIT_PROFILES.villager).toMatchObject({ homeLine: "near", actions: ["strike", "move-up"] });
     expect(UNIT_PROFILES.fighter).toMatchObject({ homeLine: "front", actions: ["guard", "strike"] });
     expect(MONSTERS.wolf).toMatchObject({ homeLine: "front", actions: ["bite", "move-up"] });
     expect(MONSTERS.bandit).toMatchObject({ homeLine: "near", actions: ["strike-cart", "strike-weakest", "move-up"] });
@@ -85,9 +85,16 @@ describe("The battle's content", () => {
     expect(mapValues(MONSTERS, (m) => [m.xp, m.drops])).toEqual({ wolf: [5, [hide]], bandit: [6, []], "goblin-rock-thrower": [5, []] });
   });
 
-  it("aims chop at the nodes woodcutting gathers from and mine at the nodes mining does", () => {
-    expect(ABILITIES.chop.effect).toEqual({ kind: "gather", trait: "woodcutting" });
-    expect(ABILITIES.mine.effect).toEqual({ kind: "gather", trait: "mining" });
+  it("has no ability for a node: every effect is a blow, a guard or a step (decision 0072)", () => {
+    expect(new Set(Object.values(ABILITIES).map((a) => a.effect.kind))).toEqual(new Set(["damage", "guard", "move-up"]));
+  });
+
+  it("gives the four of a villager's body one body and one list, strike and move up, told apart by their traits alone (decision 0072)", () => {
+    const bodies = (["villager", "miner", "lumberjack", "blacksmith"] as const).map((type) => {
+      const { homeLine, actions, stats } = must(UNIT_PROFILES[type], type);
+      return { homeLine, actions, health: stats.maxHealth, speed: stats.speed, damage: stats.damage };
+    });
+    for (const body of bodies) expect(body).toEqual({ homeLine: "near", actions: ["strike", "move-up"], health: 30, speed: 8, damage: 4 });
   });
 
   it("lists every monster and resource type", () => {

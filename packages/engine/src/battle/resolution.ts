@@ -9,26 +9,19 @@
  * conditions. A unit's list is walked in order and the first usable ability
  * wins.
  *
- * A regular attack is aimed at a resource node last (decisions 0051 and
- * 0058). The list is walked twice: first with regular attacks aimed at units
- * only, gather abilities at the nodes of their kind, and guard and move up as
- * they are; then, only if nothing was usable, with regular attacks aimed at
- * resource nodes. So a strike or a shot hits a node only when nothing else is
- * in reach, and chop and mine work the nodes of their kind in their place in
- * the list. Nothing here reads a unit's gathering traits: a hit gathers
- * nothing, and who hit a node does not matter to what it drops.
- *
- * A node is worked only when nothing else is in the gather ability's reach
- * (Issue-341, amending decisions 0051 and 0058): with a monster on a line a
- * chop reaches, the chop has no target, in the list and forced alike. It is
- * the same rule from the node's side. A hit gathers nothing, so working a
- * node while something bites only costs the unit the blows it takes: a
- * lumberjack, whose list chops before it strikes, turned its back on a wolf
- * beside its tree and died of it on every seed, and one forced chop lost a
- * lone villager the first job.
+ * A resource node is struck last (decisions 0051, 0058 and 0072). The list
+ * is walked twice: first with regular attacks aimed at units only, and guard
+ * and move up as they are; then, only if nothing was usable, with regular
+ * attacks aimed at resource nodes. So a strike or a shot hits a node only
+ * when nothing else is usable, in the list and forced alike, and nobody works
+ * a tree with a wolf at its throat. Aimed at nodes, a regular attack takes the
+ * weakest in reach, whatever its own selection, so one node is finished
+ * before the next is started (Issue-15), with no preference by kind. Nothing
+ * here reads a unit's gathering traits: a hit gathers nothing, and who hit a
+ * node does not matter to what it drops.
  */
 
-import type { AbilityDefinition } from "./ability.js";
+import type { AbilityDefinition, TargetSelection } from "./ability.js";
 import type { SeededRng } from "./rng.js";
 import type { ActionContext, ActionSelection, UnitState } from "./state.js";
 import { type Line, lineAhead, lineIndex } from "./unit.js";
@@ -87,10 +80,6 @@ export function targetCandidates(
       const aimed = targeting.selection === "cart" ? pool.filter((u) => u.kind === "cart") : pool;
       return aimed.filter((u) => (u.kind === "resource") === (pass === "resources"));
     }
-    case "gather":
-      // Nothing but nodes in reach, or the node waits.
-      if (pass !== "units" || pool.some((u) => u.kind !== "resource")) return [];
-      return pool.filter((u) => u.drops.some((drop) => drop.trait === effect.trait));
     case "guard":
       if (pass !== "units" || holdsGuard(actor, clock)) return [];
       return pool.filter((u) => u.kind !== "resource" && belowHalf(u));
@@ -105,15 +94,16 @@ export function isAbilityUsable(ability: AbilityDefinition, context: ActionConte
 }
 
 /**
- * Choose among the candidates by the ability's selection rule. Ties draw from
- * the random number generator, and only ties do.
+ * Choose among the candidates by the ability's selection rule, or, in the
+ * walk that aims at resource nodes, the weakest. Ties draw from the random
+ * number generator, and only ties do.
  */
-export function pickTarget(ability: AbilityDefinition, candidates: readonly UnitState[], rng: SeededRng): UnitState | undefined {
+export function pickTarget(ability: AbilityDefinition, candidates: readonly UnitState[], rng: SeededRng, pass: SelectionPass): UnitState | undefined {
   const { targeting } = ability;
   if (candidates.length === 0) return undefined;
   if (targeting.side === "self") return candidates[0];
 
-  const { selection } = targeting;
+  const selection: TargetSelection = pass === "resources" ? "weakest" : targeting.selection;
   const score = (u: UnitState): number => {
     switch (selection) {
       case "closest":
@@ -141,7 +131,7 @@ export function selectAction(
     for (const ability of actions) {
       const candidates = targetCandidates(ability, context, pass);
       if (candidates.length === 0) continue;
-      const target = pickTarget(ability, candidates, rng);
+      const target = pickTarget(ability, candidates, rng, pass);
       if (target) return { ability, target };
     }
   }
