@@ -1,6 +1,6 @@
 # What enforces the process
 
-Which of the rules in `docs/process/code-changes.md` a mechanism holds, and which are an agreement only. It is read when a hook, a ruleset or a workflow changes, and no session loads it at its start (Issue-363).
+Which of the rules in `docs/process/code-changes.md` a mechanism holds, and which are an agreement only. It is read when a hook, a ruleset, an Actions policy or a workflow changes, and no session loads it at its start (Issue-363).
 
 Most of `docs/process/code-changes.md` is an agreement, not a mechanism. What is enforced today:
 
@@ -15,7 +15,10 @@ Most of `docs/process/code-changes.md` is an agreement, not a mechanism. What is
   - "Require Lockfile" (decision 0047, Issue-245): a workflow that `.github/workflows/actions.lock` does not cover does not run, and "Lint the workflows" refuses one before it merges.
   - "Allow pull_request_target for the plans" (decision 0071): GitHub blocks `pull_request_target` by default in a public repository. This policy allows it, with `push`, for `deploy.yml` and `release.yml` alone, so any other workflow that adds the trigger does not start.
 
-  A change to a policy is a change to its file here, reviewed, then applied by the owner with `gh api --method PUT` on the policy's id.
+  A change to a policy is a change to its file here, reviewed, then applied by the owner, every call with the header `X-GitHub-Api-Version: 2026-03-10`:
+  - a new policy with `gh api --method POST repos/Heroic-Enterprise-Adventure-Time/HEAT/actions/policies --input <file>`;
+  - a change with `--method PUT` on `.../actions/policies/<id>`;
+  - and read back with a `GET` on the same path.
 
 What is not enforced yet:
 
