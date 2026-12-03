@@ -40,7 +40,11 @@
 # changed copy of this file takes effect for pull requests only once it is
 # on main, so the pull request that adds a row gets no plan for it, and
 # Dependabot's pull requests get no plan, since their runs see no secrets;
-# the apply on main plans anyway.
+# the apply on main plans anyway. GitHub blocks the trigger by default in a
+# public repository; the repository's Actions event policy,
+# .github/actions-policies/allow-pull-request-target.json, allows it and
+# push for this file and release.yml alone, so a workflow that adds the
+# trigger starts only once that policy names it (decision 0071).
 #
 # The plan role is read only and plans with -lock=false. The apply role
 # plans again, checks the plan, and applies exactly the plan it checked.

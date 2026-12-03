@@ -1,0 +1,16 @@
+{
+  "name": "Allow pull_request_target for the plans",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": {
+      "include": [".github/workflows/deploy.yml", ".github/workflows/release.yml"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "restrict_action_events",
+      "parameters": { "allowed_events": ["push", "pull_request_target"] }
+    }
+  ]
+}
