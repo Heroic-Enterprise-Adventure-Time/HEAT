@@ -28,7 +28,7 @@ Fifteen parties over 500 seeds of every job, 210 rows, before and after: each of
 | fighter with a villager, a lumberjack or a miner | 499/0/1 | 53 → 33 |
 | knight with a miner | 500/0/0 | 2 → 1 |
 
-The job's test plays its party the other way round, the miner first: a miner with a knight has 2 runs with a death and then 1, none incomplete; a miner with a fighter 52 deaths and then 34, with 1 run incomplete and then 3, inside the test's bound of 1 in 100. Every job's test passes, so the first progression is still paid, and "Pick up sticks" is completed by a lone villager, lumberjack or miner with the wolf on every seed, forced or not. Where an earlier record's table measures a run this moves, its seconds or the quarry's deaths, those numbers are superseded by these (rule 13 of the index).
+The job's test plays its party the other way round, the miner first: a miner with a knight has 2 runs with a death and then 1, none incomplete; a miner with a fighter 52 deaths and then 34, with 1 run incomplete and then 3, inside the test's bound of 1 in 100. Every job's test passes, so the first progression is still paid, and "Pick up sticks" is completed by a lone villager with the wolf on every seed, forced to either of its actions every turn or not, by the same run; a lone lumberjack or miner, of the villager's body and list, fights it the same way. Where an earlier record's table measures a run this moves, its seconds or the quarry's deaths, those numbers are superseded by these (rule 13 of the index).
 
 ## Considered and not chosen
 
