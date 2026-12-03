@@ -119,8 +119,10 @@ export function standPose(sprite: Sprite, pose: HeroPose): void {
  * the art of the set asked for once it is loaded, and until then nothing,
  * asking for the set once and calling `loaded` when it arrives, for the
  * scene to draw again. A set that does not load leaves the scene playing on
- * without its hero; the failure is the page's own uncaught error, and the
- * next set asked for is loaded.
+ * without its hero; the failure is the page's own uncaught error, reported
+ * once: a play asks for its hero on every frame, so the set that failed
+ * stays the one asked for and is not loaded again until another set has
+ * been (the review of PR-512).
  */
 export function heroOnDemand<Art>(load: (set: string) => Promise<Art>, loaded: () => void): { of(set: string): Art | null; stop(): void } {
   let held: { readonly set: string; readonly art: Art } | null = null;
@@ -139,7 +141,6 @@ export function heroOnDemand<Art>(load: (set: string) => Promise<Art>, loaded: (
             loaded();
           },
           (error: unknown) => {
-            if (asked === set) asked = null;
             reportError(error);
           },
         );
