@@ -16,9 +16,6 @@ import type { Hammer, SmithingView } from '../panels/smithing-play';
  * knows the recipe.
  */
 
-/** The sparks a blow throws, by how it landed (assets.md, rule 44): the most on the mark, a few off it. */
-export const SPARKS = ['true', 'near', 'miss'] as const satisfies readonly BlowResult[];
-
 /**
  * The frame of the hearth's fire, and of each burst of sparks, that a player
  * who asked for less motion is shown in place of its clip, counted from 0.

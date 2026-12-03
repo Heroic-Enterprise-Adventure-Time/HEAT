@@ -1,9 +1,9 @@
 import { range } from 'es-toolkit';
 
-import { SMITHING } from '@heat/engine';
+import { BLOW_RESULTS, SMITHING } from '@heat/engine';
 
 import type { BlowMark } from '../panels/smithing-play';
-import { atRest, atWork, pieceFrame, SPARKS, STILL_FRAME } from './smithy-work';
+import { atRest, atWork, pieceFrame, STILL_FRAME } from './smithy-work';
 
 /** A play with these blows spent, each as it landed, and the hammer as given. */
 const play = (blows: readonly BlowMark[], hammer: 'lifted' | 'down' | null) => ({ blows, hammer });
@@ -53,8 +53,7 @@ describe("What the smithy's working scene shows of a play (Issue-506)", () => {
     expect([pieceFrame(0, 2), pieceFrame(0.99, 2), pieceFrame(1, 2)]).toEqual([0, 0, 1]);
   });
 
-  it('has a kind of sparks, and a still frame of them, for each way a blow struck can land', () => {
-    expect([...SPARKS].sort()).toEqual(['miss', 'near', 'true']);
-    expect(Object.keys(STILL_FRAME.sparks).sort()).toEqual(['miss', 'near', 'true']);
+  it('has a still frame of the sparks for each way the engine says a blow struck can land', () => {
+    expect(Object.keys(STILL_FRAME.sparks).sort()).toEqual([...BLOW_RESULTS].sort());
   });
 });

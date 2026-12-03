@@ -1,13 +1,13 @@
 import { AnimatedSprite, type Application, Sprite, Texture } from 'pixi.js';
 
-import { type BlowResult, must } from '@heat/engine';
+import { BLOW_RESULTS, type BlowResult, must } from '@heat/engine';
 
 import { HAND, loadWeaponArt } from '../../adventure/battle/battle-art';
 import type { WorkSet } from '../../work-sets';
 import type { Hammer } from '../panels/smithing-play';
 import { sceneApp } from './scene-app';
 import { SMITHY } from './smithy-layout';
-import { atRest, pieceFrame, type SmithyWork, SPARKS, STILL_FRAME } from './smithy-work';
+import { atRest, pieceFrame, type SmithyWork, STILL_FRAME } from './smithy-work';
 import { type EffectArt, type FixtureArt, loadEffect, loadFixture, loadPiece, loadRoom, loadWorkIndex } from './work-art';
 import { heroOnDemand, heroPose, type HeroPose, loadHeroSheet, standCanvas, standPose, workRoom } from './work-room';
 import type { WorkSceneCallbacks, WorkSceneHandle } from './work-scenes';
@@ -33,6 +33,7 @@ const ANVIL: WorkSet<'fixture'> = 'smithy-anvil-01';
 const BARREL: WorkSet<'fixture'> = 'smithy-barrel-01';
 const PIECE: WorkSet<'piece'> = 'smithy-piece-01';
 const FIRE: WorkSet<'effect'> = 'smithy-fire-01';
+/** The sparks a blow throws, by how it landed (assets.md, rule 44): the most on the mark, a few off it. One for each of the engine's `BLOW_RESULTS`, the list the scene loads them by. */
 const SPARK_SETS: Readonly<Record<BlowResult, WorkSet<'effect'>>> = {
   true: 'smithy-sparks-mark-01',
   near: 'smithy-sparks-near-01',
@@ -70,9 +71,9 @@ async function buildSmithyScene(app: Application, host: HTMLElement, callbacks: 
     loadPiece(index, PIECE),
     loadEffect(index, FIRE),
     loadWeaponArt(HAMMER),
-    ...SPARKS.map((result) => loadEffect(index, SPARK_SETS[result])),
+    ...BLOW_RESULTS.map((result) => loadEffect(index, SPARK_SETS[result])),
   ]);
-  const bursts = new Map<BlowResult, EffectArt>(SPARKS.map((result, i) => [result, must(thrown[i], `the sparks of a blow that is ${result}`)]));
+  const bursts = new Map<BlowResult, EffectArt>(BLOW_RESULTS.map((result, i) => [result, must(thrown[i], `the sparks of a blow that is ${result}`)]));
 
   /** A fixture standing with its feet on the fixtures' line, at its column. */
   const standing = (fixture: FixtureArt, x: number) => {

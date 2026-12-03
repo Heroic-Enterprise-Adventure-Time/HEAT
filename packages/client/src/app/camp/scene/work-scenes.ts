@@ -14,19 +14,19 @@ import type { WorkView } from './work-layout';
  * shows the camp, and its game plays over that.
  */
 
-/** What each working scene is shown, by the facility whose scene it is. */
-export interface WorkOf {
+/** The facilities whose panel shows their working scene on the stage, once built: the one list of the scenes, which everything else here is keyed by (typescript.md, rule 18). */
+export const WORK_SCENES = ['forge', 'smithy'] as const satisfies readonly FacilityKind[];
+
+export type WorkScene = (typeof WORK_SCENES)[number];
+
+/** What each working scene is shown, by the facility whose scene it is. A scene added to the list and not here does not compile. */
+export interface WorkOf extends Record<WorkScene, object> {
   readonly forge: ForgeWork;
   readonly smithy: SmithyWork;
 }
 
-export type WorkScene = keyof WorkOf;
-
 /** What a working scene is shown: one scene's work, which says whose it is. */
 export type SceneWork = WorkOf[WorkScene];
-
-/** The facilities whose panel shows their working scene on the stage, once built. */
-export const WORK_SCENES = ['forge', 'smithy'] as const satisfies readonly (WorkScene & FacilityKind)[];
 
 /** Each scene with nobody at it, which the stage shows while no game's page is open. */
 export const AT_REST: { readonly [Scene in WorkScene]: (still: boolean) => WorkOf[Scene] } = { forge: forgeAtRest, smithy: smithyAtRest };
