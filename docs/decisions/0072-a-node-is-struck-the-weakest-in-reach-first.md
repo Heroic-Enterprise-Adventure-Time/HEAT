@@ -3,7 +3,7 @@
 - **Status:** Decided; built by Issue-520.
 - **Date:** 2026-12-03
 - **Settles:** Issue-520: whether chop and mine stay as abilities once a hit gathers nothing, which node a regular attack takes, and how a blow at a node looks. The shape was agreed with the owner on 2026-12-03, while agreeing Issue-493 (items on an adventure), and its last open point, the replays, in the Issue-520 session.
-- **Amends:** 0051, "Chop and mine stay as abilities for their look": they are gone, and the look is the node's. 0058, "A unit aims as it did, without the rating", where chop and mine are aimed at the nodes of their kind, and its second amendment, where a gather ability has no target while a monster is in its reach, and its table of a forced chop on the first job: there is no gather ability, and a forced strike takes the wolf. A shot at a node, decision 0052's, takes the weakest node in reach, where it took the closest.
+- **Amends:** 0051, "Chop and mine stay as abilities for their look": they are gone, and the look is the node's. 0058, "A unit aims as it did, without the rating", where chop and mine are aimed at the nodes of their kind, and its second amendment, where a gather ability has no target while a monster is in its reach, and its table of a forced chop on the first job: there is no gather ability, and a forced strike takes the wolf. A shot at a node, decision 0052's, takes the weakest node in reach, where it took the closest. 0070, "Items on an adventure" and its list of tags: there is no chop or mine to take no bonus, and a blow at a node is a strike or a shot that takes its tag's.
 
 ## Decision
 

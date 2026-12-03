@@ -28,7 +28,8 @@
 // "loop", for as long as the scene is in a state, or "once", on something that happens in it:
 //   { "name": "HEAT forge fire right 01", "scene": "forge", "shows": "the fire at the right heat", "plays": "loop", "madeFor": "...", ... }
 // An action's plays once. A pack that plays the other way is refused, and so is a scene's record with no
-// "shows", with no "plays" or with "abilities", and a set written outside its kind's directory.
+// "shows", with no "plays" or with "abilities", an action's that names no ability or node with no
+// "madeFor" (rule 48), and a set written outside its kind's directory.
 // "chosenBy" says who chose a set that was judged in a mock-up, when, and in which file (rule 19).
 
 import { createHash } from "node:crypto";
@@ -54,6 +55,11 @@ if (scene && [record.scene, record.shows].some((said) => typeof said !== "string
 if (scene && !["loop", "once"].includes(record.plays)) refused.push(`a scene's effect says how it plays: "loop" or "once"`);
 if (!scene && record.plays !== undefined) refused.push("an action's effect plays once; its record does not say how it plays");
 if (scene && (record.abilities !== undefined || record.nodes !== undefined)) refused.push("the record names a scene and abilities or nodes; an effect is a scene's or an action's");
+// An action's effect names what it draws for, its abilities, its nodes or both, each a list; a set made
+// before the engine has what it draws leaves its lists empty and says in madeFor what it is for (rules 5 and 48).
+const drawsFor = [record.abilities, record.nodes].filter((list) => list !== undefined);
+if (!scene && (drawsFor.length === 0 || drawsFor.some((list) => !Array.isArray(list)))) refused.push(`an action's effect names the "abilities" or the "nodes" it draws for, each a list`);
+else if (!scene && drawsFor.every((list) => list.length === 0) && !record.madeFor) refused.push("an action's effect names an ability or a node it draws for, or says in madeFor what it is for");
 if (refused.length) {
   console.log(JSON.stringify({ set, failures: refused }, null, 2));
   process.exit(1);

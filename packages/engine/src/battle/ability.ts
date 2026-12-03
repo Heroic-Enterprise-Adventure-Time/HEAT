@@ -27,13 +27,13 @@ export interface LineReach {
  *
  * - `closest`: the nearest line.
  * - `weakest`: the lowest health.
+ * - `below-half`: an ally below half its health, the lowest share first.
+ * - `cart`: a caravan's cart and nothing else, so an ability with it has no
+ *   target where there is no cart in reach (decision 0059).
  *
  * A regular attack aimed at resource nodes takes the weakest node in reach,
  * whatever its own selection, so one node is finished before the next is
  * started (decision 0072; resolution.ts).
- * - `below-half`: an ally below half its health, the lowest share first.
- * - `cart`: a caravan's cart and nothing else, so an ability with it has no
- *   target where there is no cart in reach (decision 0059).
  */
 export type TargetSelection = "closest" | "weakest" | "below-half" | "cart";
 
