@@ -3,7 +3,7 @@
   "kind": "scene fixture",
   "scene": "smithy",
   "fixture": "piece",
-  "madeFor": "The smithy's working scene, where the smithing game plays (decision 0070; Issue-505). Issue-506 draws the scene and adds the set to WORK_SETS.",
+  "madeFor": "The smithy's working scene, where the smithing game plays (decision 0070; Issue-505). Drawn by packages/client/src/app/camp/scene/smithy-scene.ts (Issue-506).",
   "service": {
     "name": "PixelLab",
     "plan": "Tier 1: Pixel Apprentice",
@@ -71,7 +71,9 @@
           "why": "The first try at the state came back with every pixel transparent, and the service did not charge for it. Its edit description asked for the bar 'hammered out into a thin flat sword blade' in fewer words; the second try's is above."
         }
       },
-      "plays": "Frame 0 is the billet and frame 4 the blade drawn out. The piece does not play as a clip: the scene shows the frame the work has reached, a step after a blow that moves it on (Issue-506 says which blows do).",
+      "plays": "Frame 0 is the billet and frame 4 the blade drawn out. The piece does not play as a clip: the scene shows the frame the work has reached, moving on in even steps with the blows spent, struck or not, to the last frame it shows at the play's last blow (packages/client/src/app/camp/scene/smithy-work.ts, Issue-506).",
+      "shown": 4,
+      "shownNote": "The scene shows frames 0 to 3, a glowing bar beaten thinner, and never frame 4, the blade: the owner's call of 2026-12-02 as Issue-506 opened, because the smithing game will make more than a blade, so the piece reads as metal work of any kind. The art build publishes the frames shown and no other (packages/client/scripts/scene-art.mjs). Frame 4 stays in the set, and is what a piece of a sword's own would begin from.",
       "thickness": [6, 6, 4, 3, 2],
       "thicknessNote": "The opaque rows of each frame, read from its pixels: every frame's underside is row 10 and every pixel is opaque. Frame 1 is as thick as frame 0 and differs from it in its colours; frames 0 to 3 are 14 px long, columns 1 to 14, and frame 4 is 13, columns 2 to 14.",
       "files": "shape-<0..4>.png",

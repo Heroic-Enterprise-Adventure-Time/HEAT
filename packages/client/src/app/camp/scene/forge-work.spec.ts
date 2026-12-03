@@ -55,21 +55,21 @@ describe("What the forge's working scene shows of a play (Issue-499)", () => {
   });
 
   it('shows the forge at rest with the fire banked, the bellows open and nobody at them', () => {
-    expect(atRest(false)).toEqual({ fire: 'banked', still: false, shut: 0, hero: null });
-    expect(atRest(true)).toEqual({ fire: 'banked', still: true, shut: 0, hero: null });
+    expect(atRest(false)).toEqual({ scene: 'forge', fire: 'banked', still: false, shut: 0, hero: null });
+    expect(atRest(true)).toEqual({ scene: 'forge', fire: 'banked', still: true, shut: 0, hero: null });
   });
 
   it("shows a craft's hero at the bellows from the page's opening, and the fire, the bellows and the pose following the play", () => {
     const half: Pump = { shut: 0.5, closing: true, held: true };
     // Before the first press, and after the end, whatever the play last said.
-    expect(atWork({ playing: false, place: 'in', held: true, pump: half }, 'miner-01', false)).toEqual({ fire: 'banked', still: false, shut: 0, hero: { set: 'miner-01', pose: 'still' } });
-    expect(atWork({ playing: true, place: 'above', held: true, pump: half }, 'miner-01', false)).toEqual({ fire: 'hot', still: false, shut: 0.5, hero: { set: 'miner-01', pose: 'act' } });
-    expect(atWork({ playing: true, place: 'below', held: false, pump: { ...half, held: false } }, 'miner-01', false)).toEqual({ fire: 'cool', still: false, shut: 0.5, hero: { set: 'miner-01', pose: 'stance' } });
+    expect(atWork({ playing: false, place: 'in', held: true, pump: half }, 'miner-01', false)).toEqual({ scene: 'forge', fire: 'banked', still: false, shut: 0, hero: { set: 'miner-01', pose: 'still' } });
+    expect(atWork({ playing: true, place: 'above', held: true, pump: half }, 'miner-01', false)).toEqual({ scene: 'forge', fire: 'hot', still: false, shut: 0.5, hero: { set: 'miner-01', pose: 'act' } });
+    expect(atWork({ playing: true, place: 'below', held: false, pump: { ...half, held: false } }, 'miner-01', false)).toEqual({ scene: 'forge', fire: 'cool', still: false, shut: 0.5, hero: { set: 'miner-01', pose: 'stance' } });
   });
 
   it('steps between still pictures for a player who asked for less motion: the bellows shut with the button and open without it, and nothing between (angular.md, rule 23)', () => {
     const half: Pump = { shut: 0.5, closing: true, held: true };
-    expect(atWork({ playing: true, place: 'in', held: true, pump: half }, 'miner-01', true)).toEqual({ fire: 'right', still: true, shut: 1, hero: { set: 'miner-01', pose: 'act' } });
-    expect(atWork({ playing: true, place: 'in', held: false, pump: half }, 'miner-01', true)).toEqual({ fire: 'right', still: true, shut: 0, hero: { set: 'miner-01', pose: 'stance' } });
+    expect(atWork({ playing: true, place: 'in', held: true, pump: half }, 'miner-01', true)).toEqual({ scene: 'forge', fire: 'right', still: true, shut: 1, hero: { set: 'miner-01', pose: 'act' } });
+    expect(atWork({ playing: true, place: 'in', held: false, pump: half }, 'miner-01', true)).toEqual({ scene: 'forge', fire: 'right', still: true, shut: 0, hero: { set: 'miner-01', pose: 'stance' } });
   });
 });

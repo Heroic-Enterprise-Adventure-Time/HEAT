@@ -2,7 +2,7 @@
   "set": "smithy-room-01",
   "kind": "scene ground tileset",
   "scene": "smithy",
-  "madeFor": "The smithy's working scene, where the smithing game plays (decision 0070; Issue-505). Issue-506 draws the scene and adds the set to WORK_SETS.",
+  "madeFor": "The smithy's working scene, where the smithing game plays (decision 0070; Issue-505). Drawn by packages/client/src/app/camp/scene/smithy-scene.ts (Issue-506).",
   "terrains": {
     "lower": "the floor, bare packed earth",
     "upper": "the back wall, upright dark timber planks"
@@ -50,7 +50,7 @@
     "generations": 1
   },
   "laidAs": {
-    "what": "How the mock-ups lay the sheet as a room seen from inside and stand the parts in it, in art pixels of the core; Issue-506 lays the scene by the same numbers.",
+    "what": "How the mock-ups lay the sheet as a room seen from inside and stand the parts in it, in art pixels of the core. The scene is laid by the same numbers (packages/client/src/app/camp/scene/smithy-layout.ts, Issue-506) but one, the smith's line: see `drawnAs`.",
     "core": [176, 112],
     "wall": "the upper terrain on every corner of the top three rows of corners, so two rows of whole wall tiles and a third whose lower half is the floor: the wall's foot is at y 40",
     "floor": "the lower terrain on every corner below, laid on past the core for as far as the stage shows",
@@ -65,7 +65,13 @@
     "heroLineNote": "The smith stands 11 px behind the fixtures' line, facing east, and is drawn before the anvil, so the anvil hides the feet. A hero's hold frame puts the row under the hammer's head 9 above the line the hero stands on, and the top of the finished blade is 20 above the fixtures' line, the face's 18 and the blade's 2: 20 less 9 is 11. Standing on the fixtures' line, the head would stop 11 px inside the anvil.",
     "hammer": "The scene draws art/weapons/hammer-01 in the hero's hand, whatever the hero carries (the mock-ups draw art/heroes/blacksmith-01): the blow is the hero's act-east-1 with swing-2, and the lift act-east-0 with swing-0. At the blow the head's middle is 27 ahead of the hero's feet, over the middle of the anvil's face, and the row under the head is 9 above the hero's line: the head rests on the finished blade, frame 4 of the piece, and is 4 px into the billet on frames 0 and 1, 2 into frame 2 and 1 into frame 3",
     "drawOrder": ["room", "hearth", "fire", "barrel", "hero", "anvil", "piece", "hammer", "sparks"],
-    "overlay": "Where the mock-ups place what the page draws over the stage, only to show the art leaves it room (Issue-506 builds it): the bar upright between the anvil and the barrel, x 134 to 142 and y 26 to 81 of the core; the blows left, 62 by 14, 4 in from the stage's top left; the Strike button, 52 by 16 at x 62 of the core, its top 20 above the stage's foot"
+    "overlay": "Where the mock-ups place what the page draws over the stage, only to show the art leaves it room: the bar upright between the anvil and the barrel, x 134 to 142 and y 26 to 81 of the core; the blows left, 62 by 14, 4 in from the stage's top left; the Strike button, 52 by 16 at x 62 of the core, its top 20 above the stage's foot"
+  },
+  "drawnAs": {
+    "what": "Where the scene as drawn differs from the mock-ups (Issue-506).",
+    "heroLine": 74,
+    "heroLineNote": "The scene shows the piece to frame 3 and never frame 4, the blade (the piece's `shown`; the owner, 2026-12-02), and frame 3 is 3 rows thick where the blade is 2. So the smith stands 12 px behind the fixtures' line, a row further back than the mock-ups have it: the top of the piece as worked is 21 above the line, the face's 18 and frame 3's 3, less the 9 of the hammer's head. At the blow the head rests on frame 3, and is 3 px into the billet on frames 0 and 1 and 1 into frame 2.",
+    "overlay": "The bar is a page element where the mock-ups put it, x 134 to 142 and y 26 to 81 of the core; what the mock-ups drew as a count of the blows left is the game's readings, two rows in the stage's top corner that on a phone's stage stand on the wall, over no part, and Strike is at the stage's foot, each a page element at a size of its own, in the page's units."
   },
   "files": {
     "tileset.png": "The 64×64 sheet of 16 tiles, 16×16 each.",

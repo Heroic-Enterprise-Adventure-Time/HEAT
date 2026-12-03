@@ -18,7 +18,7 @@
   font-size: var(--stage-text);
 }
 
-/* While the play can be played, a press anywhere on the stage is a press of Heat: a finger held there neither scrolls the page nor selects a word (Issue-491). */
+/* While the play can be played, a press anywhere on the stage is a press of the game's button: a finger held there neither scrolls the page nor selects a word (Issue-491). */
 .play.open {
   cursor: pointer;
   touch-action: none;

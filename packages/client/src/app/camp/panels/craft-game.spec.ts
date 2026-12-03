@@ -1,40 +1,42 @@
 import { screen, waitFor, within } from '@testing-library/angular/zoneless';
 import type { UserEvent } from '@testing-library/user-event';
 
-import { replaySmelting, SMELTING } from '@heat/engine';
+import { type CraftTier, playedTier, replaySmelting, replaySmithing, SMELTING, SMITHING, SMITHING_BEST } from '@heat/engine';
 
 import { FRAME_LOOP } from '../../frame-loop';
 import { Refusal } from '../../hub';
 import { REDUCED_MOTION } from '../../reduced-motion';
 import { BRAM, fakeCraftingGame, forgeCamp, renderCrafting, smithyCamp, TESS } from '../../testing/crafting-camp';
 import { fakeFrameLoop } from '../../testing/fake-battle';
-import { fakeForgeScene } from '../../testing/fake-camp-scene';
-import { menu, panel } from '../../testing/page';
+import { fakeWorkScene } from '../../testing/fake-camp-scene';
+import { menu, pageItems, panel } from '../../testing/page';
 import { textsOf } from '../../testing/texts-of';
-import { FORGE_SCENE_FACTORY } from '../camp';
+import { WORK_SCENE_FACTORY } from '../camp';
 import type { Fire } from '../scene/forge-work';
+import { type Pip, PIP_CLASS } from './smithing-gauge';
 
 /** The game of "Smelt copper" for Bram and a batch of two. */
 const ADDRESS = 'forge/recipes/smelt-copper?hero=h1&count=2';
 
 /**
  * Opens a recipe's mini game, with the page's frames in the test's hands:
- * `run` moves its clock on and waits for the page to draw. The forge's scene
- * draws nothing, on a phone's stage, and `forge` holds what it was shown.
+ * `run` moves its clock on and waits for the page to draw. The working scene
+ * draws nothing, on a phone's stage, and `work` holds which scenes were made
+ * and what they were shown.
  */
 async function open(game: ReturnType<typeof fakeCraftingGame>, { address = ADDRESS, lessMotion = false } = {}) {
   const frames = fakeFrameLoop();
-  const forge = fakeForgeScene();
+  const work = fakeWorkScene();
   const view = await renderCrafting(game, address, [
     { provide: FRAME_LOOP, useValue: frames.loop },
     { provide: REDUCED_MOTION, useValue: () => lessMotion },
-    { provide: FORGE_SCENE_FACTORY, useValue: forge.factory },
+    { provide: WORK_SCENE_FACTORY, useValue: work.factory },
   ]);
   const run = async (ms: number) => {
     frames.advance(ms);
     await view.settle();
   };
-  return { ...view, run, forge };
+  return { ...view, run, work };
 }
 
 /** The play's controls over the stage, as an element and to query within; they are there while the page has a gauge to show. */
@@ -46,7 +48,6 @@ const back = () => panel().getByRole('link', { name: 'Back to Forge' });
 const tryAgain = () => panel().getByRole('button', { name: 'Try again' });
 const gauge = () => play().getByRole('meter', { name: 'Heat' });
 const timeInBand = () => play().getByRole('meter', { name: 'Time in the band' });
-/** What holds the focus now. */
 /** The game's own controls, in the page's order, the stage before the panel; the panel has a lesson's beside them. */
 const controls = () => screen.queryAllByRole('button', { name: /^(Heat|Craft without playing|Try again)$/ });
 /** The fire the scene burns for where the gauge says the heat is. */
@@ -182,35 +183,39 @@ describe("A recipe's mini game (Issue-491)", () => {
 
   it("shows the scene the same play the gauge reads: the craft's hero at the bellows, the fire of where the heat is, the bellows pumping while Heat is held", async () => {
     const game = fakeCraftingGame(forgeCamp(1, 40));
-    const { user, run, forge } = await open(game);
+    const { user, run, work } = await open(game);
     // Before the first press the fire is banked and Bram, a miner, stands at ease.
-    expect(forge.shown.at(-1)).toEqual({ fire: 'banked', still: false, shut: 0, hero: { set: 'miner-01', pose: 'still' } });
+    expect(work.shown.at(-1)).toEqual({ scene: 'forge', fire:'banked', still: false, shut: 0, hero: { set: 'miner-01', pose: 'still' } });
 
     await hold(user);
     // A quarter of a pump: the bellows are half shut.
     await run(8000 / 12 / 4);
-    const pressing = forge.shown.at(-1);
-    expect(pressing).toMatchObject({ fire: FIRE_AT[gauge().getAttribute('aria-valuetext') ?? ''], still: false, hero: { set: 'miner-01', pose: 'act' } });
-    expect(pressing?.shut).toBeCloseTo(0.5);
+    const pressing = work.shown.at(-1);
+    expect(pressing).toMatchObject({ scene: 'forge', fire: FIRE_AT[gauge().getAttribute('aria-valuetext') ?? ''], still: false, hero: { set: 'miner-01', pose: 'act' } });
+    expect(pressing?.scene === 'forge' && pressing.shut).toBeCloseTo(0.5);
 
     await letGo(user);
     await run(1000);
-    expect(forge.shown.at(-1)).toEqual({ fire: FIRE_AT[gauge().getAttribute('aria-valuetext') ?? ''], still: false, shut: 0, hero: { set: 'miner-01', pose: 'stance' } });
+    expect(work.shown.at(-1)).toEqual({ scene: 'forge', fire:FIRE_AT[gauge().getAttribute('aria-valuetext') ?? ''], still: false, shut: 0, hero: { set: 'miner-01', pose: 'stance' } });
 
     // Held on, the heat passes through the band and over it, and at each frame the page draws the scene burns the fire the gauge names.
     await hold(user);
     const burned = new Set<Fire | undefined>();
+    const fire = () => {
+      const shown = work.shown.at(-1);
+      return shown?.scene === 'forge' ? shown.fire : undefined;
+    };
     for (let ms = 0; ms < 5000; ms += 100) {
       await run(100);
-      expect(forge.shown.at(-1)?.fire).toBe(FIRE_AT[gauge().getAttribute('aria-valuetext') ?? '']);
-      burned.add(forge.shown.at(-1)?.fire);
+      expect(fire()).toBe(FIRE_AT[gauge().getAttribute('aria-valuetext') ?? '']);
+      burned.add(fire());
     }
     expect(burned).toEqual(new Set<Fire>(['cool', 'right', 'hot']));
     await run(PLAY_MS);
     await waitFor(() => { expect(result()).not.toEqual([]); });
     // The play is over: the fire is banked again, the bellows stand and so does the hero.
-    expect(forge.shown.at(-1)).toEqual({ fire: 'banked', still: false, shut: 0, hero: { set: 'miner-01', pose: 'still' } });
-    expect(forge.standing).toBe(1);
+    expect(work.shown.at(-1)).toEqual({ scene: 'forge', fire:'banked', still: false, shut: 0, hero: { set: 'miner-01', pose: 'still' } });
+    expect(work.made).toEqual(['forge']);
   });
 
   it("sends the log of presses under the page's request id when the time runs out, and says the tier, what was made and what the rolls won", async () => {
@@ -381,7 +386,7 @@ describe("A recipe's mini game (Issue-491)", () => {
 
   it('crafts nothing for a player who leaves before the time runs out: the play stops, its controls leave the stage, the forge is at rest, and the page may reload again', async () => {
     const game = fakeCraftingGame(forgeCamp(1, 40));
-    const { user, run, router, forge } = await open(game);
+    const { user, run, router, work } = await open(game);
     await hold(user);
     await run(1000);
     expect(game.crafting()).toBe(true);
@@ -391,8 +396,8 @@ describe("A recipe's mini game (Issue-491)", () => {
     expect(game.crafting()).toBe(false);
     expect(screen.queryByRole('group', { name: 'Smelting' })).not.toBeInTheDocument();
     // The forge's panel shows the same scene, with nobody at the bellows.
-    expect(forge.shown.at(-1)).toEqual({ fire: 'banked', still: false, shut: 0, hero: null });
-    expect(forge.standing).toBe(1);
+    expect(work.shown.at(-1)).toEqual({ scene: 'forge', fire:'banked', still: false, shut: 0, hero: null });
+    expect(work.made).toEqual(['forge']);
   });
 
   it('is played from the keyboard, Space or Enter held on the button, and lets go when the window loses the keyboard', async () => {
@@ -418,7 +423,7 @@ describe("A recipe's mini game (Issue-491)", () => {
 
   it('leads with the craft that needs no motion for a player who asked for less, which is where the focus goes, and still plays the gauge for one who presses (angular.md, rule 23)', async () => {
     const game = fakeCraftingGame(forgeCamp(1, 40));
-    const { user, run, forge } = await open(game, { lessMotion: true });
+    const { user, run, work } = await open(game, { lessMotion: true });
     expect(panel().getByText('The forge moves while the smelt is played. Crafting without playing makes the same batch at the standard tier.')).toBeInTheDocument();
     expect(unplayed()).toHaveFocus();
     expect(unplayed()).toHaveClass('primary');
@@ -427,12 +432,12 @@ describe("A recipe's mini game (Issue-491)", () => {
     await run(1000);
     expect(gauge()).toHaveAttribute('aria-valuenow', String(SECOND_UP));
     // The scene steps between still pictures: the bellows are shut with the button, with no frame between, and open without it.
-    expect(forge.shown.every((work) => work.still)).toBe(true);
-    expect(forge.shown.at(-1)).toMatchObject({ shut: 1, hero: { pose: 'act' } });
+    expect(work.shown.every((shown) => shown.still)).toBe(true);
+    expect(work.shown.at(-1)).toMatchObject({ shut: 1, hero: { pose: 'act' } });
     await letGo(user);
     await run(100);
-    expect(forge.shown.at(-1)).toMatchObject({ shut: 0, hero: { pose: 'stance' } });
-    expect(new Set(forge.shown.map((work) => work.shut))).toEqual(new Set([0, 1]));
+    expect(work.shown.at(-1)).toMatchObject({ shut: 0, hero: { pose: 'stance' } });
+    expect(new Set(work.shown.map((shown) => shown.scene === 'forge' && shown.shut))).toEqual(new Set([0, 1]));
   });
 
   it('moves the focus on to the way back when a player who asked for less motion crafts without playing from the keyboard (Issue-502)', async () => {
@@ -444,48 +449,262 @@ describe("A recipe's mini game (Issue-491)", () => {
   });
 });
 
-describe('A recipe whose mini game the page does not play yet (Issue-492)', () => {
+describe("The smithing game, a blacksmith's recipe's (Issue-506)", () => {
   /** "Forge a copper sword" for Tess, the blacksmith, and a batch of two. */
   const SWORD = 'smithy/recipes/forge-copper-sword?hero=h4&count=2';
   /** Millbrook with a blacksmith's and 20 copper ingots, a miner and a blacksmith there. */
   const smithing = () => fakeCraftingGame(smithyCamp(20), [BRAM, TESS]);
+  const openSword = (game = smithing(), lessMotion = false) => open(game, { address: SWORD, lessMotion });
 
-  it('opens on the craft, with what a tier makes of each one and the craft that needs no play, which leads and holds the focus; no gauge and no Heat stand over the stage, and no working scene under it', async () => {
-    const { forge } = await open(smithing(), { address: SWORD });
+  const smithyBox = () => screen.getByRole('group', { name: 'Smithing' });
+  const smithy = () => within(smithyBox());
+  const strike = () => smithy().getByRole('button', { name: 'Strike' });
+  const bar = () => smithy().getByRole('meter', { name: 'Hammer' });
+  const score = () => smithy().getByRole('meter', { name: 'Score' });
+  /** Where the bar says the marker is against the mark. */
+  const marker = () => bar().getAttribute('aria-valuetext');
+  /** The readings' pips, one for each blow of a play: how each says its blow landed, and the shape each is drawn in. */
+  const pips = () => textsOf(pageItems('Blows'));
+  const shapes = () => pageItems('Blows').map((pip) => pip.className);
+  const shapesOf = (...drawn: Pip[]) => drawn.map((pip) => PIP_CLASS[pip]);
+
+  /** Three ticks of the play: a frame short enough that the marker cannot pass the mark between two of them. */
+  const FRAME_MS = 50;
+  /** The hammer's lift, in milliseconds. */
+  const LIFT_MS = (SMITHING.liftTicks * 1000) / SMITHING.ticksPerSecond;
+  /** The longest a blow lasts, in milliseconds. */
+  const BLOW_MS = (SMITHING.blowTicks * 1000) / SMITHING.ticksPerSecond;
+
+  /** A tap of Strike: down and up again before the page draws a frame. */
+  const tap = async (user: UserEvent) => {
+    await user.pointer({ keys: '[MouseLeft>]', target: strike() });
+    await user.pointer({ keys: '[/MouseLeft]' });
+  };
+
+  /** Lets the marker run until the bar says it is at one of these places, as a player watching it does, and strikes there. */
+  async function strikeAt(user: UserEvent, run: (ms: number) => Promise<void>, ...places: string[]): Promise<void> {
+    for (let frames = 0; !places.includes(marker() ?? ''); frames++) {
+      if (frames > BLOW_MS / FRAME_MS) throw new Error(`the marker never came to ${places.join(' or ')}`);
+      await run(FRAME_MS);
+    }
+    await tap(user);
+    await run(FRAME_MS);
+  }
+
+  /** Plays a whole play, every blow struck where the bar says one of these: the tap that begins it, and then the eight. */
+  async function playAt(user: UserEvent, run: (ms: number) => Promise<void>, ...places: string[]): Promise<void> {
+    await tap(user);
+    await run(FRAME_MS);
+    for (let blow = 0; blow < SMITHING.blows; blow++) await strikeAt(user, run, ...places);
+  }
+
+  it('opens on the craft, with what a tier makes of each one and the craft that needs no play in the panel, and over the stage the bar with its mark, the readings of a play not begun and Strike, which holds the focus', async () => {
+    const game = smithing();
+    await openSword(game);
     expect(panel().getByRole('heading', { name: 'Forge a copper sword', level: 2 })).toBeInTheDocument();
     expect(panel().getByRole('link', { name: "Back to Blacksmith's" })).toHaveAttribute('href', '/camp/millbrook/smithy');
     expect(panel().getByText('Tess crafts 2, with smithing 2.')).toBeInTheDocument();
     expect(panel().getByText('Each one crafted is made as 1 fine copper sword on 5 rolls in 100 at standard, 15 at good and 25 at perfect.')).toBeInTheDocument();
-    expect(panel().getByText('This craft has no game to play yet, so it is made at the standard tier.')).toBeInTheDocument();
-    expect(unplayed()).toHaveFocus();
-    expect(unplayed()).toHaveClass('primary');
-    expect(controls()).toEqual([unplayed()]);
+    expect(panel().getByText('Press Strike, or anywhere on the smithy, as the marker crosses the mark: a blow on the mark scores 10, and one near it 5. The work starts at the first press and is 8 blows, each struck once the hammer has lifted.')).toBeInTheDocument();
+    expect(panel().getByText('Good from 40 points, perfect from 64.')).toBeInTheDocument();
+    expect(bar()).toHaveAttribute('aria-valuenow', '0');
+    expect(marker()).toBe('The hammer is at rest');
+    expect(score()).toHaveAttribute('aria-valuenow', '0');
+    expect(score()).toHaveAttribute('aria-valuetext', '0 points of 80: standard.');
+    expect(smithy().getByText('Blow 1 of 8')).toBeInTheDocument();
+    expect(smithy().getByText('0 of 80: standard.')).toBeInTheDocument();
+    expect(pips()).toEqual(Array<string>(SMITHING.blows).fill('To come'));
+    expect(shapes()).toEqual(Array<string>(SMITHING.blows).fill(PIP_CLASS.left));
+    expect(strike()).toBeEnabled();
+    expect(strike()).toHaveFocus();
+    // Strike is struck and not held, so it does not say whether it is down.
+    expect(strike()).not.toHaveAttribute('aria-pressed');
+    expect(unplayed()).toBeEnabled();
+    expect(panel().queryByRole('meter')).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Smelting' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('meter')).not.toBeInTheDocument();
-    expect(panel().queryByText('Good from 50%, perfect from 80%.')).not.toBeInTheDocument();
-    // The blacksmith's working scene is made (Issue-505) and not drawn yet (Issue-506): the stage keeps the camp.
-    expect(forge.standing).toBe(0);
-    expect(forge.shown).toEqual([]);
+    expect(crafted()).toBeEmptyDOMElement();
+    expect(game.crafting()).toBe(false);
   });
 
-  it('says nothing of the forge to a player who asked for less motion, since nothing here moves', async () => {
-    await open(smithing(), { address: SWORD, lessMotion: true });
-    expect(panel().queryByText(/The forge moves/)).not.toBeInTheDocument();
-    expect(unplayed()).toHaveFocus();
+  it("stands the bar between the anvil and the barrel of the scene under it, and sizes its words from the scene's scale", async () => {
+    await openSword();
+    // The fake scene drew a phone's stage: the core at 2 CSS pixels to an art pixel, the bar's box 9 by 56 at 134, 26.
+    expect(bar()).toHaveStyle({ left: '268px', top: '52px', width: '18px', height: '112px' });
+    expect(smithyBox().style.getPropertyValue('--art-px')).toBe('2px');
   });
 
-  it('crafts without playing, an empty log, and says what was made of each where a roll made one the upgraded output', async () => {
+  it("starts the play at the first press, which lifts the hammer and strikes nothing, and the page's frames move it: the marker sets out when the hammer has lifted", async () => {
+    const game = smithing();
+    const { user, run } = await openSword(game);
+    // The clock does not run before the first press.
+    await run(2000);
+    expect(marker()).toBe('The hammer is at rest');
+
+    await tap(user);
+    await run(FRAME_MS);
+    expect(marker()).toBe('The hammer is lifting');
+    expect(smithy().getByText('Blow 1 of 8')).toBeInTheDocument();
+    // The craft is taken: the page holds its reload, and the standard craft waits with the reason beside it.
+    expect(game.crafting()).toBe(true);
+    expect(unplayed()).toBeDisabled();
+    expect(panel().getByText('The work is under way, and is crafted when its last blow is spent.')).toBeInTheDocument();
+
+    await run(LIFT_MS);
+    expect(marker()).toBe('Off the mark');
+    expect(Number(bar().getAttribute('aria-valuenow'))).toBeGreaterThan(0);
+    expect(game.crafted).toEqual([]);
+  });
+
+  it('takes a press anywhere on the stage as a blow, and keeps the focus on Strike through it', async () => {
+    const { user, run } = await openSword();
+    await user.pointer({ keys: '[MouseLeft>]', target: smithyBox() });
+    await user.pointer({ keys: '[/MouseLeft]' });
+    await run(LIFT_MS);
+    expect(strike()).toHaveFocus();
+    expect(marker()).toBe('Off the mark');
+    // The readings are part of the stage too: a press on them is the first blow, struck off the mark.
+    await user.pointer({ keys: '[MouseLeft>]', target: smithy().getByText('Blow 1 of 8') });
+    await user.pointer({ keys: '[/MouseLeft]' });
+    await run(FRAME_MS);
+    expect(smithy().getByText('Blow 2 of 8')).toBeInTheDocument();
+    expect(pips().slice(0, 2)).toEqual(['Missed', 'To come']);
+  });
+
+  it('is played from the keyboard, Space or Enter on the button, each press of a key one blow however long it is held', async () => {
+    const { user, run } = await openSword();
+    // The focus is on Strike from the page's opening, so the keys go there.
+    await user.keyboard('[Space]');
+    await run(LIFT_MS);
+    await user.keyboard('[Enter>]');
+    await run(FRAME_MS);
+    expect(smithy().getByText('Blow 2 of 8')).toBeInTheDocument();
+    // Held on through the next blow's lift and past it: no second blow is struck until the key is let go and pressed again.
+    await run(LIFT_MS + 4 * FRAME_MS);
+    expect(smithy().getByText('Blow 2 of 8')).toBeInTheDocument();
+    await user.keyboard('[/Enter]');
+    await run(FRAME_MS);
+    await user.keyboard('[Space]');
+    await run(FRAME_MS);
+    expect(smithy().getByText('Blow 3 of 8')).toBeInTheDocument();
+  });
+
+  it.each<[CraftTier, string[], number, Pip, string]>([
+    ['perfect', ['On the mark'], SMITHING_BEST, 'true', 'On the mark'],
+    ['good', ['Near the mark', 'On the mark'], SMITHING.blows * SMITHING.nearPoints, 'near', 'Near the mark'],
+    ['standard', ['Off the mark'], 0, 'miss', 'Missed'],
+  ])("is played to the %s tier by blows struck where the bar says %j: the readings count the score, and the log sent under the page's request id is one the engine plays again to it", async (tier, places, points, pip, landed) => {
+    const game = smithing();
+    game.rolls = { tier, bonus: 0, lost: 0 };
+    const { user, run } = await openSword(game);
+    await playAt(user, run, ...places);
+
+    await waitFor(() => { expect(result()).toEqual([`A ${tier} craft.`, 'Made 2 copper swords.', 'The rolls made none of them fine copper swords this time.']); });
+    expect(score()).toHaveAttribute('aria-valuetext', `${String(points)} points of 80: ${tier}.`);
+    expect(score()).toHaveAttribute('aria-valuenow', String((points * 100) / SMITHING_BEST));
+    expect(smithy().getByText(`${String(points)} of 80: ${tier}.`)).toBeInTheDocument();
+    expect(smithy().getByText('8 blows spent')).toBeInTheDocument();
+    expect(pips()).toEqual(Array<string>(SMITHING.blows).fill(landed));
+    expect(shapes()).toEqual(Array<string>(SMITHING.blows).fill(PIP_CLASS[pip]));
+    expect(marker()).toBe('Every blow is spent');
+    // The hub is sent the log and nothing of the score, and plays it again under the same id: what the engine does here.
+    const [{ recipe, heroId, count, requestId, inputLog } = { recipe: '', heroId: '', count: 0, requestId: '', inputLog: [] }] = game.crafted;
+    expect(game.crafted).toHaveLength(1);
+    expect([recipe, heroId, count]).toEqual(['forge-copper-sword', 'h4', 2]);
+    expect(replaySmithing(requestId, inputLog)).toBe(points);
+    expect(playedTier('smithing', requestId, inputLog)).toBe(tier);
+    // The play is over: its last reading stays over the stage, its controls are gone, and the focus is on the way back (Issue-502).
+    expect(controls()).toEqual([]);
+    expect(panel().getByRole('link', { name: "Back to Blacksmith's" })).toHaveFocus();
+  });
+
+  it("shows the scene the same play the readings count: the craft's hero at the anvil, the hammer lifted and brought down with each blow, the piece worked on and the sparks of how each landed", async () => {
+    const { user, run, work } = await openSword();
+    const shown = () => work.shown.at(-1);
+    // Before the first press Tess, a blacksmith, stands at ease, and the piece lies as it was laid.
+    expect(shown()).toEqual({ scene: 'smithy', still: false, piece: 0, hero: { set: 'blacksmith-01', hammer: null }, sparks: null });
+
+    await tap(user);
+    await run(FRAME_MS);
+    expect(shown()).toEqual({ scene: 'smithy', still: false, piece: 0, hero: { set: 'blacksmith-01', hammer: 'lifted' }, sparks: null });
+
+    await strikeAt(user, run, 'On the mark');
+    expect(shown()).toEqual({ scene: 'smithy', still: false, piece: 1 / 8, hero: { set: 'blacksmith-01', hammer: 'down' }, sparks: { blow: 1, result: 'true' } });
+    // The hammer rests on the piece for as long as it lifts, and is up again as the marker sets out.
+    await run(LIFT_MS);
+    expect(shown()).toMatchObject({ hero: { hammer: 'lifted' }, sparks: { blow: 1, result: 'true' } });
+
+    await strikeAt(user, run, 'Near the mark');
+    expect(shown()).toMatchObject({ piece: 2 / 8, hero: { hammer: 'down' }, sparks: { blow: 2, result: 'near' } });
+    // Nobody strikes the third blow: its time runs out, the piece is worked on all the same, and no sparks fly.
+    await run(LIFT_MS + BLOW_MS);
+    expect(shown()).toMatchObject({ piece: 3 / 8, hero: { hammer: 'lifted' }, sparks: null });
+    expect(pips().slice(0, 4)).toEqual(['On the mark', 'Near the mark', 'Not struck', 'To come']);
+    // Each is told apart by its shape as well: full, half, struck through and empty.
+    expect(shapes().slice(0, 4)).toEqual(shapesOf('true', 'near', 'unstruck', 'left'));
+    expect(work.made).toEqual(['smithy']);
+  });
+
+  it('sends the craft the moment the last blow lands, and lets the scene show that blow out: the hammer down for its rest, then put away, with the piece worked whole', async () => {
+    const game = smithing();
+    const { user, run, work } = await openSword(game);
+    await playAt(user, run, 'On the mark');
+    // That frame struck the last blow: the craft is out, and the hammer is on the piece.
+    expect(game.crafted).toHaveLength(1);
+    expect(work.shown.at(-1)).toEqual({ scene: 'smithy', still: false, piece: 1, hero: { set: 'blacksmith-01', hammer: 'down' }, sparks: { blow: 8, result: 'true' } });
+    await run(LIFT_MS);
+    expect(work.shown.at(-1)).toEqual({ scene: 'smithy', still: false, piece: 1, hero: { set: 'blacksmith-01', hammer: null }, sparks: { blow: 8, result: 'true' } });
+    // The play is sent once, and the frames have stopped: nothing more is shown.
+    const shown = work.shown.length;
+    await run(1000);
+    expect(work.shown).toHaveLength(shown);
+    expect(game.crafted).toHaveLength(1);
+  });
+
+  it('plays out a play nobody strikes after the press that began it: every blow runs out, the craft is standard, and the readings stay beside the result', async () => {
+    const game = smithing();
+    const { user, run } = await openSword(game);
+    await tap(user);
+    await run(SMITHING.blows * BLOW_MS);
+
+    await waitFor(() => { expect(result()).toEqual(['A standard craft.', 'Made 2 copper swords.', 'The rolls made none of them fine copper swords this time.']); });
+    expect(game.crafted).toMatchObject([{ inputLog: [0, expect.any(Number) as number] }]);
+    expect(pips().at(-1)).toBe('Not struck');
+    expect(smithy().getByText('8 blows spent')).toBeInTheDocument();
+    expect(score()).toHaveAttribute('aria-valuenow', '0');
+  });
+
+  it('crafts nothing for a player who leaves before the last blow: the play stops, its controls leave the stage, the smithy is at rest, and the page may reload again', async () => {
+    const game = smithing();
+    const { user, run, router, work } = await openSword(game);
+    await tap(user);
+    await run(LIFT_MS);
+    await strikeAt(user, run, 'On the mark');
+    expect(game.crafting()).toBe(true);
+    await router.navigateByUrl('/camp/millbrook/smithy');
+    await run(SMITHING.blows * BLOW_MS);
+    expect(game.crafted).toEqual([]);
+    expect(game.crafting()).toBe(false);
+    expect(screen.queryByRole('group', { name: 'Smithing' })).not.toBeInTheDocument();
+    // The blacksmith's panel shows the same scene, with nobody at the anvil and nothing on it.
+    expect(work.shown.at(-1)).toEqual({ scene: 'smithy', still: false, piece: null, hero: null, sparks: null });
+    expect(work.made).toEqual(['smithy']);
+  });
+
+  it('crafts without playing, an empty log, with no bar and no readings over the stage, and says what was made of each where a roll made one the upgraded output', async () => {
     const game = smithing();
     game.rolls = { tier: 'standard', bonus: 1, lost: 0 };
-    const { user } = await open(game, { address: SWORD });
+    const { user } = await openSword(game);
     await user.click(unplayed());
     await waitFor(() => { expect(result()).toEqual(['A standard craft.', 'Made 1 copper sword and 1 fine copper sword.']); });
     expect(game.crafted).toMatchObject([{ recipe: 'forge-copper-sword', heroId: 'h4', count: 2, inputLog: [] }]);
+    expect(screen.queryByRole('meter')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Smithing' })).not.toBeInTheDocument();
+    expect(panel().queryByText('Good from 40 points, perfect from 64.')).not.toBeInTheDocument();
     expect(panel().getByRole('link', { name: "Back to Blacksmith's" })).toHaveFocus();
   });
 
   it('says that the rolls made none of them the upgraded output, since the standard tier had a chance to', async () => {
-    const { user } = await open(smithing(), { address: SWORD });
+    const { user } = await openSword();
     await user.click(unplayed());
     await waitFor(() => { expect(result()).toEqual(['A standard craft.', 'Made 2 copper swords.', 'The rolls made none of them fine copper swords this time.']); });
   });
@@ -493,9 +712,27 @@ describe('A recipe whose mini game the page does not play yet (Issue-492)', () =
   it('says what the rolls won that the warehouse had no room for as the upgraded output, which was made as the recipe names it', async () => {
     const game = smithing();
     game.rolls = { tier: 'standard', bonus: 0, lost: 1 };
-    const { user } = await open(game, { address: SWORD });
+    const { user } = await openSword(game);
     await user.click(unplayed());
     const lost = 'The rolls won 1 more as fine copper swords that the warehouse had no room for, so they were made as copper swords.';
     await waitFor(() => { expect(result()).toEqual(['A standard craft.', 'Made 2 copper swords.', lost]); });
+  });
+
+  it('leads with the craft that needs no motion for a player who asked for less, which is where the focus goes, and still plays the bar for one who presses, the scene stepping between still pictures (angular.md, rule 23)', async () => {
+    const { user, run, work } = await openSword(smithing(), true);
+    expect(panel().getByText('The smithy moves while the work is played. Crafting without playing makes the same batch at the standard tier.')).toBeInTheDocument();
+    expect(unplayed()).toHaveFocus();
+    expect(unplayed()).toHaveClass('primary');
+    expect(strike()).not.toHaveClass('primary');
+
+    await tap(user);
+    await run(LIFT_MS);
+    await strikeAt(user, run, 'On the mark');
+    expect(smithy().getByText('Blow 2 of 8')).toBeInTheDocument();
+    expect(work.shown.every((shown) => shown.still)).toBe(true);
+    // The sparks are one picture, there while the hammer is down and gone when it is lifted.
+    expect(work.shown.at(-1)).toMatchObject({ hero: { hammer: 'down' }, sparks: { blow: 1, result: 'true' } });
+    await run(LIFT_MS);
+    expect(work.shown.at(-1)).toMatchObject({ hero: { hammer: 'lifted' }, sparks: null });
   });
 });

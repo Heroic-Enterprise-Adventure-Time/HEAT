@@ -5,18 +5,18 @@
   <p class="status">{{ summary() }}</p>
   <p>{{ odds() }}</p>
   @if (stage() !== 'made') {
-    @if (still && played()) {
-      <p>The forge moves while the smelt is played. Crafting without playing makes the same batch at the standard tier.</p>
+    @if (still) {
+      <p>{{ words()?.lessMotion }}</p>
     }
     <div class="actions">
-      <button #unplayed type="button" class="button" [class.primary]="leadsUnplayed()" [disabled]="stage() !== 'ready'" (click)="craftUnplayed()">Craft without playing</button>
+      <button #unplayed type="button" class="button" [class.primary]="still" [disabled]="stage() !== 'ready'" (click)="craftUnplayed()">Craft without playing</button>
     </div>
   }
   @if (line(); as line) {
     <p class="detail">{{ line }}</p>
   }
   @if (gaugeShown()) {
-    <p class="detail">{{ marksWords }}</p>
+    <p class="detail">{{ words()?.marks }}</p>
   }
   <div role="status" aria-label="Crafted">
     @for (words of result(); track words) {
@@ -34,16 +34,27 @@
   <p>The camp cannot make this craft now.</p>
 }
 
-<!-- The play's controls, which the camp draws over the stage (WorkStage): a press anywhere on them is a press of Heat. -->
+<!-- The play's controls, which the camp draws over the stage (WorkStage): a press anywhere on them is a press of the game's button. -->
 <ng-template #controls>
-  <div class="play" role="group" aria-label="Smelting" [class.open]="playable()" [style.--art-px.px]="artPx()" (mousedown)="keepFocus($event)" (pointerdown)="pressStage($event)">
-    <heat-smelting-gauge [box]="box()" [view]="gauge()" />
+  @let words = this.words();
+  <div class="play" role="group" [attr.aria-label]="words?.name" [class.open]="playable()" [style.--art-px.px]="artPx()" (mousedown)="keepFocus($event)" (pointerdown)="pressStage($event)">
+    @if (miniGame(); as game) {
+      @switch (game) {
+        @case ('smelting') {
+          <heat-smelting-gauge [box]="box()" [view]="heat()" />
+        }
+        @case ('smithing') {
+          <heat-smithing-gauge [box]="box()" [view]="blows()" />
+        }
+        @default never;
+      }
+    }
     @if (stage() !== 'made') {
       <button
-        #heat
+        #button
         type="button"
         class="button"
-        [attr.aria-pressed]="held()"
+        [attr.aria-pressed]="words?.held ? held() : null"
         [class.primary]="!still"
         [disabled]="!playable()"
         (blur)="release()"
@@ -52,7 +63,7 @@
         (keyup.enter)="release()"
         (keyup.space)="release()"
       >
-        Heat
+        {{ words?.button }}
       </button>
     }
   </div>
