@@ -24,7 +24,7 @@ The policy holds for `release.yml` on both its events, as the twentieth release 
 
 - **`pull_request_target`:** PR-517's run 47043475762 started, passed "Release source" and posted the `prod` plan.
 - **`push`:** the merge's run 47044322868 started, applied `prod`, ran the migrations and the smoke test, and wrote the tag `v2026.12.03` and its Release.
-- **Policy insights:** no agent role reads it. The owner's reading of it for both runs is the task item on PR-519.
+- **Policy insights,** which no agent role reads, as the owner read it on 2026-12-03 for PR-519: no entry after the policy was applied, so neither run was blocked. The two newest entries, `pull_request_target` runs marked "Active" and "Blocked", are PR-512's runs at 00:01 and 00:26 UTC. Every entry before them, back to 2026-12-01 and as late as about 19:30 UTC on 2026-12-02, is marked "Evaluate" and "Would block", so GitHub's block was enforced on this repository between then and 00:01 UTC on 2026-12-03.
 
 ## Considered and not chosen
 
