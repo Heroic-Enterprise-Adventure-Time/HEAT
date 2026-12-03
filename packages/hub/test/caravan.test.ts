@@ -29,6 +29,7 @@ import {
 import { type Tables } from "../src/db/client.js";
 import { type Camp, FacilityMissing, type Hero, LocationLocked, Repository } from "../src/db/repository.js";
 import { discardAdventure } from "../src/discard.js";
+import { grantResources } from "../src/playtest/grant.js";
 import { readAdventure } from "../src/read.js";
 import { recruitHero } from "../src/recruit.js";
 import { AdventureOpen, Conflict, HallFull, HeroAdventuring, HeroDead, HeroNotHere, HeroRetired, InsufficientResources, Requires } from "../src/refusals.js";
@@ -36,7 +37,7 @@ import { retireHero } from "../src/retire.js";
 import { type CaravanRequest, startAdventure } from "../src/start.js";
 import { type OverrideInput, submitAdventure } from "../src/submit.js";
 import { MemoryTimelines, type Timelines } from "../src/timelines.js";
-import { balances, build, connected, ids, player, putParty, putUnlock, stock, storedItem } from "./data.js";
+import { alterHero, balances, build, connected, ids, player, putOld, putParty, putUnlock, stock, storedItem } from "./data.js";
 import { locationKeys, playerKeys } from "./keys.js";
 import { everyInterleaving, winnerBefore } from "./race.js";
 import { BAD_USER_INPUT, refusal } from "./refusal.js";
@@ -59,6 +60,9 @@ import { VERSION as version } from "./versions.js";
  * under a race with a retire; sharing the destination's slots; landed, or
  * home alive, on each end of the run and on a discard; and a caravan written
  * before riders, read as one with none.
+ *
+ * And the old ids (decision 0068, Issue-471): a cargo loaded from, delivered
+ * to and returned to a holding still stored as `ore`, folded by each write.
  */
 
 let db: DynamoDBDocumentClient;
@@ -115,33 +119,33 @@ const RETREAT: OverrideInput[] = [{ kind: "PARTY", acceptedAtSimTime: 0, order: 
 
 describe("a caravan's start", () => {
   it("debits the cargo with a ledger entry for each resource, holds a slot at the destination for each hero who stays, and keeps both on the record", async () => {
-    const { p, heroes } = await ready(["fighter", "villager"], { ore: 50, timber: 20 });
+    const { p, heroes } = await ready(["fighter", "villager"], { "copper-ore": 50, "pine-logs": 20 });
     const stays = must(heroes[1], "the villager");
-    const cargo: Reward[] = [{ material: "ore", amount: 30 }, { material: "timber", amount: 20 }];
+    const cargo: Reward[] = [{ material: "copper-ore", amount: 30 }, { material: "pine-logs", amount: 20 }];
     const started = await start(repo, p, heroes, { cargo, staying: [stays.id] });
     expect(started.caravan).toEqual({ destination: there, cargo, staying: [stays.id], riders: [] });
     expect((await repo.getAdventure(started.adventureId))?.caravan).toEqual(started.caravan);
-    expect(await balances(repo, p, home)).toMatchObject({ ore: 20, timber: 0 });
-    expect(await ledger(p, started.adventureId, "load#ore")).toMatchObject({ location: home, material: "ore", delta: -30 });
-    expect(await ledger(p, started.adventureId, "load#timber")).toMatchObject({ location: home, material: "timber", delta: -20 });
+    expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 20, "pine-logs": 0 });
+    expect(await ledger(p, started.adventureId, "load#copper-ore")).toMatchObject({ location: home, material: "copper-ore", delta: -30 });
+    expect(await ledger(p, started.adventureId, "load#pine-logs")).toMatchObject({ location: home, material: "pine-logs", delta: -20 });
     expect(await repo.camp(p, there)).toMatchObject({ hallLevel: 1, warehouseLevel: 1, activeHeroes: 1, livingHeroes: 0, stored: true });
   });
 
   it("is answered with the adventure it started when repeated, and is bad input with another cargo or other heroes who stay", async () => {
-    const { p, heroes } = await ready(["fighter", "villager"], { ore: 50 });
+    const { p, heroes } = await ready(["fighter", "villager"], { "copper-ore": 50 });
     const requestId = randomUUID();
-    const request = { cargo: [{ material: "ore" as const, amount: 30 }], staying: [ids(heroes)[1] ?? ""] };
+    const request = { cargo: [{ material: "copper-ore" as const, amount: 30 }], staying: [ids(heroes)[1] ?? ""] };
     const started = await start(repo, p, heroes, request, "caravan-0", requestId);
     expect(await start(repo, p, heroes, request, "caravan-0", requestId)).toEqual(started);
-    expect(await refusal(start(repo, p, heroes, { ...request, cargo: [{ material: "ore", amount: 31 }] }, "caravan-0", requestId))).toMatchObject(BAD_USER_INPUT);
+    expect(await refusal(start(repo, p, heroes, { ...request, cargo: [{ material: "copper-ore", amount: 31 }] }, "caravan-0", requestId))).toMatchObject(BAD_USER_INPUT);
     expect(await refusal(start(repo, p, heroes, { ...request, staying: [] }, "caravan-0", requestId))).toMatchObject(BAD_USER_INPUT);
-    expect(await balances(repo, p, home)).toMatchObject({ ore: 20 });
+    expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 20 });
   });
 
   it("is bad input for a cargo, a hero of the party who stays or a rider on a job that delivers nothing", async () => {
-    const { p, heroes, riders } = await ready(["fighter", "villager"], { ore: 50 }, 1);
+    const { p, heroes, riders } = await ready(["fighter", "villager"], { "copper-ore": 50 }, 1);
     const wolves = (request: CaravanRequest) => startAdventure(repo, p, version, randomUUID(), home, "wolves-on-the-mill-road", ids(heroes), request);
-    expect(await refusal(wolves({ cargo: [{ material: "ore", amount: 1 }], staying: [] }))).toMatchObject(BAD_USER_INPUT);
+    expect(await refusal(wolves({ cargo: [{ material: "copper-ore", amount: 1 }], staying: [] }))).toMatchObject(BAD_USER_INPUT);
     expect(await refusal(wolves({ cargo: [], staying: [ids(heroes)[0] ?? ""] }))).toMatchObject(BAD_USER_INPUT);
     expect(await refusal(wolves({ cargo: [], staying: ids(riders) }))).toMatchObject(BAD_USER_INPUT);
     expect(await repo.openAdventure(p)).toBeUndefined();
@@ -161,22 +165,22 @@ describe("a caravan's start refused", () => {
     const p = player();
     const heroes = await putParty(db, tables, p, ["fighter"], home);
     await build(repo, p, home, hub);
-    await stock(repo, p, home, { ore: 50 });
+    await stock(repo, p, home, { "copper-ore": 50 });
     const transaction = vi.spyOn(Repository.prototype, "startAdventure");
     try {
-      expect(await refusal(start(repo, p, heroes, { cargo: [{ material: "ore", amount: 10 }], staying: [] }))).toMatchObject(BAD_USER_INPUT);
+      expect(await refusal(start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 10 }], staying: [] }))).toMatchObject(BAD_USER_INPUT);
       expect(transaction).not.toHaveBeenCalled();
     } finally {
       transaction.mockRestore();
     }
-    await untouched(p, { ore: 50 });
+    await untouched(p, { "copper-ore": 50 });
   });
 
   it("for a destination the player has not unlocked, by its transaction when the read is wrong, as bad input naming the destination", async () => {
     const p = player();
     const heroes = await putParty(db, tables, p, ["fighter"], home);
     await build(repo, p, home, hub);
-    await stock(repo, p, home, { ore: 50 });
+    await stock(repo, p, home, { "copper-ore": 50 });
     const trusting = new (class extends Repository {
       override unlocks() {
         return Promise.resolve([{ unlock: road, earnedAt: "2026-11-24T12:00:00.000Z", adventureId: "none" }]);
@@ -184,38 +188,38 @@ describe("a caravan's start refused", () => {
     })(db, tables);
     const transaction = vi.spyOn(Repository.prototype, "startAdventure");
     try {
-      const refused = await refusal(start(trusting, p, heroes, { cargo: [{ material: "ore", amount: 10 }], staying: [] }));
+      const refused = await refusal(start(trusting, p, heroes, { cargo: [{ material: "copper-ore", amount: 10 }], staying: [] }));
       expect(refused).toMatchObject(BAD_USER_INPUT);
       expect(String(refused)).toContain(there);
       await expect(transaction.mock.results[0]?.value).rejects.toBeInstanceOf(LocationLocked);
     } finally {
       transaction.mockRestore();
     }
-    await untouched(p, { ore: 50 });
+    await untouched(p, { "copper-ore": 50 });
   });
 
   it("for a balance short of the cargo, by its read, with each resource it is short of", async () => {
-    const { p, heroes } = await ready(["fighter"], { ore: 50, timber: 10 });
+    const { p, heroes } = await ready(["fighter"], { "copper-ore": 50, "pine-logs": 10 });
     const transaction = vi.spyOn(Repository.prototype, "startAdventure");
     try {
-      const refused = await refusal(start(repo, p, heroes, { cargo: [{ material: "ore", amount: 60 }, { material: "timber", amount: 10 }], staying: [] }));
+      const refused = await refusal(start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 60 }, { material: "pine-logs", amount: 10 }], staying: [] }));
       expect(refused).toBeInstanceOf(InsufficientResources);
-      expect(refused).toMatchObject({ short: [{ material: "ore", amount: 60, balance: 50 }] });
+      expect(refused).toMatchObject({ short: [{ material: "copper-ore", amount: 60, balance: 50 }] });
       expect(transaction).not.toHaveBeenCalled();
     } finally {
       transaction.mockRestore();
     }
-    await untouched(p, { ore: 50, timber: 10 });
+    await untouched(p, { "copper-ore": 50, "pine-logs": 10 });
   });
 
   it("for a balance spent between its read and its transaction, at every point a spend can land, and the balance is debited by the spend alone", async () => {
     const races = await everyInterleaving(async (k) => {
-      const { p, heroes } = await ready(["fighter"], { ore: 50 });
-      const race = winnerBefore(repo, k, () => repo.debit(p, home, randomUUID(), "ore", 30));
-      const refused = await refusal(start(race.repo, p, heroes, { cargo: [{ material: "ore", amount: 30 }], staying: [] }));
+      const { p, heroes } = await ready(["fighter"], { "copper-ore": 50 });
+      const race = winnerBefore(repo, k, () => repo.debit(p, home, randomUUID(), "copper-ore", 30));
+      const refused = await refusal(start(race.repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [] }));
       if (!race.ran()) return false;
       expect(refused, `k=${k}`).toBeInstanceOf(InsufficientResources);
-      await untouched(p, { ore: 20 });
+      await untouched(p, { "copper-ore": 20 });
       return true;
     });
     expect(races).toBeGreaterThan(0);
@@ -223,44 +227,44 @@ describe("a caravan's start refused", () => {
 
   it("as two starts race for one balance: the cargo is debited once, and the loser is told an adventure is open", async () => {
     const races = await everyInterleaving(async (k) => {
-      const { p, heroes } = await ready(["fighter", "fighter"], { ore: 40 });
+      const { p, heroes } = await ready(["fighter", "fighter"], { "copper-ore": 40 });
       const [first, second] = heroes.map((h) => [h]);
-      const request: CaravanRequest = { cargo: [{ material: "ore", amount: 30 }], staying: [] };
+      const request: CaravanRequest = { cargo: [{ material: "copper-ore", amount: 30 }], staying: [] };
       let winner: string | undefined;
       const race = winnerBefore(repo, k, async () => (winner = (await start(repo, p, must(first, "a party"), request)).adventureId));
       const refused = await refusal(start(race.repo, p, must(second, "another party"), request));
       if (!race.ran()) return false;
       expect(refused, `k=${k}`).toBeInstanceOf(AdventureOpen);
       expect(refused).toMatchObject({ adventureId: winner });
-      expect(await balances(repo, p, home)).toMatchObject({ ore: 10 });
+      expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 10 });
       return true;
     });
     expect(races).toBeGreaterThan(0);
   });
 
   it("for a destination hall with no room for everyone who stays, by its read, before any transaction", async () => {
-    const { p, heroes } = await ready(["fighter", "villager"], { ore: 50 });
+    const { p, heroes } = await ready(["fighter", "villager"], { "copper-ore": 50 });
     await putParty(db, tables, p, range(hallCapacity(1)).map(() => "miner"), there);
     const transaction = vi.spyOn(Repository.prototype, "startAdventure");
     try {
-      expect(await refusal(start(repo, p, heroes, { cargo: [{ material: "ore", amount: 10 }], staying: [ids(heroes)[1] ?? ""] }))).toBeInstanceOf(HallFull);
+      expect(await refusal(start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 10 }], staying: [ids(heroes)[1] ?? ""] }))).toBeInstanceOf(HallFull);
       expect(transaction).not.toHaveBeenCalled();
     } finally {
       transaction.mockRestore();
     }
-    await untouched(p, { ore: 50 }, { activeHeroes: hallCapacity(1) });
+    await untouched(p, { "copper-ore": 50 }, { activeHeroes: hallCapacity(1) });
   });
 
   it("for the destination's last slot taken by a recruit there, at every point the recruit can land, and the recruit's hero has the slot", async () => {
     const races = await everyInterleaving(async (k) => {
-      const { p, heroes } = await ready(["fighter", "villager"], { ore: 50 });
+      const { p, heroes } = await ready(["fighter", "villager"], { "copper-ore": 50 });
       await putParty(db, tables, p, range(hallCapacity(1) - 1).map(() => "miner"), there);
-      await stock(repo, p, there, { ore: 40 });
+      await stock(repo, p, there, { "copper-ore": 40 });
       const race = winnerBefore(repo, k, () => recruitHero(repo, p, there, "fighter", randomUUID()));
-      const refused = await refusal(start(race.repo, p, heroes, { cargo: [{ material: "ore", amount: 10 }], staying: [ids(heroes)[1] ?? ""] }));
+      const refused = await refusal(start(race.repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 10 }], staying: [ids(heroes)[1] ?? ""] }));
       if (!race.ran()) return false;
       expect(refused, `k=${k}`).toBeInstanceOf(HallFull);
-      await untouched(p, { ore: 50 }, { activeHeroes: hallCapacity(1) });
+      await untouched(p, { "copper-ore": 50 }, { activeHeroes: hallCapacity(1) });
       return true;
     });
     expect(races).toBeGreaterThan(0);
@@ -268,15 +272,15 @@ describe("a caravan's start refused", () => {
 
   it("holds the destination's last slot against a recruit there, at every point the start can land, and the recruit is told the hall is full", async () => {
     const races = await everyInterleaving(async (k) => {
-      const { p, heroes } = await ready(["fighter", "villager"], { ore: 50 });
+      const { p, heroes } = await ready(["fighter", "villager"], { "copper-ore": 50 });
       await putParty(db, tables, p, range(hallCapacity(1) - 1).map(() => "miner"), there);
-      await stock(repo, p, there, { ore: 40 });
-      const race = winnerBefore(repo, k, () => start(repo, p, heroes, { cargo: [{ material: "ore", amount: 10 }], staying: [ids(heroes)[1] ?? ""] }));
+      await stock(repo, p, there, { "copper-ore": 40 });
+      const race = winnerBefore(repo, k, () => start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 10 }], staying: [ids(heroes)[1] ?? ""] }));
       const refused = await refusal(recruitHero(race.repo, p, there, "fighter", randomUUID()));
       if (!race.ran()) return false;
       expect(refused, `k=${k}`).toBeInstanceOf(HallFull);
       expect(await repo.camp(p, there)).toMatchObject({ activeHeroes: hallCapacity(1) });
-      expect(await balances(repo, p, there)).toMatchObject({ ore: 40 });
+      expect(await balances(repo, p, there)).toMatchObject({ "copper-ore": 40 });
       return true;
     });
     expect(races).toBeGreaterThan(0);
@@ -286,7 +290,7 @@ describe("a caravan's start refused", () => {
     const p = player();
     const heroes = await putParty(db, tables, p, ["fighter"], home);
     await putUnlock(db, tables.player, p, road);
-    await stock(repo, p, home, { ore: 100 });
+    await stock(repo, p, home, { "copper-ore": 100 });
     // A read that finds the hub built where it is not: what is left to hold the cart is the transaction's condition.
     const believing = new (class extends Repository {
       override async camp(playerId: string, at: string): Promise<Camp> {
@@ -296,29 +300,29 @@ describe("a caravan's start refused", () => {
     })(db, tables);
     const transaction = vi.spyOn(Repository.prototype, "startAdventure");
     try {
-      expect(await refusal(start(believing, p, heroes, { cargo: [{ material: "ore", amount: 100 }], staying: [] }))).toBeInstanceOf(Conflict);
+      expect(await refusal(start(believing, p, heroes, { cargo: [{ material: "copper-ore", amount: 100 }], staying: [] }))).toBeInstanceOf(Conflict);
       expect(transaction.mock.calls[0]?.[2]).toEqual([{ kind: hub, level: hubLevelCarrying(100) }]);
       await expect(transaction.mock.results[0]?.value).rejects.toBeInstanceOf(FacilityMissing);
     } finally {
       transaction.mockRestore();
     }
-    await untouched(p, { ore: 100 });
+    await untouched(p, { "copper-ore": 100 });
   });
 });
 
 describe("a caravan's settlement", () => {
   it("arriving with the cart standing: the cargo is delivered, the heroes who stay land there and the rest come home", async () => {
     const party: UnitType[] = ["fighter", "villager"];
-    const { p, heroes } = await ready(party, { ore: 50, timber: 20 });
+    const { p, heroes } = await ready(party, { "copper-ore": 50, "pine-logs": 20 });
     const fighter = must(heroes[0], "the fighter");
     const villager = must(heroes[1], "the villager");
-    const cargo: Reward[] = [{ material: "ore", amount: 30 }, { material: "timber", amount: 20 }];
+    const cargo: Reward[] = [{ material: "copper-ore", amount: 30 }, { material: "pine-logs", amount: 20 }];
     const started = await start(repo, p, heroes, { cargo, staying: [villager.id] }, seedFor(party, deliveredWhole));
     const settled = await submit(repo, p, started.adventureId);
     expect(settled.result).toMatchObject({ outcome: "complete", delivered: cargo, deliveryLost: [] });
-    expect(await balances(repo, p, there)).toEqual({ ore: 30, timber: 20 });
-    expect(await ledger(p, started.adventureId, "deliver#ore")).toMatchObject({ location: there, material: "ore", delta: 30, lost: 0 });
-    expect(await ledger(p, started.adventureId, "deliver#timber")).toMatchObject({ location: there, material: "timber", delta: 20, lost: 0 });
+    expect(await balances(repo, p, there)).toEqual({ "copper-ore": 30, "pine-logs": 20 });
+    expect(await ledger(p, started.adventureId, "deliver#copper-ore")).toMatchObject({ location: there, material: "copper-ore", delta: 30, lost: 0 });
+    expect(await ledger(p, started.adventureId, "deliver#pine-logs")).toMatchObject({ location: there, material: "pine-logs", delta: 20, lost: 0 });
     expect(await repo.getHero(p, villager.id)).toMatchObject({ location: there, recruitedIn: home, status: "ALIVE", adventureId: null });
     expect(await repo.getHero(p, fighter.id)).toMatchObject({ location: home, recruitedIn: home, status: "ALIVE", adventureId: null });
     expect(await sighting(home, villager.id)).toBeUndefined();
@@ -345,27 +349,27 @@ describe("a caravan's settlement", () => {
 
   it("arriving with the cart broken: the cargo is lost and nothing delivered, and the heroes who stay land there", async () => {
     const party: UnitType[] = ["villager", "villager"];
-    const { p, heroes } = await ready(party, { ore: 50 });
+    const { p, heroes } = await ready(party, { "copper-ore": 50 });
     const stays = must(heroes[1], "the villager who stays");
     const broken = seedFor(party, (r) => r.outcome === "complete" && r.delivered === false && r.dead.length === 0);
-    const started = await start(repo, p, heroes, { cargo: [{ material: "ore", amount: 30 }], staying: [stays.id] }, broken);
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [stays.id] }, broken);
     const settled = await submit(repo, p, started.adventureId);
     expect(settled.result).toMatchObject({ outcome: "complete", delivered: [], deliveryLost: [] });
     expect(await balances(repo, p, there)).toEqual({});
-    expect(await balances(repo, p, home)).toMatchObject({ ore: 20 });
-    expect(await ledger(p, started.adventureId, "deliver#ore")).toBeUndefined();
+    expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 20 });
+    expect(await ledger(p, started.adventureId, "deliver#copper-ore")).toBeUndefined();
     expect(await repo.getHero(p, stays.id)).toMatchObject({ location: there });
     expect(await counts(p, there)).toEqual({ activeHeroes: 1, livingHeroes: 1 });
     expect(await counts(p, home)).toEqual({ activeHeroes: 1, livingHeroes: 1 });
   });
 
   it("on a retreat: the cargo is abandoned, everyone comes home and the slots held at the destination are let go", async () => {
-    const { p, heroes } = await ready(["fighter", "villager"], { ore: 50 });
+    const { p, heroes } = await ready(["fighter", "villager"], { "copper-ore": 50 });
     const stays = must(heroes[1], "the villager");
-    const started = await start(repo, p, heroes, { cargo: [{ material: "ore", amount: 30 }], staying: [stays.id] });
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [stays.id] });
     const settled = await submit(repo, p, started.adventureId, RETREAT);
     expect(settled.result).toMatchObject({ outcome: "retreat", delivered: [], deliveryLost: [] });
-    expect(await balances(repo, p, home)).toMatchObject({ ore: 20 });
+    expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 20 });
     expect(await balances(repo, p, there)).toEqual({});
     expect(await repo.getHero(p, stays.id)).toMatchObject({ location: home, adventureId: null });
     expect(await sighting(home, stays.id)).toMatchObject({ heroId: stays.id });
@@ -375,15 +379,15 @@ describe("a caravan's settlement", () => {
 
   it("when all are down: the cargo is lost, the heroes who meant to stay die at home and the slots are let go", async () => {
     const party: UnitType[] = ["villager"];
-    const { p, heroes } = await ready(party, { ore: 50 });
+    const { p, heroes } = await ready(party, { "copper-ore": 50 });
     const stays = must(heroes[0], "the villager");
-    const started = await start(repo, p, heroes, { cargo: [{ material: "ore", amount: 30 }], staying: [stays.id] }, seedFor(party, (r) => r.outcome === "defeat"));
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [stays.id] }, seedFor(party, (r) => r.outcome === "defeat"));
     const settled = await submit(repo, p, started.adventureId);
     expect(settled.result).toMatchObject({ outcome: "defeat", delivered: [] });
     expect(await repo.getHero(p, stays.id)).toMatchObject({ location: home, status: "DEAD" });
     expect(await sighting(home, stays.id)).toBeUndefined();
     expect(await sighting(there, stays.id)).toBeUndefined();
-    expect(await balances(repo, p, home)).toMatchObject({ ore: 20 });
+    expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 20 });
     expect(await counts(p, there)).toEqual({ activeHeroes: 0, livingHeroes: 0 });
     // A dead hero keeps its slot until it is retired.
     expect(await counts(p, home)).toEqual({ activeHeroes: 1, livingHeroes: 0 });
@@ -411,14 +415,14 @@ describe("a caravan's settlement", () => {
     const party: UnitType[] = ["fighter", "villager"];
     const seed = seedFor(party, deliveredWhole);
     for (const [held, credit] of [[80, 20], [100, 0]] as const) {
-      const { p, heroes } = await ready(party, { ore: 50 });
-      await stock(repo, p, there, { ore: held });
-      const started = await start(repo, p, heroes, { cargo: [{ material: "ore", amount: 50 }], staying: [] }, seed);
+      const { p, heroes } = await ready(party, { "copper-ore": 50 });
+      await stock(repo, p, there, { "copper-ore": held });
+      const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 50 }], staying: [] }, seed);
       const settled = await submit(repo, p, started.adventureId);
-      expect(settled.result?.delivered, `${held} held`).toEqual(credit > 0 ? [{ material: "ore", amount: credit }] : []);
-      expect(settled.result?.deliveryLost).toEqual([{ material: "ore", amount: 50 - credit }]);
-      expect(await balances(repo, p, there)).toEqual({ ore: 100 });
-      expect(await ledger(p, started.adventureId, "deliver#ore")).toMatchObject({ delta: credit, lost: 50 - credit });
+      expect(settled.result?.delivered, `${held} held`).toEqual(credit > 0 ? [{ material: "copper-ore", amount: credit }] : []);
+      expect(settled.result?.deliveryLost).toEqual([{ material: "copper-ore", amount: 50 - credit }]);
+      expect(await balances(repo, p, there)).toEqual({ "copper-ore": 100 });
+      expect(await ledger(p, started.adventureId, "deliver#copper-ore")).toMatchObject({ delta: credit, lost: 50 - credit });
     }
   });
 
@@ -438,12 +442,12 @@ describe("a caravan's settlement", () => {
 
   it("delivers once when the submit is repeated", async () => {
     const party: UnitType[] = ["fighter", "villager"];
-    const { p, heroes } = await ready(party, { ore: 50 });
-    const started = await start(repo, p, heroes, { cargo: [{ material: "ore", amount: 30 }], staying: [ids(heroes)[1] ?? ""] }, seedFor(party, deliveredWhole));
+    const { p, heroes } = await ready(party, { "copper-ore": 50 });
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [ids(heroes)[1] ?? ""] }, seedFor(party, deliveredWhole));
     const timelines = new MemoryTimelines();
     const first = await submit(repo, p, started.adventureId, [], timelines);
     expect(await submit(repo, p, started.adventureId, [], timelines)).toEqual(first);
-    expect(await balances(repo, p, there)).toEqual({ ore: 30 });
+    expect(await balances(repo, p, there)).toEqual({ "copper-ore": 30 });
     expect(await counts(p, there)).toEqual({ activeHeroes: 1, livingHeroes: 1 });
   });
 
@@ -451,14 +455,14 @@ describe("a caravan's settlement", () => {
     const party: UnitType[] = ["fighter", "villager"];
     const seed = seedFor(party, deliveredWhole);
     const races = await everyInterleaving(async (k) => {
-      const { p, heroes } = await ready(party, { ore: 50 });
-      const started = await start(repo, p, heroes, { cargo: [{ material: "ore", amount: 30 }], staying: [ids(heroes)[1] ?? ""] }, seed);
+      const { p, heroes } = await ready(party, { "copper-ore": 50 });
+      const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [ids(heroes)[1] ?? ""] }, seed);
       const timelines = new MemoryTimelines();
       const race = winnerBefore(repo, k, () => submit(repo, p, started.adventureId, [], timelines));
       const settled = await submit(race.repo, p, started.adventureId, [], timelines);
       if (!race.ran()) return false;
-      expect(settled.result?.delivered, `k=${k}`).toEqual([{ material: "ore", amount: 30 }]);
-      expect(await balances(repo, p, there)).toEqual({ ore: 30 });
+      expect(settled.result?.delivered, `k=${k}`).toEqual([{ material: "copper-ore", amount: 30 }]);
+      expect(await balances(repo, p, there)).toEqual({ "copper-ore": 30 });
       expect(await counts(p, there)).toEqual({ activeHeroes: 1, livingHeroes: 1 });
       expect(await counts(p, home)).toEqual({ activeHeroes: 1, livingHeroes: 1 });
       return true;
@@ -504,17 +508,7 @@ describe("a caravan's settlement", () => {
 // Riders (Issue-391, amending decision 0059): heroes who stay at the destination and are of no party.
 const named = (riders: readonly Hero[]) => riders.map((r) => ({ heroId: r.id, name: r.name }));
 
-/** Changes a hero's item past the repository, as a death or a move leaves its status or its location. */
-async function alter(p: string, heroId: string, to: Partial<Pick<Hero, "status" | "location">>): Promise<void> {
-  const entries = Object.entries(to);
-  await db.send(new UpdateCommand({
-    TableName: tables.player,
-    Key: playerKeys.hero(p, heroId),
-    UpdateExpression: `SET ${entries.map((_, i) => `#k${String(i)} = :v${String(i)}`).join(", ")}`,
-    ExpressionAttributeNames: Object.fromEntries(entries.map(([key], i) => [`#k${String(i)}`, key])),
-    ExpressionAttributeValues: Object.fromEntries(entries.map(([, value], i) => [`:v${String(i)}`, value])),
-  }));
-}
+const alter = (p: string, heroId: string, to: Partial<Pick<Hero, "status" | "location">>) => alterHero(db, tables.player, p, heroId, to);
 
 describe("a caravan's riders at its start", () => {
   it("are named on the record beside everyone who stays, marked with the adventure and no part of the snapshot, and hold a slot at the destination each, more of them than a party holds", async () => {
@@ -547,7 +541,7 @@ describe("a caravan's riders at its start", () => {
   });
 
   it("are refused as a hero of the party is, by the read, before any transaction: another player's is bad input, and one dead, retired or at another camp is refused by name", async () => {
-    const { p, heroes, riders } = await ready(["fighter"], { ore: 50 }, 3);
+    const { p, heroes, riders } = await ready(["fighter"], { "copper-ore": 50 }, 3);
     const dead = must(riders[0], "the dead rider");
     const retired = must(riders[1], "the retired rider");
     const away = must(riders[2], "the rider at another camp");
@@ -555,7 +549,7 @@ describe("a caravan's riders at its start", () => {
     await retireHero(repo, p, retired.id);
     await alter(p, away.id, { location: there });
     const theirs = must((await putParty(db, tables, player(), ["villager"], home))[0], "another player's hero");
-    const refused = (heroId: string) => refusal(start(repo, p, heroes, { cargo: [{ material: "ore", amount: 10 }], staying: [heroId] }));
+    const refused = (heroId: string) => refusal(start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 10 }], staying: [heroId] }));
     const transaction = vi.spyOn(Repository.prototype, "startAdventure");
     try {
       // Another player's hero is not said to exist, so it is the client's defect, not a refusal.
@@ -570,7 +564,7 @@ describe("a caravan's riders at its start", () => {
       transaction.mockRestore();
     }
     expect(await repo.openAdventure(p)).toBeUndefined();
-    expect(await balances(repo, p, home)).toMatchObject({ ore: 50 });
+    expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 50 });
     expect(await repo.camp(p, there)).toMatchObject({ activeHeroes: 0 });
     expect(await repo.getHero(p, ids(heroes)[0] ?? "")).toMatchObject({ adventureId: null });
   });
@@ -597,15 +591,15 @@ describe("a caravan's riders at its start", () => {
 
   it("for a rider who retires between the start's read and its transaction, at every point the retire can land: the start is told the rider has retired, and holds nothing", async () => {
     const races = await everyInterleaving(async (k) => {
-      const { p, heroes, riders } = await ready(["fighter"], { ore: 50 }, 1);
+      const { p, heroes, riders } = await ready(["fighter"], { "copper-ore": 50 }, 1);
       const rider = must(riders[0], "the rider");
       const race = winnerBefore(repo, k, () => retireHero(repo, p, rider.id));
-      const refused = await refusal(start(race.repo, p, heroes, { cargo: [{ material: "ore", amount: 10 }], staying: [rider.id] }));
+      const refused = await refusal(start(race.repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 10 }], staying: [rider.id] }));
       if (!race.ran()) return false;
       expect(refused, `k=${k}`).toBeInstanceOf(HeroRetired);
       expect(refused).toMatchObject({ heroId: rider.id });
       expect(await repo.openAdventure(p)).toBeUndefined();
-      expect(await balances(repo, p, home)).toMatchObject({ ore: 50 });
+      expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 50 });
       expect(await repo.camp(p, there)).toMatchObject({ activeHeroes: 0 });
       expect(await repo.getHero(p, ids(heroes)[0] ?? "")).toMatchObject({ adventureId: null });
       return true;
@@ -639,10 +633,10 @@ describe("a caravan's riders at its settlement", () => {
 
   it("arriving with the cart standing: the riders land at the destination and the party comes home, and the result has the party's lines alone", async () => {
     const party: UnitType[] = ["fighter", "villager"];
-    const { p, heroes, riders } = await ready(party, { ore: 50 }, 2);
-    const started = await start(repo, p, heroes, { cargo: [{ material: "ore", amount: 30 }], staying: ids(riders) }, seedFor(party, deliveredWhole));
+    const { p, heroes, riders } = await ready(party, { "copper-ore": 50 }, 2);
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: ids(riders) }, seedFor(party, deliveredWhole));
     const settled = await submit(repo, p, started.adventureId);
-    expect(settled.result).toMatchObject({ outcome: "complete", delivered: [{ material: "ore", amount: 30 }] });
+    expect(settled.result).toMatchObject({ outcome: "complete", delivered: [{ material: "copper-ore", amount: 30 }] });
     expect(settled.caravan?.riders).toEqual(named(riders));
     expect(inResult(settled)).toEqual(new Set(ids(heroes)));
     for (const rider of riders) {
@@ -657,10 +651,10 @@ describe("a caravan's riders at its settlement", () => {
 
   it("arriving with the cart broken: the cargo is lost and the rider lands all the same", async () => {
     const party: UnitType[] = ["villager", "villager"];
-    const { p, heroes, riders } = await ready(party, { ore: 50 }, 1);
+    const { p, heroes, riders } = await ready(party, { "copper-ore": 50 }, 1);
     const rider = must(riders[0], "the rider");
     const broken = seedFor(party, (r) => r.outcome === "complete" && r.delivered === false && r.dead.length === 0);
-    const started = await start(repo, p, heroes, { cargo: [{ material: "ore", amount: 30 }], staying: [rider.id] }, broken);
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [rider.id] }, broken);
     const settled = await submit(repo, p, started.adventureId);
     expect(settled.result).toMatchObject({ outcome: "complete", delivered: [] });
     expect(await repo.getHero(p, rider.id)).toMatchObject(settledRider(rider, there));
@@ -681,9 +675,9 @@ describe("a caravan's riders at its settlement", () => {
   });
 
   it("on a retreat: the rider is home with the party, and its slot at the destination is let go", async () => {
-    const { p, heroes, riders } = await ready(["fighter", "villager"], { ore: 50 }, 1);
+    const { p, heroes, riders } = await ready(["fighter", "villager"], { "copper-ore": 50 }, 1);
     const rider = must(riders[0], "the rider");
-    const started = await start(repo, p, heroes, { cargo: [{ material: "ore", amount: 30 }], staying: [rider.id] });
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [rider.id] });
     const settled = await submit(repo, p, started.adventureId, RETREAT);
     expect(settled.result).toMatchObject({ outcome: "retreat", delivered: [] });
     expect(await repo.getHero(p, rider.id)).toMatchObject(settledRider(rider, home));
@@ -695,9 +689,9 @@ describe("a caravan's riders at its settlement", () => {
 
   it("when all are down: the party dies and the rider is home alive, with no line in the result, and its slot at the destination is let go", async () => {
     const party: UnitType[] = ["villager"];
-    const { p, heroes, riders } = await ready(party, { ore: 50 }, 1);
+    const { p, heroes, riders } = await ready(party, { "copper-ore": 50 }, 1);
     const rider = must(riders[0], "the rider");
-    const started = await start(repo, p, heroes, { cargo: [{ material: "ore", amount: 30 }], staying: [rider.id] }, seedFor(party, (r) => r.outcome === "defeat"));
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [rider.id] }, seedFor(party, (r) => r.outcome === "defeat"));
     const settled = await submit(repo, p, started.adventureId);
     expect(settled.result).toMatchObject({ outcome: "defeat", delivered: [] });
     expect(inResult(settled)).toEqual(new Set(ids(heroes)));
@@ -730,103 +724,103 @@ describe("a caravan's riders at its settlement", () => {
 
   it("settles a caravan written before riders, read as one with none", async () => {
     const party: UnitType[] = ["fighter", "villager"];
-    const { p, heroes } = await ready(party, { ore: 50 });
+    const { p, heroes } = await ready(party, { "copper-ore": 50 });
     const stays = must(heroes[1], "the villager");
-    const started = await start(repo, p, heroes, { cargo: [{ material: "ore", amount: 30 }], staying: [stays.id] }, seedFor(party, deliveredWhole));
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [stays.id] }, seedFor(party, deliveredWhole));
     const key = locationKeys.adventure(started.adventureId);
     await db.send(new UpdateCommand({ TableName: tables.location, Key: key, UpdateExpression: "REMOVE caravan.riders" }));
-    expect((await storedItem(db, tables.location, key))?.["caravan"]).toEqual({ destination: there, cargo: [{ material: "ore", amount: 30 }], staying: [stays.id] });
+    expect((await storedItem(db, tables.location, key))?.["caravan"]).toEqual({ destination: there, cargo: [{ material: "copper-ore", amount: 30 }], staying: [stays.id] });
     expect((await repo.getAdventure(started.adventureId))?.caravan?.riders).toEqual([]);
     const settled = await submit(repo, p, started.adventureId);
     expect(settled.caravan?.riders).toEqual([]);
-    expect(settled.result).toMatchObject({ outcome: "complete", delivered: [{ material: "ore", amount: 30 }] });
+    expect(settled.result).toMatchObject({ outcome: "complete", delivered: [{ material: "copper-ore", amount: 30 }] });
     expect(await repo.getHero(p, stays.id)).toMatchObject({ location: there });
   });
 });
 
 describe("a caravan's riders when it is discarded", () => {
   it("are let go at home with the party, and their slots at the destination with them", async () => {
-    const { p, heroes, riders } = await ready(["fighter"], { ore: 50 }, 2);
+    const { p, heroes, riders } = await ready(["fighter"], { "copper-ore": 50 }, 2);
     // Issued by a deploy that can no longer verify it, which is when a discard is allowed (decision 0030).
-    const started = await start(repo, p, heroes, { cargo: [{ material: "ore", amount: 30 }], staying: ids(riders) }, "caravan-0", randomUUID(), "an-old-deploy");
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: ids(riders) }, "caravan-0", randomUUID(), "an-old-deploy");
     expect(await counts(p, there)).toEqual({ activeHeroes: 2, livingHeroes: 0 });
     const discarded = await discardAdventure(repo, p, { current: version, previous: undefined }, started.adventureId);
     expect(discarded.status).toBe("DISCARDED");
     for (const hero of [...heroes, ...riders]) expect(await repo.getHero(p, hero.id)).toMatchObject({ location: home, status: "ALIVE", adventureId: null });
     expect(await counts(p, home)).toEqual({ activeHeroes: 3, livingHeroes: 3 });
     expect(await counts(p, there)).toEqual({ activeHeroes: 0, livingHeroes: 0 });
-    expect(await balances(repo, p, home)).toMatchObject({ ore: 50 });
+    expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 50 });
   });
 });
 
 // The caravan hub's second level (Issue-357): its cart carries 200 in all.
 describe("the second level's cart", () => {
   const larger = must(CART_CAPACITY[1], "the second level's cart");
-  const full: Reward[] = [{ material: "ore", amount: larger / 2 }, { material: "timber", amount: larger / 2 }];
+  const full: Reward[] = [{ material: "copper-ore", amount: larger / 2 }, { material: "pine-logs", amount: larger / 2 }];
 
   it(`carries a cargo of ${String(larger)} from a level-2 hub, debiting it at the start and delivering it whole`, async () => {
     const party: UnitType[] = ["fighter", "villager"];
     const seed = seedFor(party, deliveredWhole);
     const { p, heroes } = await ready(party);
     await build(repo, p, home, hub, 2);
-    await stock(repo, p, home, { ore: larger / 2, timber: larger / 2 });
+    await stock(repo, p, home, { "copper-ore": larger / 2, "pine-logs": larger / 2 });
     const started = await start(repo, p, heroes, { cargo: full, staying: [] }, seed);
     expect(started.caravan?.cargo).toEqual(full);
-    expect(await balances(repo, p, home)).toMatchObject({ ore: 0, timber: 0 });
+    expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 0, "pine-logs": 0 });
     const settled = await submit(repo, p, started.adventureId);
     expect(settled.result?.delivered).toEqual(full);
-    expect(await balances(repo, p, there)).toMatchObject({ ore: larger / 2, timber: larger / 2 });
+    expect(await balances(repo, p, there)).toMatchObject({ "copper-ore": larger / 2, "pine-logs": larger / 2 });
   });
 
   it(`refuses a cargo of ${String(larger)} from a level-1 hub, saying it needs level 2, and debits nothing`, async () => {
-    const { p, heroes } = await ready(["fighter"], { ore: larger / 2, timber: larger / 2 });
+    const { p, heroes } = await ready(["fighter"], { "copper-ore": larger / 2, "pine-logs": larger / 2 });
     const refused = await refusal(start(repo, p, heroes, { cargo: full, staying: [] }));
     expect(refused).toBeInstanceOf(Requires);
     expect(refused).toMatchObject({ missing: [{ kind: hub, level: 2 }] });
-    expect(await balances(repo, p, home)).toMatchObject({ ore: larger / 2, timber: larger / 2 });
+    expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": larger / 2, "pine-logs": larger / 2 });
     expect(await repo.openAdventure(p)).toBeUndefined();
   });
 });
 
 describe("a caravan discarded", () => {
   it("returns its cargo to the origin up to the cap, with a ledger entry for each resource, and lets the slots at the destination go", async () => {
-    const { p, heroes } = await ready(["fighter", "villager"], { ore: 60, timber: 20 });
+    const { p, heroes } = await ready(["fighter", "villager"], { "copper-ore": 60, "pine-logs": 20 });
     const stays = must(heroes[1], "the villager");
     // Issued by a deploy that can no longer verify it, which is when a discard is allowed (decision 0030).
-    const started = await start(repo, p, heroes, { cargo: [{ material: "ore", amount: 50 }, { material: "timber", amount: 20 }], staying: [stays.id] }, "caravan-0", randomUUID(), "an-old-deploy");
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 50 }, { material: "pine-logs", amount: 20 }], staying: [stays.id] }, "caravan-0", randomUUID(), "an-old-deploy");
     expect(await counts(p, there)).toEqual({ activeHeroes: 1, livingHeroes: 0 });
-    // The warehouse filled while the caravan was out: a level-2 warehouse holds 200 of each, and ore is at 190.
-    await stock(repo, p, home, { ore: 190 });
+    // The warehouse filled while the caravan was out: a level-2 warehouse holds 200 of each, and copper ore is at 190.
+    await stock(repo, p, home, { "copper-ore": 190 });
     const discarded = await discardAdventure(repo, p, { current: version, previous: undefined }, started.adventureId);
     expect(discarded.status).toBe("DISCARDED");
-    expect(await balances(repo, p, home)).toMatchObject({ ore: 200, timber: 20 });
-    expect(await ledger(p, started.adventureId, "return#ore")).toMatchObject({ location: home, delta: 10, lost: 40 });
-    expect(await ledger(p, started.adventureId, "return#timber")).toMatchObject({ location: home, delta: 20, lost: 0 });
+    expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 200, "pine-logs": 20 });
+    expect(await ledger(p, started.adventureId, "return#copper-ore")).toMatchObject({ location: home, delta: 10, lost: 40 });
+    expect(await ledger(p, started.adventureId, "return#pine-logs")).toMatchObject({ location: home, delta: 20, lost: 0 });
     expect(await counts(p, there)).toEqual({ activeHeroes: 0, livingHeroes: 0 });
     for (const hero of heroes) expect(await repo.getHero(p, hero.id)).toMatchObject({ location: home, adventureId: null });
     // A repeat answers the discarded adventure and returns nothing twice.
     expect((await discardAdventure(repo, p, { current: version, previous: undefined }, started.adventureId)).status).toBe("DISCARDED");
-    expect(await balances(repo, p, home)).toMatchObject({ ore: 200, timber: 20 });
+    expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 200, "pine-logs": 20 });
   });
 });
 
 describe("an open caravan's cargo", () => {
   it("is read by its player alone while it is open, and by anyone once it is settled", async () => {
     const party: UnitType[] = ["fighter", "villager"];
-    const { p, heroes } = await ready(party, { ore: 50 });
-    const started = await start(repo, p, heroes, { cargo: [{ material: "ore", amount: 30 }], staying: [] }, seedFor(party, deliveredWhole));
+    const { p, heroes } = await ready(party, { "copper-ore": 50 });
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [] }, seedFor(party, deliveredWhole));
     const other = player();
     expect(await readAdventure(repo, other, started.adventureId)).toBeUndefined();
-    expect((await readAdventure(repo, p, started.adventureId))?.caravan?.cargo).toEqual([{ material: "ore", amount: 30 }]);
+    expect((await readAdventure(repo, p, started.adventureId))?.caravan?.cargo).toEqual([{ material: "copper-ore", amount: 30 }]);
     await submit(repo, p, started.adventureId);
-    expect((await readAdventure(repo, other, started.adventureId))?.caravan?.cargo).toEqual([{ material: "ore", amount: 30 }]);
+    expect((await readAdventure(repo, other, started.adventureId))?.caravan?.cargo).toEqual([{ material: "copper-ore", amount: 30 }]);
   });
 });
 
 describe("a recruit repeated after its hero moved", () => {
   it("is answered with the hero where it now is, compared with where it was recruited, and is bad input at the place it moved to", async () => {
     const party: UnitType[] = ["fighter", "villager"];
-    const { p, heroes: [fighter] } = await ready(["fighter"], { timber: 20 });
+    const { p, heroes: [fighter] } = await ready(["fighter"], { "pine-logs": 20 });
     const requestId = randomUUID();
     const villager = await recruitHero(repo, p, home, "villager", requestId);
     const heroes = [must(fighter, "the fighter"), villager];
@@ -834,5 +828,73 @@ describe("a recruit repeated after its hero moved", () => {
     await submit(repo, p, started.adventureId);
     expect(await recruitHero(repo, p, home, "villager", requestId)).toMatchObject({ id: villager.id, location: there, recruitedIn: home });
     expect(await refusal(recruitHero(repo, p, there, "villager", requestId))).toMatchObject(BAD_USER_INPUT);
+  });
+});
+
+describe("a caravan and a holding under its old id (Issue-471)", () => {
+  const oldOre = (p: string, at: string) => storedItem(db, tables.player, playerKeys.holding(p, at, "ore"));
+
+  it("loads its cargo from the old item and the new together, folding them", async () => {
+    const { p, heroes } = await ready(["fighter", "villager"], { "copper-ore": 10 });
+    await putOld(db, tables.player, p, home, { ore: 40 });
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [] });
+    expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 20 });
+    expect(await oldOre(p, home)).toBeUndefined();
+    expect(await ledger(p, started.adventureId, "load#copper-ore")).toMatchObject({ material: "copper-ore", delta: -30 });
+  });
+
+  it("loads, at every point a grant of the folded resource can land, from the camp as it is after the grant (graphql.md, rule 20)", async () => {
+    const races = await everyInterleaving(async (k) => {
+      const { p, heroes } = await ready(["fighter", "villager"], { "copper-ore": 10 });
+      await putOld(db, tables.player, p, home, { ore: 40 });
+      const race = winnerBefore(repo, k, () => grantResources(repo, p, home, randomUUID(), [{ material: "copper-ore", amount: 5 }]));
+      const started = await start(race.repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [] });
+      if (!race.ran()) return false;
+      expect(await balances(repo, p, home), `k=${k}`).toMatchObject({ "copper-ore": 25 });
+      expect(await oldOre(p, home)).toBeUndefined();
+      expect(await ledger(p, started.adventureId, "load#copper-ore")).toMatchObject({ delta: -30 });
+      return true;
+    });
+    expect(races).toBeGreaterThan(0);
+  });
+
+  it("loads, at every point a warehouse build at the origin can land, folding up to the cap of the level built and losing nothing", async () => {
+    const races = await everyInterleaving(async (k) => {
+      const { p, heroes } = await ready(["fighter", "villager"], { "copper-ore": 60 });
+      await putOld(db, tables.player, p, home, { ore: 80 });
+      const raise = () =>
+        db.send(new UpdateCommand({ TableName: tables.player, Key: playerKeys.camp(p, home), UpdateExpression: "SET warehouseLevel = :two", ExpressionAttributeValues: { ":two": 2 } }));
+      const race = winnerBefore(repo, k, raise);
+      const started = await start(race.repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [] });
+      if (!race.ran()) return false;
+      // 140 is over the first level's cap and under the second's.
+      expect(await balances(repo, p, home), `k=${k}`).toMatchObject({ "copper-ore": 110 });
+      expect(await ledger(p, started.adventureId, "fold-load#copper-ore"), `k=${k}`).toBeUndefined();
+      return true;
+    });
+    expect(races).toBeGreaterThan(0);
+  });
+
+  it("delivers onto the destination's old item up to the cap, folding it", async () => {
+    const party: UnitType[] = ["fighter", "villager"];
+    const { p, heroes } = await ready(party, { "copper-ore": 30 });
+    await putOld(db, tables.player, p, there, { ore: 90 });
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 30 }], staying: [] }, seedFor(party, deliveredWhole));
+    const settled = await submit(repo, p, started.adventureId);
+    expect(settled.result).toMatchObject({ delivered: [{ material: "copper-ore", amount: 10 }], deliveryLost: [{ material: "copper-ore", amount: 20 }] });
+    expect(await balances(repo, p, there)).toEqual({ "copper-ore": 100 });
+    expect(await oldOre(p, there)).toBeUndefined();
+    expect(await ledger(p, started.adventureId, "deliver#copper-ore")).toMatchObject({ delta: 10, lost: 20 });
+  });
+
+  it("returns a discarded cargo onto the origin's old item, folding it", async () => {
+    const { p, heroes } = await ready(["fighter", "villager"], { "copper-ore": 50 });
+    const started = await start(repo, p, heroes, { cargo: [{ material: "copper-ore", amount: 50 }], staying: [] }, "caravan-0", randomUUID(), "an-old-deploy");
+    // The deploy before the rename credited the origin while the caravan was out.
+    await putOld(db, tables.player, p, home, { ore: 70 });
+    await discardAdventure(repo, p, { current: version, previous: undefined }, started.adventureId);
+    expect(await balances(repo, p, home)).toMatchObject({ "copper-ore": 120 });
+    expect(await oldOre(p, home)).toBeUndefined();
+    expect(await ledger(p, started.adventureId, "return#copper-ore")).toMatchObject({ delta: 50, lost: 0 });
   });
 });

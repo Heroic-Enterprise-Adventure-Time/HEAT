@@ -67,8 +67,8 @@ describe('the lesson catalog (Issue-451; decision 0066)', () => {
     expect(sent({ ...NEW_PLAYER, heroes: [newHero()] })).toBe(false);
     expect(sent({ ...NEW_PLAYER, heroes: [newHero({ xp: 5 })] })).toBe(true);
     expect(sent({ ...NEW_PLAYER, heroes: [newHero({ level: 2 })] })).toBe(true);
-    expect(sent({ ...NEW_PLAYER, camps: [{ ...NEW_CAMP, holdings: [{ material: 'timber', balance: 0 }] }] })).toBe(false);
-    expect(sent({ ...NEW_PLAYER, camps: [{ ...NEW_CAMP, holdings: [{ material: 'timber', balance: 12 }] }] })).toBe(true);
+    expect(sent({ ...NEW_PLAYER, camps: [{ ...NEW_CAMP, holdings: [{ material: 'pine-logs', balance: 0 }] }] })).toBe(false);
+    expect(sent({ ...NEW_PLAYER, camps: [{ ...NEW_CAMP, holdings: [{ material: 'pine-logs', balance: 12 }] }] })).toBe(true);
     expect(sent({ ...NEW_PLAYER, unlocks: [{ unlock: 'road-to-highcrag', adventureId: 'a0' }] })).toBe(true);
     expect(sent({ ...NEW_PLAYER, openAdventure: {} as PlayerView['openAdventure'] })).toBe(true);
   });
@@ -138,40 +138,40 @@ describe("a lesson's prompt (Issue-452)", () => {
 
   it('names the first specialist the stock pays for, in the order the hall lists them, and points at its Recruit', () => {
     const withStock = (holdings: CampView['holdings']) => prompt('recruit-a-specialist', playerAt({ ...ONE_ALIVE, holdings }, [newHero()]));
-    expect(withStock([{ material: 'timber', balance: 40 }])).toEqual({
+    expect(withStock([{ material: 'pine-logs', balance: 40 }])).toEqual({
       line: 'You can recruit a lumberjack now.',
       trail: [TARGET.menu('heroes-hall'), TARGET.recruit('lumberjack')],
     });
-    expect(withStock([{ material: 'ore', balance: 40 }])?.line).toBe('You can recruit a fighter now.');
+    expect(withStock([{ material: 'copper-ore', balance: 40 }])?.line).toBe('You can recruit a fighter now.');
     // A villager is no specialist, though the stock pays for one.
-    expect(withStock([{ material: 'timber', balance: 20 }])).toBeNull();
+    expect(withStock([{ material: 'pine-logs', balance: 20 }])).toBeNull();
     expect(withStock([])).toBeNull();
   });
 
   it('offers no specialist to a hall with no slot, whatever the stock', () => {
-    expect(prompt('recruit-a-specialist', playerAt({ activeHeroes: 4, livingHeroes: 4, holdings: [{ material: 'timber', balance: 40 }] }))).toBeNull();
+    expect(prompt('recruit-a-specialist', playerAt({ activeHeroes: 4, livingHeroes: 4, holdings: [{ material: 'pine-logs', balance: 40 }] }))).toBeNull();
   });
 
   it('names the first facility, in the order of the menu, that the stock can build, and points at its entry and its Build', () => {
     const withStock = (holdings: CampView['holdings']) => prompt('build', playerAt({ holdings }));
-    const mine: CampView['holdings'] = [{ material: 'timber', balance: 60 }, { material: 'cloth', balance: 3 }];
+    const mine: CampView['holdings'] = [{ material: 'pine-logs', balance: 60 }, { material: 'cloth', balance: 3 }];
     expect(withStock(mine)).toEqual({ line: 'You can build the mine now.', trail: [TARGET.menu('mine'), TARGET.build('mine')] });
     // The lumber camp stands before the mine in the menu.
-    expect(withStock([...mine, { material: 'ore', balance: 20 }])?.line).toBe('You can build the lumber camp now.');
-    expect(withStock([{ material: 'timber', balance: 59 }, { material: 'cloth', balance: 3 }])).toBeNull();
+    expect(withStock([...mine, { material: 'copper-ore', balance: 20 }])?.line).toBe('You can build the lumber camp now.');
+    expect(withStock([{ material: 'pine-logs', balance: 59 }, { material: 'cloth', balance: 3 }])).toBeNull();
     expect(withStock([])).toBeNull();
   });
 
   it('says upgrade of a facility that stands, and offers none that needs another built first', () => {
-    const rich: CampView['holdings'] = [{ material: 'timber', balance: 100 }, { material: 'ore', balance: 60 }, { material: 'cloth', balance: 20 }];
-    expect(prompt('build', playerAt({ holdings: [{ material: 'timber', balance: 80 }, { material: 'cloth', balance: 20 }] }))).toEqual({
+    const rich: CampView['holdings'] = [{ material: 'pine-logs', balance: 100 }, { material: 'copper-ore', balance: 60 }, { material: 'cloth', balance: 20 }];
+    expect(prompt('build', playerAt({ holdings: [{ material: 'pine-logs', balance: 80 }, { material: 'cloth', balance: 20 }] }))).toEqual({
       line: 'You can upgrade the heroes hall now.',
       trail: [TARGET.menu('heroes-hall'), TARGET.build('heroes-hall')],
     });
     // The hall, the mine and the lumber camp are at their highest level here: the warehouse is what the stock pays for, and the caravan hub needs the warehouse's second level whatever the stock.
     const built = facilities({ 'heroes-hall': 3, warehouse: 1, mine: 2, 'lumber-camp': 2 });
     expect(prompt('build', playerAt({ holdings: rich, facilities: built }))?.line).toBe('You can upgrade the warehouse now.');
-    expect(prompt('build', playerAt({ holdings: [{ material: 'timber', balance: 100 }, { material: 'cloth', balance: 20 }], facilities: built }))).toBeNull();
+    expect(prompt('build', playerAt({ holdings: [{ material: 'pine-logs', balance: 100 }, { material: 'cloth', balance: 20 }], facilities: built }))).toBeNull();
   });
 
   it("points at the first facility standing that posts a job a party could start, its first job, a hero and Depart", () => {

@@ -42,8 +42,9 @@
 # for its pixels and kept for the year; art/facilities/pictures.json, which
 # names each facility picture the same way, beside the row it stands on; and
 # art/icons/pictures.json, which names each icon the same way (the review of
-# PR-348); and art/portraits/pictures.json, which names each hero's portrait
-# the same way (Issue-385). The frames' names are in the page's stylesheet,
+# PR-348); art/portraits/pictures.json, which names each hero's portrait
+# the same way (Issue-385); and art/minigames/pictures.json, which names
+# each file of a working scene's parts the same way (Issue-499). The frames' names are in the page's stylesheet,
 # which is itself named for its contents.
 #
 # The order: everything long-lived first, with nothing deleted; then the

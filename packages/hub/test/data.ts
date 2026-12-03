@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { type DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
+import { type DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { range } from "es-toolkit";
 import { vi } from "vitest";
 
@@ -9,6 +9,7 @@ import {
   type AdventureSnapshot,
   FACILITIES,
   type FacilityKind,
+  type FormerMaterial,
   type Material,
   must,
   STARTING_LOCATION,
@@ -95,6 +96,18 @@ export async function putRecentAdventure(db: DynamoDBDocumentClient, table: stri
 /** Puts stock into a player's camp at a location directly, as a settlement would credit it or a caravan deliver it. */
 export async function stock(repo: Repository, p: string, location: string, holdings: Partial<Record<Material, number>>): Promise<void> {
   for (const [material, balance] of Object.entries(holdings) as [Material, number][]) await repo.setBalance(p, location, material, balance);
+}
+
+/**
+ * Holdings under the ids a resource was stored under before it was renamed,
+ * `timber` and `ore` (decision 0068, Issue-471), as the deploy before the
+ * rename wrote them: put past the repository, because its entity takes them
+ * only so that a write can fold them.
+ */
+export async function putOld(db: DynamoDBDocumentClient, table: string, p: string, location: string, holdings: Partial<Record<FormerMaterial, number>>): Promise<void> {
+  for (const [material, balance] of Object.entries(holdings)) {
+    await db.send(new PutCommand({ TableName: table, Item: whole("holding", { ...playerKeys.holding(p, location, material), playerId: p, location, material, balance }) }));
+  }
 }
 
 /**
@@ -205,6 +218,18 @@ export async function putParty(db: DynamoDBDocumentClient, tables: Tables, p: st
   }
   await putCamp(db, tables, p, location, heroes.length, heroes.length);
   return heroes;
+}
+
+/** Changes a hero's item past the repository, as a death or a move leaves its status or its location. */
+export async function alterHero(db: DynamoDBDocumentClient, table: string, p: string, heroId: string, to: Partial<Pick<Hero, "status" | "location">>): Promise<void> {
+  const entries = Object.entries(to);
+  await db.send(new UpdateCommand({
+    TableName: table,
+    Key: playerKeys.hero(p, heroId),
+    UpdateExpression: `SET ${entries.map((_, i) => `#k${String(i)} = :v${String(i)}`).join(", ")}`,
+    ExpressionAttributeNames: Object.fromEntries(entries.map(([key], i) => [`#k${String(i)}`, key])),
+    ExpressionAttributeValues: Object.fromEntries(entries.map(([, value], i) => [`:v${String(i)}`, value])),
+  }));
 }
 
 /** A result of the given outcome with nothing else in it. */

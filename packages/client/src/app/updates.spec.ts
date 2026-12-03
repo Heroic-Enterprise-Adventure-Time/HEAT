@@ -22,7 +22,7 @@ const player = (open: AdventureView | null): PlayerView => ({ id: 'p1', camps: [
 function setup(loaded: PlayerView | null, version = 'v1') {
   const reloads = { count: 0 };
   const hub = { outdated: signal(false) };
-  const game = { player: signal(loaded), settled: signal<SettledView | null>(null) };
+  const game = { player: signal(loaded), settled: signal<SettledView | null>(null), crafting: signal(false) };
   TestBed.configureTestingModule({
     providers: [
       { provide: Hub, useValue: hub },
@@ -69,6 +69,17 @@ describe('Updates', () => {
     TestBed.tick();
     expect(reloads.count).toBe(0);
     game.settled.set(null);
+    TestBed.tick();
+    expect(reloads.count).toBe(1);
+  });
+
+  it("waits while a craft's mini game is played or its result is on screen, and reloads once the player leaves it (Issue-491)", () => {
+    const { hub, game, reloads } = setup(player(null));
+    game.crafting.set(true);
+    hub.outdated.set(true);
+    TestBed.tick();
+    expect(reloads.count).toBe(0);
+    game.crafting.set(false);
     TestBed.tick();
     expect(reloads.count).toBe(1);
   });

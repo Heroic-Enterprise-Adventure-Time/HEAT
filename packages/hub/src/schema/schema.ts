@@ -5,14 +5,15 @@ import {
   ADVENTURE_OUTCOMES,
   type AdventureSnapshot,
   CART_CAPACITY,
+  CRAFT_TIERS,
   FACILITY_KINDS,
-  GATHERING_TRAITS,
   HALL_CAPACITY,
   hallCapacity,
   type Job,
   jobOf,
   location,
   MATERIALS,
+  MAX_INPUT_LOG,
   MAX_PARTY,
   type Requirement,
   type Reward,
@@ -21,14 +22,17 @@ import {
   STAGE_KINDS,
   type StageResult,
   type TraitLevel,
+  TRAITS,
   UNIT_TYPES,
   type UnitStats,
   UNLOCK_IDS,
+  WAREHOUSE_CAPACITY,
   warehouseCapacity,
 } from "@heat/engine";
 
 import { buildFacility } from "../build.js";
 import { callerId } from "../context.js";
+import { type Crafted, craftRecipe } from "../craft.js";
 import { type AdventureRecord, type Camp, campLevels, type Caravan, type CaravanRider, type EarnedUnlock, type Hero, type HeroOutcome, type Holding, type Player, type SettledResult } from "../db/repository.js";
 import { ADVENTURE_STATUSES, HERO_STATUSES } from "../db/statuses.js";
 import { discardAdventure } from "../discard.js";
@@ -53,6 +57,7 @@ import {
   type Refusal,
   Requires,
   type Shortfall,
+  WarehouseFull,
 } from "../refusals.js";
 import { replaysOf } from "../replays.js";
 import { retireHero } from "../retire.js";
@@ -66,7 +71,7 @@ import { builder } from "./builder.js";
  * adventure behind the `self` scope; other players' heroes seen at a location, by
  * their public fields only; a settled adventure, with its result and its
  * timeline; the adventures recently completed at a location, by their public
- * fields only; a job's replays, its settled adventures; the deploy's version; joining, recruiting, retiring, building, and an
+ * fields only; a job's replays, its settled adventures; the deploy's version; joining, recruiting, retiring, building, crafting, and an
  * adventure started from the job board or a facility, submitted for verification and
  * settlement, or discarded when no deploy can verify it.
  *
@@ -88,13 +93,18 @@ function enumOf<T extends string>(name: string, description: string, values: rea
 
 const UnitTypeRef = enumOf("UnitType", "The unit types, the engine's `UnitType`: what a hero is and what the hall recruits.", UNIT_TYPES);
 const MaterialRef = enumOf("Material", "The resources, the engine's `Material`: there is no currency.", MATERIALS);
-const GatheringTraitRef = enumOf("GatheringTrait", "The gathering traits, the engine's `GatheringTrait`, each named for its craft: what a party must carry for an enemy's drop to fall to it.", GATHERING_TRAITS);
+const TraitRef = enumOf(
+  "Trait",
+  "The traits a unit may carry, the engine's `Trait`, each named for its craft: a gathering trait is what a party must carry for an enemy's drop to fall to it, and a crafting trait, SMELTING or SMITHING, is what a hero must carry to craft a recipe that needs it.",
+  TRAITS,
+);
 const FacilityKindRef = enumOf("FacilityKind", "A camp's own facilities, the engine's `FacilityKind`, those every camp has and those it may build.", FACILITY_KINDS);
 const AdventureOutcomeRef = enumOf(
   "AdventureOutcome",
   "How an adventure ended, the engine's `AdventureOutcome`: complete; retreat, ordered or forced by a time limit; defeat, the whole party down.",
   ADVENTURE_OUTCOMES,
 );
+const CraftTierRef = enumOf("CraftTier", "What a play of a recipe's mini game came to, the engine's `CraftTier`: STANDARD for a craft nobody played, and for a play below the game's first threshold.", CRAFT_TIERS);
 const StageKindRef = enumOf("StageKind", "What a stage of a job is, the engine's `StageKind`.", STAGE_KINDS);
 const StageEndingRef = enumOf("StageEnding", "How a stage ended, the engine's `StageEnding`: DONE for travel, a beat and arrive; the rest are a battle's.", STAGE_ENDINGS);
 const UnlockRef = enumOf(
@@ -205,10 +215,13 @@ const JobRef = builder.objectRef<Job>("Job").implement({
 });
 
 const TraitLevelRef = builder.objectRef<TraitLevel>("TraitLevel").implement({
-  description: "One gathering trait a unit carries and its level in it, the engine's `TraitLevel`.",
+  description: "One trait a unit carries, gathering or crafting, and its level in it, the engine's `TraitLevel`.",
   fields: (t) => ({
-    trait: t.expose("trait", { type: GatheringTraitRef }),
-    level: t.exposeInt("level", { description: "A whole number from 1. When an enemy goes down, the highest level of its drop's trait among the heroes standing says how much of the drop falls." }),
+    trait: t.expose("trait", { type: TraitRef }),
+    level: t.exposeInt("level", {
+      description:
+        "A whole number from 1. When an enemy goes down, the highest level of its drop's trait among the heroes standing says how much of the drop falls. A recipe is crafted by a hero who carries its trait at its level or above.",
+    }),
   }),
 });
 
@@ -220,7 +233,8 @@ const UnitStatsRef = builder.objectRef<UnitStats>("UnitStats").implement({
     damage: t.exposeInt("damage"),
     traits: t.expose("traits", {
       type: [TraitLevelRef],
-      description: "The unit's gathering traits, one entry a trait at most; a trait with no entry is not carried, and a party with no carrier of a drop's trait gets none of that drop.",
+      description:
+        "The unit's traits, gathering and crafting, one entry a trait at most; a trait with no entry is not carried, and a party with no carrier of a drop's trait gets none of that drop. No battle reads a crafting trait.",
     }),
   }),
 });
@@ -251,6 +265,45 @@ const RewardRef = builder.objectRef<Reward>("Reward").implement({
   fields: (t) => ({
     material: t.expose("material", { type: MaterialRef }),
     amount: t.exposeInt("amount"),
+  }),
+});
+
+const CraftRef = builder.objectRef<Crafted>("Craft").implement({
+  description:
+    "A craft made (decision 0070): one batch of a recipe, by one hero, with the tier the hub played the request's log to and what its rolls added or upgraded. The caller's own, answered by the mutation that made it.",
+  fields: (t) => ({
+    id: t.id({ description: "The request's id, which names the craft.", resolve: ({ craft }) => craft.requestId }),
+    location: t.id({ description: "The camp's location.", resolve: ({ craft }) => craft.location }),
+    recipe: t.id({ description: "The recipe's id in the static content.", resolve: ({ craft }) => craft.recipe }),
+    heroId: t.id({ description: "The hero who crafted.", resolve: ({ craft }) => craft.heroId }),
+    count: t.int({ description: "How many of the recipe the batch was.", resolve: ({ craft }) => craft.count }),
+    made: t.field({
+      type: RewardRef,
+      description:
+        "What went into the camp's warehouse of the recipe's output. For a recipe whose roll adds one more: the standard result, all of it, since a craft is never cut short, and the bonus. For a recipe with an upgraded output: the units no roll upgraded, which is an amount of 0 when every unit was.",
+      resolve: ({ craft }) => craft.made,
+    }),
+    upgraded: t.field({
+      type: RewardRef,
+      nullable: true,
+      description:
+        "What went into the camp's warehouse of the recipe's upgraded output, in place of as much of `made`: one unit for each roll won, while the warehouse had room for it. Null for a recipe with no upgraded output, and for a craft no roll upgraded a unit of.",
+      resolve: ({ craft }) => craft.upgraded ?? null,
+    }),
+    tier: t.field({ type: CraftTierRef, description: "The tier of the play, which bought the odds of the rolls.", resolve: ({ craft }) => craft.tier }),
+    bonus: t.field({
+      type: "NonNegativeInt",
+      description: "What the rolls won that went into the warehouse: how much of `made` they added, one for each roll won, up to the warehouse's cap; or, for a recipe with an upgraded output, the amount of `upgraded`.",
+      resolve: ({ craft }) => craft.bonus,
+    }),
+    lost: t.field({
+      type: "NonNegativeInt",
+      description:
+        "How much more the rolls won that the warehouse had no room for: turned away at its cap; or, for a recipe with an upgraded output, made as the standard output and counted in `made`, so nothing of it is gone.",
+      resolve: ({ craft }) => craft.lost,
+    }),
+    madeAt: t.field({ type: "DateTime", resolve: ({ craft }) => craft.madeAt }),
+    camp: t.field({ type: CampRef, description: "The camp as it is now, with what the craft took and made.", resolve: ({ camp }) => camp }),
   }),
 });
 
@@ -476,6 +529,16 @@ builder.objectType(Requires, {
   interfaces: [ErrorInterface],
   fields: (t) => ({ missing: t.expose("missing", { type: [RequirementRef], description: "Each facility and the level it needs." }) }),
 });
+builder.objectType(WarehouseFull, {
+  name: "WarehouseFull",
+  description: "What the craft makes does not fit under the warehouse's cap, and a craft is never cut short.",
+  interfaces: [ErrorInterface],
+  fields: (t) => ({
+    material: t.expose("material", { type: MaterialRef, description: "The resource the craft makes." }),
+    amount: t.exposeInt("amount", { description: "The amount the craft makes." }),
+    room: t.exposeInt("room", { description: "The room the warehouse has for that resource." }),
+  }),
+});
 builder.objectType(Conflict, {
   name: "Conflict",
   description: "The camp or the party changed while the request ran, and no rule explains the failure. Nothing was changed; try again.",
@@ -523,7 +586,8 @@ builder.objectType(AdventureSettled, {
 });
 builder.objectType(EngineUpdated, {
   name: "EngineUpdated",
-  description: "Another version of the game issued the adventure, so this deploy cannot verify it: try /previous/graphql, and discard it when that deploy says the same (decision 0030).",
+  description:
+    "This deploy's engine is not the one that ran what the request brings, so it cannot verify it (decision 0030). An adventure another version issued: try /previous/graphql, and discard it when that deploy says the same. A craft's mini game played on a page of another version: nothing was crafted, and the page loads this version and plays again.",
   interfaces: [ErrorInterface],
   fields: (t) => ({ version: t.exposeString("version", { description: "This deploy's version." }) }),
 });
@@ -597,6 +661,42 @@ const BuildFacilityInput = builder.inputType("BuildFacilityInput", {
     location: t.id({ required: true, description: "The camp's location." }),
     kind: t.field({ type: FacilityKindRef, required: true, description: "One of the camp's own facilities." }),
     level: t.field({ type: "PositiveInt", required: true, description: "The level being built: the next one. A level already built answers the camp and charges nothing." }),
+  }),
+});
+
+/** What the warehouse at its highest level holds of a resource, the most any craft can make at once. */
+const LARGEST_WAREHOUSE = Math.max(0, ...WAREHOUSE_CAPACITY);
+
+const CraftRecipeInput = builder.inputType("CraftRecipeInput", {
+  description: "Which recipe to craft, where, by whom and how many, the request's id, and what the player did in the recipe's mini game.",
+  fields: (t) => ({
+    requestId: t.field({
+      type: "UUID",
+      required: true,
+      description: "A UUID the client makes, which names the craft and, in lower case, seeds its mini game; a repeat answers the craft already made.",
+      // One spelling per request, as RecruitHeroInput's: the value is the record's key.
+      validate: z.uuid("a request id is a UUID").check(z.toLowerCase()),
+    }),
+    location: t.id({ required: true, description: "The camp's location, whose facility offers the recipe." }),
+    recipe: t.id({ required: true, description: "A recipe of the static content that a facility of the location offers and the player knows." }),
+    // One spelling per hero, as the party's ids in StartAdventureInput: the value is the record's key.
+    heroId: t.id({
+      required: true,
+      description: "One of the player's heroes at that camp, whose unit type carries the recipe's trait at its level.",
+      validate: z.string().check(z.toLowerCase()),
+    }),
+    count: t.field({
+      type: "PositiveInt",
+      required: true,
+      description: `How many to make at once: at most what the facility's level crafts in one batch, and never more than ${LARGEST_WAREHOUSE}, which the warehouse at its highest level holds of a resource.`,
+      validate: z.number().check(z.maximum(LARGEST_WAREHOUSE, `a craft makes at most ${LARGEST_WAREHOUSE} at once`)),
+    }),
+    inputLog: t.field({
+      type: ["NonNegativeInt"],
+      required: true,
+      description: `The input log of the recipe's mini game: the ticks at which the player pressed or let go, in order, the first a press. Empty for a craft nobody played, which is the standard tier. At most ${MAX_INPUT_LOG} entries.`,
+      validate: z.array(z.number()).check(z.maxLength(MAX_INPUT_LOG, `a log holds at most ${MAX_INPUT_LOG} entries`)),
+    }),
   }),
 });
 
@@ -776,6 +876,31 @@ builder.mutationFields((t) => ({
     errors: answers("BuildFacility", { field: "camp", what: "the camp with the level built" }, [MaxLevel, Requires, InsufficientResources, Conflict]),
     args: { input: t.arg({ type: BuildFacilityInput, required: true }) },
     resolve: (_root, { input }, ctx) => buildFacility(ctx.repo, callerId(ctx), input.location, input.kind, input.level),
+  }),
+  craftRecipe: t.field({
+    type: CraftRef,
+    nullable: true,
+    authScopes: { authenticated: true },
+    description:
+      "Crafts a batch of a recipe at the facility of the player's camp that offers it, by one of the player's heroes there, at once: what the batch takes leaves the camp's holdings and what it makes goes into them. The hub plays the input log again with the engine's core, seeded by the request's id, to a tier, and rolls once for each unit against the chance the recipe gives that tier at the hero's level of its trait; a roll won adds one more, up to the warehouse's cap, or, for a recipe with an upgraded output, makes that unit as the upgraded resource in place of the standard one, while the warehouse has room for it, and as the standard one after that. An empty log is the standard tier. The client names the request, so a repeat makes nothing, rolls nothing again and is answered with the craft already made, whatever log it brings; the request id with another location, recipe, hero or count is BAD_USER_INPUT. Refused with EngineUpdated when the log is not empty and the page that played it does not say this deploy's version in its heat-version header, Requires while the facility is not built to the level that crafts the count, HeroDead, HeroRetired, HeroNotHere or HeroAdventuring for the hero, InsufficientResources, WarehouseFull when the standard result does not fit under the warehouse's cap, or Conflict; a log that is no play of the recipe's game, a location the player has no camp at, a recipe the location does not offer or the player does not know, a count no level of the facility crafts at once, a hero that is not the player's or one whose unit type does not carry the recipe's trait at its level, is BAD_USER_INPUT.",
+    errors: answers("CraftRecipe", { field: "craft", what: "the craft made, or already made by this request" }, [
+      EngineUpdated,
+      Requires,
+      HeroDead,
+      HeroRetired,
+      HeroNotHere,
+      HeroAdventuring,
+      InsufficientResources,
+      WarehouseFull,
+      Conflict,
+    ]),
+    args: { input: t.arg({ type: CraftRecipeInput, required: true }) },
+    resolve: (_root, { input }, ctx) => 
+      craftRecipe(ctx.repo, callerId(ctx), input.requestId, input.location, input.recipe, input.heroId, input.count, {
+        inputLog: input.inputLog,
+        version: ctx.version,
+        clientVersion: ctx.clientVersion,
+      }),
   }),
   retireHero: t.field({
     type: HeroRef,

@@ -1,6 +1,6 @@
 # What enforces the process
 
-Which of the rules in `docs/process/code-changes.md` a mechanism holds, and which are an agreement only. It is read when a hook, a ruleset or a workflow changes, and no session loads it at its start (Issue-363).
+Which of the rules in `docs/process/code-changes.md` a mechanism holds, and which are an agreement only. It is read when a hook, a ruleset, an Actions policy or a workflow changes, and no session loads it at its start (Issue-363).
 
 Most of `docs/process/code-changes.md` is an agreement, not a mechanism. What is enforced today:
 
@@ -11,8 +11,15 @@ Most of `docs/process/code-changes.md` is an agreement, not a mechanism. What is
 - The repository's merge settings allow merge commits only; the squash and rebase buttons are off.
 - The "Build and test" workflow runs on every pull request and on `main`: typecheck, lint (`docs/standards/typescript.md`, rule 16), tests, schema currency, bundling, that `.github/workflows/actions.lock` covers every action the workflows use, at commits that still verify upstream (decision 0047), and the size of what each `AGENTS.md` loads (`docs/README.md`, rule 3; decision 0060). Its four jobs report four checks, "Build and test", "Lint the stylesheets" (stylelint, `docs/standards/angular.md`, rule 17; Issue-384), "Terraform format, validate, lint and scan" and "Lint the workflows", and both rulesets below require all four to pass.
 - **Two rulesets, defined in `.github/rulesets/` and applied by the owner.** `main` (2026-10-15): changes only through a pull request, merge commits only, the four checks of "Build and test" passing on a branch that is current with `main`, review threads resolved, no force pushes, no deletion, and no bypass, so the owner's own changes go through the same door. `release` (Issue-41): the same, with two differences. Its checks are not strict, because after a release the tip of `release` is a merge commit that is not on `main`, and a strict check would hold every second release; and it requires one more check, "Release source", the guard job of `release.yml`, which refuses a pull request whose head is not `main` or a `hotfix/<issue>-*` branch, or whose target `release` carries content beyond its merge base with the head, so a hotfix on `release` has to be merged into `main` before the next release (decision 0021 as amended). The `release-tags` ruleset it replaces let only an organization owner create a `v*` tag; the tag is no longer the gate, and the workflow writes it. A change to a ruleset is a change to its file here, reviewed, then applied by the owner with `gh api --method PUT`. Which jobs they require is rule 29 of that document.
+- **Two repository Actions policies, defined in `.github/actions-policies/` and applied by the owner.**
+  - "Require Lockfile" (decision 0047, Issue-245): a workflow that `.github/workflows/actions.lock` does not cover does not run, and "Lint the workflows" refuses one before it merges.
+  - "Allow pull_request_target for the plans" (decision 0071): GitHub blocks `pull_request_target` by default in a public repository. This policy allows it, with `push`, for `deploy.yml` and `release.yml` alone, so any other workflow that adds the trigger does not start.
+
+  A change to a policy is a change to its file here, reviewed, then applied by the owner, every call with the header `X-GitHub-Api-Version: 2026-03-10`:
+  - a new policy with `gh api --method POST repos/Heroic-Enterprise-Adventure-Time/HEAT/actions/policies --input <file>`;
+  - a change with `--method PUT` on `.../actions/policies/<id>`;
+  - and read back with a `GET` on the same path.
 
 What is not enforced yet:
 
-- **The actions lockfile at run time.** Until the owner turns on the repository's "Require lockfile" policy (Issue-245), the runner uses the lockfile's commits for a workflow it covers (observed on run 42503840764), and nothing requires a workflow to be covered; "Lint the workflows", a required check of "Build and test", refusing an uncovered workflow is what stands in until then.
 - **Signed commits.** The agent's commits are unsigned, and the `main` ruleset does not require signatures. Deferred until the agent has a signing key; what it leaves open is that authorship in the log is asserted, not proven.

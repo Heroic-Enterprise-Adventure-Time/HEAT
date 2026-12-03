@@ -1,0 +1,35 @@
+/*
+ * A mini game's controls over the stage (Issue-499; game.md, "Crafting"):
+ * the camp draws them inside its stage, which is positioned, so they cover
+ * it, the gauge placed against it and the button at its foot. The stage's
+ * scene is pixel art at a whole scale, which the game binds as --art-px, a
+ * CSS length to an art pixel, so that the words and the button grow with
+ * the scene on a wide stage and never fall below the player's own font size
+ * (best-practices.md, rule 10). Where no scene has said its scale, as before
+ * it is drawn, an art pixel is taken as an eighth of a rem.
+ */
+.play {
+  --stage-text: max(var(--text-sm), calc(3 * var(--art-px, 0.125rem)));
+
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  color: var(--on-panel);
+  font-size: var(--stage-text);
+}
+
+/* While the play can be played, a press anywhere on the stage is a press of the game's button: a finger held there neither scrolls the page nor selects a word (Issue-491). */
+.play.open {
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.play .button {
+  position: absolute;
+  inset-block-end: var(--space-md);
+  inset-inline-start: 50%;
+  padding-inline: var(--space-2xl);
+  font-size: var(--stage-text);
+  translate: -50%;
+}

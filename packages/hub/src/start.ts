@@ -4,6 +4,7 @@ import { sumBy } from "es-toolkit";
 
 import {
   type AdventureSnapshot,
+  amountWords,
   FACILITIES,
   hallCapacity,
   hubLevelCarrying,
@@ -121,8 +122,8 @@ export function jobAt(locationId: string, jobId: string): Job | undefined {
   return job?.location === locationId ? job : undefined;
 }
 
-/** Why a hero cannot set out from the location, or nothing if it can. */
-function heroRefusal(hero: Hero, locationId: string): Refusal | undefined {
+/** Why a hero cannot set out from the location, or craft there, or nothing if it can. */
+export function heroRefusal(hero: Hero, locationId: string): Refusal | undefined {
   if (hero.status === "DEAD") return new HeroDead(`${hero.name} is dead`, hero.id);
   if (hero.status === "RETIRED") return new HeroRetired(`${hero.name} has retired`, hero.id);
   if (hero.location !== locationId) return new HeroNotHere(`${hero.name} is not at this camp`, hero.id);
@@ -285,14 +286,14 @@ async function startOnce(
       .map(({ material, amount }) => ({ material, amount, balance: origin.holdings.find((h) => h.material === material)?.balance ?? 0 }))
       .filter((c) => c.balance < c.amount);
     if (short.length > 0) {
-      const words = short.map((c) => `${c.amount} ${c.material}, and the camp has ${c.balance}`).join("; ");
+      const words = short.map((c) => `${amountWords(c.material, c.amount)}, and the camp has ${c.balance}`).join("; ");
       return refuseCaravan(new InsufficientResources(`the cargo needs ${words}`, short));
     }
     const there = await repo.camp(playerId, destination.id);
     const capacity = hallCapacity(there.hallLevel);
     if (there.activeHeroes + caravan.staying.length > capacity) return refuseCaravan(new HallFull(`the heroes hall at ${destination.name} has no room for everyone who stays`));
     const named = riders.map((rider) => ({ heroId: rider.id, name: rider.name }));
-    return { caravan: { destination: destination.id, cargo: [...caravan.cargo], staying: [...caravan.staying], riders: named }, destination: there, capacity };
+    return { caravan: { destination: destination.id, cargo: [...caravan.cargo], staying: [...caravan.staying], riders: named }, destination: there, capacity, origin };
   };
   const carrying = await checkCaravan();
 

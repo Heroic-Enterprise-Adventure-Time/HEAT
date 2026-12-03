@@ -1,0 +1,124 @@
+/*
+ * The smelting gauge, over the stage (Issue-491; on the stage since
+ * Issue-499): an upright scale, with the band and the heat placed on it as
+ * shares of its height, and the readings in the stage's top corner. The
+ * scale stands beside the furnace, where the scene's own arithmetic says
+ * that is: the game binds its box, in the stage's CSS pixels, from the view
+ * the scene drew (scene/forge-layout.ts), and until a scene has drawn there
+ * is no scale: its place is written nowhere but there (angular.md, rule 11).
+ * What moves is bound from the play, a share in 100 each (angular.md,
+ * rule 12). Nothing here is animated: the page's frame loop moves the play,
+ * and the gauge is drawn where the play is.
+ */
+:host {
+  display: contents;
+}
+
+.scale {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: var(--border) solid var(--line-frame);
+  background: var(--gauge-track);
+}
+
+/* The band is outlined as well as filled, so that it reads against the scale without its colour. */
+.band {
+  position: absolute;
+  inset-inline: 0;
+  box-sizing: border-box;
+  border-block: var(--border) solid var(--line-frame);
+  background: var(--gauge-band);
+}
+
+.band.met {
+  background: var(--gauge-band-met);
+}
+
+/* The heat is see-through, so the band shows under it, and its upper edge is the line the player reads. */
+.heat {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  box-sizing: border-box;
+  border-block-start: var(--border-thick) solid var(--gauge-heat-edge);
+  background: var(--gauge-heat);
+}
+
+/*
+ * The readings stand on a panel's surface of their own, so that they read
+ * over the scene. Their digits are all of one width, so that a count does
+ * not move its words as it changes.
+ */
+.readings {
+  position: absolute;
+  inset-block-start: var(--space-md);
+  inset-inline-start: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border: var(--border) solid var(--line-frame);
+  background: var(--surface-panel);
+  font-variant-numeric: tabular-nums;
+}
+
+.readings p {
+  margin: 0;
+}
+
+.place {
+  font-weight: bold;
+}
+
+/*
+ * The share line, the widest of the readings, holds their width (Issue-502):
+ * the longest words it can say stand in the same cell as the words it says,
+ * unseen and unread, so that the card is as wide as the longest of them in
+ * the player's own font and at their own size, and keeps that width while
+ * the words change under it (best-practices.md, rule 10).
+ */
+.widest {
+  display: grid;
+}
+
+.widest > span,
+.widest::before,
+.widest::after {
+  grid-area: 1 / 1;
+}
+
+.widest::before,
+.widest::after {
+  visibility: hidden;
+}
+
+.widest::before {
+  content: attr(data-standard);
+}
+
+.widest::after {
+  content: attr(data-perfect);
+}
+
+.share {
+  position: relative;
+  box-sizing: border-box;
+  block-size: 0.75em;
+  border: var(--border) solid var(--line-frame);
+  background: var(--gauge-track);
+}
+
+.fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: var(--gauge-share);
+}
+
+.mark {
+  position: absolute;
+  inset-block: 0;
+  inline-size: var(--border);
+  background: var(--line-frame);
+}

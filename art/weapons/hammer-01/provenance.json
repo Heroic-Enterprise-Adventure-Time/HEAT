@@ -1,0 +1,120 @@
+{
+  "set": "hammer-01",
+  "kind": "weapon sprite set",
+  "wielders": [
+    "blacksmith"
+  ],
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "objectId": "e3021871-fa53-4137-87e2-d9c729410215",
+    "name": "Hammer 01",
+    "tags": [
+      "heat",
+      "weapon",
+      "hammer"
+    ]
+  },
+  "object": {
+    "tool": "create_1_direction_object",
+    "via": "MCP",
+    "createdAt": "2026-12-01",
+    "pick": {
+      "reviewObjectId": "2c730b27-2b8d-4b5d-8971-e54e4ff5f88b",
+      "index": 57,
+      "itemDescription": null,
+      "itemDescriptionNote": "Indices 0 to 11 follow itemDescriptions; 57 was drawn by the service from the description alone, a smith's hammer with a light wooden handle and an iron head flared at both faces."
+    },
+    "parameters": {
+      "description": "single weapon on a transparent background, held by its grip at the lower left, blade or head pointing up and to the right, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+      "name": "heat weapons 04",
+      "view": "top-down",
+      "size": null,
+      "styleImages": [
+        "art/icons/adventure.png (32x32, which sets the output size)"
+      ],
+      "itemDescriptions": [
+        "smith's hammer: blacksmith's forging hammer, short wooden handle, heavy square grey iron head",
+        "smith's hammer: cross-peen hammer with a flat face and a wedge-shaped peen, ash handle",
+        "smith's hammer: heavy iron hammer with a blocky dark head and a worn wooden haft",
+        "smith's hammer: blacksmith's hammer with a leather-wrapped grip and a broad iron head",
+        "smith's hammer: plain forging hammer, grey head, light wooden handle",
+        "smith's hammer: stout hammer with a rounded iron face and a straight oak handle",
+        "smith's hammer: sturdy smithing hammer, rectangular steel head, brown handle",
+        "smith's hammer: old blacksmith's hammer with a scarred iron head",
+        "smith's hammer: ball-peen hammer with a rounded back and a flat striking face",
+        "smith's hammer: small hand hammer with a short handle and a chunky iron head",
+        "smith's hammer: long-handled sledge hammer with a heavy rectangular head",
+        "smith's hammer: forge hammer with an iron wedge through the top of the handle"
+      ],
+      "packGenerations": 10,
+      "packNote": "One call returned 64 candidates (review object 2c730b27-2b8d-4b5d-8971-e54e4ff5f88b, tagged heat, weapon, rejected). Most came out with the head at the lower left and the grip at the upper right, upside down rather than mirrored, which rule 32's mirrored pick does not cover; only 52, 57, 59, 60, 62 and 63 hold the grip at the lower left as asked. The owner picked 57 from a numbered sheet at 3x and those six enlarged at 5x, 2026-12-01 (Issue-504). The pack's 10 generations are counted here."
+    },
+    "canvas": [
+      32,
+      32
+    ],
+    "generations": 10
+  },
+  "files": {
+    "icon": {
+      "file": "icon.png",
+      "canvas": [
+        32,
+        32
+      ],
+      "from": "the object's one rotation"
+    }
+  },
+  "animations": {
+    "swing": {
+      "tool": "animate_object",
+      "mode": "v3",
+      "via": "MCP",
+      "groupId": "7066938b-aeef-42a5-91b0-d1a696f023f0",
+      "animationDescription": "a swing: the smith's hammer turns about the bottom end of its handle, which stays in place, from pointing up and to the right, through pointing straight ahead to the right, to pointing down and to the right; the same smith's hammer the whole time, no particles, no effects, no motion trail",
+      "frameCount": 4,
+      "frames": 5,
+      "canvas": [
+        32,
+        32
+      ],
+      "endFrame": {
+        "from": "icon.png turned a right angle clockwise (lossless), so the head points down and to the right; passed as end_frame_base64",
+        "generations": 0
+      },
+      "holdFrame": 2,
+      "grips": [
+        [
+          5,
+          25
+        ],
+        [
+          5,
+          21
+        ],
+        [
+          5,
+          14
+        ],
+        [
+          5,
+          8
+        ],
+        [
+          6,
+          5
+        ]
+      ],
+      "files": "swing-<0..4>.png",
+      "generations": 1
+    }
+  },
+  "animationGenerations": 1,
+  "verified": "Every PNG here is byte-identical to the same file in PixelLab's own export of the object, downloaded 2026-12-01. swing-0.png is the export's frame 0, which differs from icon.png by at most 2 in any channel, as the pickaxe's does."
+}

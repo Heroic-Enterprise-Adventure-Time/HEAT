@@ -12,7 +12,7 @@ const ore = JOBS[ORE];
 /** What villagers bring home from the two veins: each vein's drop at mining 1. */
 const VILLAGERS_ORE = haul("ore-vein", 1, 2);
 
-describe("Ore from the hill", () => {
+describe("Copper ore from the hill", () => {
   it("is posted by Millbrook's mine and not by its job board", () => {
     expect(ore.facility).toBe("mine");
     expect(FACILITIES.mine.levels.length).toBeGreaterThan(0);
@@ -33,22 +33,22 @@ describe("Ore from the hill", () => {
   });
 
   for (const count of [1, 2]) {
-    it(`is completed by ${count} villager(s) on every one of ${SEEDS} seeds, with 40 to 48 ore, 15 XP and no death`, () => {
+    it(`is completed by ${count} villager(s) on every one of ${SEEDS} seeds, with 40 to 48 copper ore, 15 XP and no death`, () => {
       expect(VILLAGERS_ORE).toEqual({ min: 40, max: 48 });
       const heroes = villagers(count);
       for (const seed of seeds) {
         const { result } = replay(snapshot(ORE, heroes), seed, []);
         expect(result.outcome, seed).toBe("complete");
         expect(result.dead, seed).toEqual([]);
-        expect(result.rewards.map((r) => r.material), seed).toEqual(["ore"]);
-        expect(rewardOf(result, "ore"), seed).toBeGreaterThanOrEqual(VILLAGERS_ORE.min);
-        expect(rewardOf(result, "ore"), seed).toBeLessThanOrEqual(VILLAGERS_ORE.max);
+        expect(result.rewards.map((r) => r.material), seed).toEqual(["copper-ore"]);
+        expect(rewardOf(result, "copper-ore"), seed).toBeGreaterThanOrEqual(VILLAGERS_ORE.min);
+        expect(rewardOf(result, "copper-ore"), seed).toBeLessThanOrEqual(VILLAGERS_ORE.max);
         expect(result.xp.every((x) => x.xp === 15), seed).toBe(true);
       }
     });
   }
 
-  it(`is completed by a fighter with a villager on every one of ${SEEDS} seeds with no death, for the ore villagers bring: a fighter is not wasted on a resource run (decision 0058)`, () => {
+  it(`is completed by a fighter with a villager on every one of ${SEEDS} seeds with no death, for the copper ore villagers bring: a fighter is not wasted on a resource run (decision 0058)`, () => {
     const heroes = party("fighter", "villager");
     for (const seed of seeds) {
       const { result } = replay(snapshot(ORE, heroes), seed, []);
@@ -58,7 +58,7 @@ describe("Ore from the hill", () => {
     }
   });
 
-  it(`brings a fighter alone no ore, and the XP all the same, on every one of ${SEEDS} seeds: with no carrier there is no drop`, () => {
+  it(`brings a fighter alone no copper ore, and the XP all the same, on every one of ${SEEDS} seeds: with no carrier there is no drop`, () => {
     for (const seed of seeds) {
       const { result } = replay(snapshot(ORE, party("fighter")), seed, []);
       expect(result.outcome, seed).toBe("complete");
@@ -69,6 +69,6 @@ describe("Ore from the hill", () => {
 
   it("pays for a fighter in one run, at its worst roll", () => {
     const fighter = MILLBROOK_RECRUITS.find((r) => r.unitType === "fighter");
-    expect(fighter?.cost).toEqual([{ material: "ore", amount: VILLAGERS_ORE.min }]);
+    expect(fighter?.cost).toEqual([{ material: "copper-ore", amount: VILLAGERS_ORE.min }]);
   });
 });

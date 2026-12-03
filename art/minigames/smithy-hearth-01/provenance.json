@@ -1,0 +1,88 @@
+{
+  "set": "smithy-hearth-01",
+  "kind": "scene fixture",
+  "scene": "smithy",
+  "fixture": "hearth",
+  "madeFor": "The smithy's working scene, where the smithing game plays (decision 0070; Issue-505). Drawn by packages/client/src/app/camp/scene/smithy-scene.ts (Issue-506).",
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "objectId": "6fd54156-f5e5-4eff-8093-028a247f1ebc",
+    "name": "flat front view of a fieldston",
+    "tags": ["heat", "minigame", "smithy-hearth"]
+  },
+  "object": {
+    "tool": "create_1_direction_object",
+    "via": "MCP",
+    "createdAt": "2026-12-02",
+    "parameters": {
+      "description": "flat front view of a blacksmith's forge hearth, drawn straight on like the front elevation of a building, symmetrical, only its front face showing, no side faces, no top face: a waist-high hearth of grey stone blocks with a wide dark opening at its middle holding a bed of black cold coals, a stone smoke hood above it narrowing to a short chimney, no fire, no flames, no embers, no glow, no smoke, no tools, no grass, no ground, no base, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+      "name": "smithy hearth candidates, front on",
+      "view": "sidescroller",
+      "style_images": ["art/props/ore-vein-01/standing.png, 48×48, as base64"],
+      "item_descriptions": ["flat front view of a blacksmith's forge hearth, straight on and symmetrical, only the front face showing: a waist-high hearth of grey stone blocks with a wide dark opening at its middle holding a bed of black cold coals, a stone smoke hood above narrowing to a short chimney", "flat front view of a brick smithy hearth, straight on and symmetrical, only the front face showing: a waist-high wall of red-brown bricks with a small arched store for charcoal at its foot, a wide dark opening above it holding black cold coals, a brick chimney breast narrowing upward", "flat front view of a fieldstone forge, straight on and symmetrical, only the front face showing: a waist-high hearth of rough round fieldstones, a bed of black cold coals lying on its top edge, under a wide dark iron smoke hood shaped like a trapezium that narrows into an iron flue pipe", "flat front view of a low open coal forge, straight on and symmetrical, only the front face showing: a knee-high wall of grey stone blocks, flat on top, with a low heap of black cold coals lying along its top edge, no hood and no chimney"]
+    },
+    "candidates": 16,
+    "canvas": [48, 48],
+    "generations": 10,
+    "packNote": "The second pack. All sixteen came out straight on, four of each description; the first pack's sixteen did not (`rejected`)."
+  },
+  "pick": {
+    "reviewObjectId": "893c3a1b-b682-4ec8-972c-ccfa9b01f5a7",
+    "index": 10,
+    "itemDescription": "flat front view of a fieldstone forge, straight on and symmetrical, only the front face showing: a waist-high hearth of rough round fieldstones, a bed of black cold coals lying on its top edge, under a wide dark iron smoke hood shaped like a trapezium that narrows into an iron flue pipe",
+    "promotedWith": "select_object_frames"
+  },
+  "files": {
+    "standing": {
+      "file": "standing.png",
+      "canvas": [48, 48],
+      "from": "the promoted object's one rotation, candidate 10 of the review pack"
+    }
+  },
+  "measured": {
+    "what": "Read from standing.png's pixels, in its own canvas, for whatever draws the scene.",
+    "box": {
+      "x": [7, 42],
+      "y": [2, 44]
+    },
+    "feet": [25, 45],
+    "feetNote": "The middle of the opaque box and the row under its lowest: the point the effects tool anchors an effect at, so an effect's frame is drawn at the feet plus its manifest's offset, and the point that stands on the fixtures' line (art/minigames/smithy-room-01, `laidAs`).",
+    "firebed": {
+      "x": [15, 33],
+      "y": [22, 29]
+    },
+    "firebedNote": "The dark opening under the hood, 19 px wide and 8 tall, with the cold coals on its lower four rows, 26 to 29. The fire (art/minigames/smithy-fire-01) stands on the row under them, 15 above the feet."
+  },
+  "rejected": [
+    {
+      "reviewObjectId": "893c3a1b-b682-4ec8-972c-ccfa9b01f5a7",
+      "tags": ["heat", "minigame", "smithy-hearth", "rejected"],
+      "why": "The other 15 candidates of the pack, which stay in its review object: the owner chose hearth 26 of the mock-up, this pack's candidate 10."
+    },
+    {
+      "reviewObjectId": "c0fe77b8-4891-4f78-9619-3118a436ab38",
+      "tags": ["heat", "minigame", "smithy-hearth", "rejected"],
+      "tool": "create_1_direction_object",
+      "parameters": {
+        "description": "blacksmith's forge hearth seen from the front, standing alone on nothing: a waist-high square hearth built of grey stone blocks, a shallow open firebed on its top filled with black cold coals, a stone smoke hood and a short chimney rising above the firebed, no fire, no flames, no embers, no glow, no smoke, no tools, no grass, no ground, no base, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "name": "smithy hearth candidates",
+        "view": "top-down",
+        "style_images": ["art/props/ore-vein-01/standing.png, 48×48, as base64"],
+        "item_descriptions": ["blacksmith's forge hearth seen from the front: a waist-high square hearth built of grey stone blocks, a shallow open firebed on its top filled with black cold coals, a stone smoke hood and a short chimney rising above the firebed", "smithy hearth of red-brown bricks seen from the front: a waist-high brick table with a small arched store for charcoal underneath, an open bed of black cold coals on top, a brick chimney hood above it", "low open coal forge seen from the front: a square stone basin on four short stone legs, heaped with black cold coals, no hood and no chimney", "blacksmith's forge seen from the front: a waist-high hearth of rough fieldstones with a bed of black cold coals on top, under a wide dark iron smoke hood that narrows into an iron flue pipe"]
+      },
+      "candidates": 16,
+      "generations": 10,
+      "why": "The first pack, hearths 0 to 15 of the mock-up: all sixteen came out turned three-quarter, two faces and the top showing, where the room is seen straight on. `view: top-down` with 'square' and 'on its top' in the words asks for a view from above; the second pack asked for a flat front view with `view: sidescroller`."
+    }
+  ],
+  "rejectedTags": ["heat", "minigame", "smithy-hearth", "rejected"],
+  "chosenBy": "The owner, 2026-12-02, as hearth 26 of 32 in a mock-up of room A with the scene at 3× (art/mockups/smithy-working-hearths-3x.png), where 16 to 31 are the second pack's 0 to 15.",
+  "shownIn": "The kept parts together, at rest, with the hammer lifted, at each kind of blow and with the blade done, which the owner judged good on 2026-12-02: art/mockups/smithy-working-352x225-2x.png, a phone's stage with the scene at 2×, art/mockups/smithy-working-1416x1020-6x.png, the wide page's stage with the scene at 6×, and frame by frame in art/mockups/smithy-working-frames-4x.png.",
+  "verified": "standing.png is byte-identical to two downloads of the object (/mcp/objects/<id>/download), 2026-12-02, and to candidate 10 as the review pack served it."
+}

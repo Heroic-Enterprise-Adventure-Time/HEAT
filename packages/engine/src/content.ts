@@ -7,20 +7,20 @@
  * code. The design is docs/design/game.md, "Locations and camps", "The heroes
  * hall" and "Resources", and docs/design/battle.md; the numbers are its
  * working assumptions. The jobs, the retreat and the XP table are at the end
- * of this file.
+ * of this file. The recipes a facility offers are `crafting.ts`.
  */
 
 import type { AdventureContent, Job, RetreatRule, Stage } from "./adventure/index.js";
 import type { AbilityDefinition, BattleContent, CartProfile, CombatProfile, LineReach, MonsterProfile, ResourceNodeProfile } from "./battle/index.js";
 import { LINES } from "./battle/unit.js";
-import type { Material } from "./index.js";
+import { amountWords, type Material } from "./index.js";
 
 /** The unit types that have a sprite set. Those with a combat profile are in `UNIT_PROFILES`. The list declares the union (typescript.md, rule 18). */
-export const UNIT_TYPES = ["villager", "miner", "lumberjack", "fighter", "knight", "ranger", "wizard", "priest"] as const;
+export const UNIT_TYPES = ["villager", "miner", "lumberjack", "fighter", "knight", "ranger", "wizard", "priest", "blacksmith"] as const;
 export type UnitType = (typeof UNIT_TYPES)[number];
 
 /** A camp's own facilities: those every camp has and those it may build. */
-export const FACILITY_KINDS = ["heroes-hall", "warehouse", "job-board", "mine", "lumber-camp", "caravan-hub", "quarry"] as const;
+export const FACILITY_KINDS = ["heroes-hall", "warehouse", "job-board", "mine", "lumber-camp", "caravan-hub", "quarry", "forge", "smithy"] as const;
 export type FacilityKind = (typeof FACILITY_KINDS)[number];
 
 /** A cost in resources: there is no currency (game.md, "Resources"). */
@@ -37,6 +37,12 @@ export interface FacilityLevel {
   cost: Cost;
   /** The facilities the camp needs first. */
   requires: readonly Requirement[];
+  /**
+   * The most of one recipe a craft makes here at this level, where the
+   * facility offers recipes (decision 0070, as amended by Issue-490): a
+   * larger batch is a higher level's.
+   */
+  batch?: number;
 }
 
 export interface Facility {
@@ -60,7 +66,7 @@ const GIVEN: FacilityLevel = { cost: [], requires: [] };
  * camps"), with what each level costs (Issue-93). The mine's first level is
  * the first progression's (decision 0031). The hall and the warehouse go to
  * level 3, the mine, the lumber camp and the caravan hub to level 2, and the
- * quarry to level 1: a camp is not meant to build everything at its first
+ * quarry, the forge and the blacksmith's to level 1: a camp is not meant to build everything at its first
  * location, so later levels need what other locations have (the owner,
  * Issue-93), and the first that do cost Highcrag's stone (Issue-357).
  */
@@ -70,8 +76,8 @@ export const FACILITIES: Readonly<Record<FacilityKind, Facility>> = {
     description: "Where heroes are recruited, and where you see and manage the heroes of this camp.",
     levels: [
       GIVEN,
-      { cost: [{ material: "timber", amount: 80 }, { material: "cloth", amount: 20 }], requires: [] },
-      { cost: [{ material: "timber", amount: 150 }, { material: "ore", amount: 40 }, { material: "cloth", amount: 30 }], requires: [] },
+      { cost: [{ material: "pine-logs", amount: 80 }, { material: "cloth", amount: 20 }], requires: [] },
+      { cost: [{ material: "pine-logs", amount: 150 }, { material: "copper-ore", amount: 40 }, { material: "cloth", amount: 30 }], requires: [] },
     ],
     art: [1, 2, 3],
   },
@@ -86,8 +92,8 @@ export const FACILITIES: Readonly<Record<FacilityKind, Facility>> = {
     description: "Holds this camp's resources. Its level sets how much of each it can hold.",
     levels: [
       GIVEN,
-      { cost: [{ material: "timber", amount: 80 }, { material: "ore", amount: 40 }], requires: [] },
-      { cost: [{ material: "timber", amount: 160 }, { material: "ore", amount: 120 }, { material: "cloth", amount: 20 }], requires: [] },
+      { cost: [{ material: "pine-logs", amount: 80 }, { material: "copper-ore", amount: 40 }], requires: [] },
+      { cost: [{ material: "pine-logs", amount: 160 }, { material: "copper-ore", amount: 120 }, { material: "cloth", amount: 20 }], requires: [] },
     ],
     art: [1, 2, 3],
   },
@@ -96,19 +102,19 @@ export const FACILITIES: Readonly<Record<FacilityKind, Facility>> = {
   // first two posts a job of its own, and the hub's gives a larger cart.
   mine: {
     name: "Mine",
-    description: "Sends heroes into the hill on mining runs for ore.",
+    description: "Sends heroes into the hill on mining runs for copper ore.",
     levels: [
-      { cost: [{ material: "timber", amount: 60 }, { material: "cloth", amount: 3 }], requires: [] },
-      { cost: [{ material: "timber", amount: 100 }, { material: "stone", amount: 40 }], requires: [] },
+      { cost: [{ material: "pine-logs", amount: 60 }, { material: "cloth", amount: 3 }], requires: [] },
+      { cost: [{ material: "pine-logs", amount: 100 }, { material: "stone", amount: 40 }], requires: [] },
     ],
     art: [0, 1],
   },
   "lumber-camp": {
     name: "Lumber camp",
-    description: "Sends heroes into the woods on lumber runs for timber.",
+    description: "Sends heroes into the woods on lumber runs for pine logs.",
     levels: [
-      { cost: [{ material: "timber", amount: 50 }, { material: "ore", amount: 20 }], requires: [] },
-      { cost: [{ material: "timber", amount: 60 }, { material: "ore", amount: 40 }, { material: "stone", amount: 40 }], requires: [] },
+      { cost: [{ material: "pine-logs", amount: 50 }, { material: "copper-ore", amount: 20 }], requires: [] },
+      { cost: [{ material: "pine-logs", amount: 60 }, { material: "copper-ore", amount: 40 }, { material: "stone", amount: 40 }], requires: [] },
     ],
     art: [0, 1],
   },
@@ -118,22 +124,42 @@ export const FACILITIES: Readonly<Record<FacilityKind, Facility>> = {
     // Caravans carry stock, so a hub needs room for it first.
     levels: [
       {
-        cost: [{ material: "timber", amount: 100 }, { material: "ore", amount: 60 }, { material: "cloth", amount: 20 }],
+        cost: [{ material: "pine-logs", amount: 100 }, { material: "copper-ore", amount: 60 }, { material: "cloth", amount: 20 }],
         requires: [{ kind: "warehouse", level: 2 }],
       },
       {
-        cost: [{ material: "timber", amount: 150 }, { material: "ore", amount: 80 }, { material: "stone", amount: 80 }],
+        cost: [{ material: "pine-logs", amount: 150 }, { material: "copper-ore", amount: 80 }, { material: "stone", amount: 80 }],
         requires: [{ kind: "warehouse", level: 2 }],
       },
     ],
     art: [0, 1],
   },
-  // Highcrag's own (Issue-356, decision 0059): its timber is one cartload
-  // from Millbrook, and its ore the crag's.
+  // Highcrag's own (Issue-356, decision 0059): its pine logs are one cartload
+  // from Millbrook, and its copper ore the crag's.
   quarry: {
     name: "Quarry",
     description: "Sends heroes onto the rock face for stone. Only a miner's hand gets anything out of it.",
-    levels: [{ cost: [{ material: "timber", amount: 60 }, { material: "ore", amount: 40 }], requires: [] }],
+    levels: [{ cost: [{ material: "pine-logs", amount: 60 }, { material: "copper-ore", amount: 40 }], requires: [] }],
+    art: [0, 1],
+  },
+  // The first facility that offers recipes, and it posts no job (decision
+  // 0070, Issue-490). Its one level crafts five of a recipe at once, a
+  // working assumption: a larger batch is a later level's.
+  forge: {
+    name: "Forge",
+    description: "Where a hero who knows smelting turns ore into ingots.",
+    levels: [{ cost: [{ material: "pine-logs", amount: 60 }, { material: "copper-ore", amount: 40 }], requires: [], batch: 5 }],
+    art: [0, 1],
+  },
+  // The second facility that offers recipes (decision 0070, Issue-492), built
+  // once the camp has the forge, and the first thing copper ingots pay for.
+  // Its id is not its name, so that it is never read as the unit type who
+  // works it. Its one level crafts five at once, as the forge's, a working
+  // assumption.
+  smithy: {
+    name: "Blacksmith's",
+    description: "Where a hero who knows smithing forges ingots into arms.",
+    levels: [{ cost: [{ material: "pine-logs", amount: 80 }, { material: "copper-ingots", amount: 10 }], requires: [{ kind: "forge", level: 1 }], batch: 5 }],
     art: [0, 1],
   },
 };
@@ -179,7 +205,7 @@ export function buildRefusal(camp: BuildingCamp, kind: FacilityKind): BuildRefus
     .map(({ material, amount }) => ({ material, amount, balance: camp.holdings.find((h) => h.material === material)?.balance ?? 0 }))
     .filter((s) => s.balance < s.amount);
   if (short.length > 0) {
-    const words = short.map((s) => `${s.amount} ${s.material}, and the camp has ${s.balance}`).join("; ");
+    const words = short.map((s) => `${amountWords(s.material, s.amount)}, and the camp has ${s.balance}`).join("; ");
     return { code: "INSUFFICIENT_RESOURCES", message: `Level ${next.level} costs ${words}.`, short };
   }
   return null;
@@ -231,7 +257,7 @@ export function recruitRefusal(camp: RecruitingCamp, recruit: Recruit): RecruitR
     .map(({ material, amount }) => ({ material, amount, balance: camp.holdings.find((h) => h.material === material)?.balance ?? 0 }))
     .filter((s) => s.balance < s.amount);
   if (short.length > 0) {
-    const words = short.map((s) => `${s.amount} ${s.material}, and the camp has ${s.balance}`).join("; ");
+    const words = short.map((s) => `${amountWords(s.material, s.amount)}, and the camp has ${s.balance}`).join("; ");
     return { code: "INSUFFICIENT_RESOURCES", message: `a ${recruit.unitType} costs ${words}`, short };
   }
   return null;
@@ -285,29 +311,33 @@ export const LOCATIONS: readonly Location[] = [
     name: "Millbrook",
     sharedFacilities: ["job-board"],
     ownFacilities: ["heroes-hall", "warehouse"],
-    buildableFacilities: ["mine", "lumber-camp", "caravan-hub"],
+    buildableFacilities: ["mine", "lumber-camp", "caravan-hub", "forge", "smithy"],
     recruits: [
       // The first progression (decision 0031): one run of "Pick up sticks"
       // pays for a villager, one run of the mine's first job for a fighter.
-      { unitType: "villager", hallLevel: 1, cost: [{ material: "timber", amount: 20 }] },
+      { unitType: "villager", hallLevel: 1, cost: [{ material: "pine-logs", amount: 20 }] },
       // The specialized gatherers (Issue-287): the lumberjack for what
-      // villagers bring from one timber run, the miner for an ore run's worth
-      // of ore and timber, the alternative to a fighter. Neither needs its
+      // villagers bring from one lumber run, the miner for a copper ore run's worth
+      // of copper ore and pine logs, the alternative to a fighter. Neither needs its
       // facility: the miner's jobs are the mine's already.
-      { unitType: "lumberjack", hallLevel: 1, cost: [{ material: "timber", amount: 40 }] },
-      { unitType: "miner", hallLevel: 1, cost: [{ material: "ore", amount: 30 }, { material: "timber", amount: 20 }] },
-      { unitType: "fighter", hallLevel: 1, cost: [{ material: "ore", amount: 40 }] },
+      { unitType: "lumberjack", hallLevel: 1, cost: [{ material: "pine-logs", amount: 40 }] },
+      { unitType: "miner", hallLevel: 1, cost: [{ material: "copper-ore", amount: 30 }, { material: "pine-logs", amount: 20 }] },
+      { unitType: "fighter", hallLevel: 1, cost: [{ material: "copper-ore", amount: 40 }] },
       // The next step (Issue-286): the wolves job's cloth pays for the hall's
       // second level and then for a ranger, the first unit type a hall's
       // level gates.
-      { unitType: "ranger", hallLevel: 2, cost: [{ material: "timber", amount: 40 }, { material: "cloth", amount: 10 }] },
+      { unitType: "ranger", hallLevel: 2, cost: [{ material: "pine-logs", amount: 40 }, { material: "cloth", amount: 10 }] },
+      // The hero who works the blacksmith's (decision 0070, Issue-492), paid
+      // for in what the forge makes, a working assumption. It needs no
+      // facility, as the miner needs none: it smelts at the forge too.
+      { unitType: "blacksmith", hallLevel: 1, cost: [{ material: "copper-ingots", amount: 10 }, { material: "pine-logs", amount: 20 }] },
     ],
   },
   // A hill fort above a quarry, supplied from Millbrook and not a second
   // start (decision 0059): it recruits no villager, so there is no free hero
   // here, and a camp begins empty until a caravan brings its first. The miner
   // and the fighter cost what they cost at Millbrook; there are no trees, so
-  // the miner's timber comes by caravan. A camp may build the quarry, for
+  // the miner's pine logs come by caravan. A camp may build the quarry, for
   // stone, and a caravan hub, whose caravans go back to Millbrook (Issue-356).
   {
     id: "highcrag",
@@ -317,11 +347,11 @@ export const LOCATIONS: readonly Location[] = [
     ownFacilities: ["heroes-hall", "warehouse"],
     buildableFacilities: ["quarry", "caravan-hub"],
     recruits: [
-      { unitType: "miner", hallLevel: 1, cost: [{ material: "ore", amount: 30 }, { material: "timber", amount: 20 }] },
-      { unitType: "fighter", hallLevel: 1, cost: [{ material: "ore", amount: 40 }] },
+      { unitType: "miner", hallLevel: 1, cost: [{ material: "copper-ore", amount: 30 }, { material: "pine-logs", amount: 20 }] },
+      { unitType: "fighter", hallLevel: 1, cost: [{ material: "copper-ore", amount: 40 }] },
       // Found only here (Issue-356): the first thing that costs hide, which
       // only Millbrook's wolves and a skinner supply, so it comes by caravan.
-      { unitType: "knight", hallLevel: 1, cost: [{ material: "ore", amount: 50 }, { material: "hide", amount: 4 }] },
+      { unitType: "knight", hallLevel: 1, cost: [{ material: "copper-ore", amount: 50 }, { material: "hide", amount: 4 }] },
     ],
   },
 ];
@@ -370,6 +400,7 @@ export const SPRITE_SETS: Readonly<Record<UnitType, readonly string[]>> = {
   ranger: ["ranger-01"],
   wizard: ["wizard-01", "wizard-03"],
   priest: ["priest-02"],
+  blacksmith: ["blacksmith-01", "blacksmith-02"],
 };
 
 /**
@@ -400,6 +431,8 @@ export const SPRITE_SET_PRESENTATION: Readonly<Record<string, Presentation>> = {
   "priest-02": "either",
   "miner-01": "masculine",
   "lumberjack-02": "feminine",
+  "blacksmith-01": "masculine",
+  "blacksmith-02": "feminine",
 };
 
 /**
@@ -573,7 +606,13 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDefinition>> = {
  * standing is enough for a party, and a hit gathers nothing, so a fighter
  * costs a resource run nothing. A ranger stands at the back and shoots
  * whatever is closest, monsters before nodes like any unit, and a node when
- * nothing else is left (decision 0052).
+ * nothing else is left (decision 0052). A crafting trait is in the same list
+ * (decision 0070): the miner smelts at level 1 (Issue-490), which no battle
+ * reads. The blacksmith smelts and smiths at level 2 and carries no gathering
+ * trait (Issue-492): it has a villager's body and a villager's actions, so it
+ * fights as one and fells a tree as fast, and brings home nothing a villager
+ * would, which is what keeps the hero who crafts from being the better
+ * recruit.
  */
 export const UNIT_PROFILES: Readonly<Partial<Record<UnitType, CombatProfile>>> = {
   villager: {
@@ -583,13 +622,18 @@ export const UNIT_PROFILES: Readonly<Partial<Record<UnitType, CombatProfile>>> =
   },
   miner: {
     homeLine: "near",
-    stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "mining", level: 2 }] },
+    stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "mining", level: 2 }, { trait: "smelting", level: 1 }] },
     actions: ["mine", "chop", "strike", "move-up"],
   },
   lumberjack: {
     homeLine: "near",
     stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "woodcutting", level: 2 }] },
     actions: ["chop", "mine", "strike", "move-up"],
+  },
+  blacksmith: {
+    homeLine: "near",
+    stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "smelting", level: 2 }, { trait: "smithing", level: 2 }] },
+    actions: ["strike", "chop", "mine", "move-up"],
   },
   fighter: {
     homeLine: "front",
@@ -655,7 +699,7 @@ export const MONSTERS: Readonly<Record<MonsterType, MonsterProfile>> = {
  * row for each level of the drop's trait (decision 0058). A staple drops
  * always, within a range, so that each step of the first progression is
  * still paid by one run of the job before it at its worst roll (decision
- * 0031): 30 timber a tree and 20 ore a vein at level 1, a villager's, as
+ * 0031): 30 pine logs a tree and 20 copper ore a vein at level 1, a villager's, as
  * under decision 0051.
  */
 export const RESOURCE_NODES: Readonly<Record<ResourceType, ResourceNodeProfile>> = {
@@ -665,18 +709,18 @@ export const RESOURCE_NODES: Readonly<Record<ResourceType, ResourceNodeProfile>>
     health: 40,
     xp: 3,
     drops: [{
-      material: "timber",
+      material: "pine-logs",
       trait: "woodcutting",
       levels: [{ chancePercent: 100, min: 30, max: 36 }, { chancePercent: 100, min: 42, max: 50 }],
     }],
   },
   "ore-vein": {
-    name: "Ore vein",
+    name: "Copper vein",
     homeLine: "front",
     health: 40,
     xp: 3,
     drops: [{
-      material: "ore",
+      material: "copper-ore",
       trait: "mining",
       levels: [{ chancePercent: 100, min: 20, max: 24 }, { chancePercent: 100, min: 28, max: 32 }],
     }],
@@ -761,7 +805,7 @@ export const BEAT = { kind: "beat", lengthMs: 3000 } as const satisfies Stage;
  * brings home is what its enemies drop for the traits the party carries
  * (decision 0058). Each job's bonus XP is what brings its XP, with the
  * enemies that always appear, to what decision 0030 gave it: 5, 15, 20, 15
- * and 25; the lumber camp's job and Highcrag's, written since, give the ore
+ * and 25; the lumber camp's job and Highcrag's, written since, give the copper ore
  * job's 15, and the caravan hub's scouting job the wolves job's first 20.
  * Every job converted to decision 0069's shape kept its bonus, so a job that
  * gained an enemy gained that enemy's XP: the wolves job's four wolves bring
@@ -794,7 +838,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
   "pick-up-sticks": {
     id: "pick-up-sticks",
     name: "Pick up sticks",
-    description: "One old tree by the village green needs felling. Bring a hero who can cut wood and the timber is yours.",
+    description: "One old tree by the village green needs felling. Bring a hero who can cut wood and the logs are yours.",
     location: "millbrook",
     stages: [
       { kind: "gather", opponents: [{ type: "tree", count: 1 }, { type: "wolf", count: 1, chancePercent: 10 }], timeLimitMs: 60_000 },
@@ -808,7 +852,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
   // worst roll still pays for the mine (decision 0031).
   "timber-from-the-near-woods": {
     id: "timber-from-the-near-woods",
-    name: "Timber from the near woods",
+    name: "Pine logs from the near woods",
     description: "Two trees in the near woods are marked for felling. Bring the wood home; a wolf has been seen on the path.",
     location: "millbrook",
     stages: [
@@ -846,11 +890,11 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     bonusXp: 10,
   },
   // The mine's first job, which pays for a fighter (decision 0031). It
-  // mirrors the timber job, a vein, a beat, a vein, a beat and the wolf since
+  // mirrors the pine logs job, a vein, a beat, a vein, a beat and the wolf since
   // Issue-475; a lone villager completes it on every seed tried.
   "ore-from-the-hill": {
     id: "ore-from-the-hill",
-    name: "Ore from the hill",
+    name: "Copper ore from the hill",
     description: "Two veins show at the mine's mouth. Dig them out; a wolf dens in the old workings.",
     location: "millbrook",
     facility: "mine",
@@ -895,7 +939,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
   // two wolves come on one run in four, and then a lone villager, lumberjack,
   // miner or ranger always falls and a lone fighter on about half; a fighter
   // beside the cutter makes it safe. It brings
-  // home clearly more timber than the board's timber job, 90 to 144 for
+  // home clearly more pine logs than the board's pine logs job, 90 to 144 for
   // villagers and 126 to 200 for a lumberjack, which a level-1 warehouse
   // cannot hold (`JOB_WAREHOUSE_LEVEL`). Its XP is 15 at its least roll, as
   // the mine's first job, and 28 at its largest. The description names
@@ -972,11 +1016,11 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
   // job on another hill, its stages since Issue-475 a vein, a beat, a vein, a
   // beat and a wolf, for the parties Highcrag
   // can field. A lone miner completes it on every seed tried, with no death,
-  // and brings home 56 to 64 ore, which pays for a fighter at its worst roll;
-  // a fighter alone comes through it with no ore, having no trait to mine by.
+  // and brings home 56 to 64 copper ore, which pays for a fighter at its worst roll;
+  // a fighter alone comes through it with no copper ore, having no trait to mine by.
   "ore-from-the-crag": {
     id: "ore-from-the-crag",
-    name: "Ore from the crag",
+    name: "Copper ore from the crag",
     description: "Two veins run bare along the crag below the fort. Dig them out; a wolf comes down off the scree at dusk.",
     location: "highcrag",
     stages: [
@@ -1070,7 +1114,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     bonusXp: 8,
   },
   // The lumber camp's second level's job (Issue-357): four trees, and bandits
-  // come for the timber, who strike the weakest hero first; since Issue-475
+  // come for the pine logs, who strike the weakest hero first; since Issue-475
   // two trees and a bandit, a beat, and two trees with a bandit and a wolf.
   // Every lone hero Millbrook recruits falls, a lumberjack with a fighter
   // completes it and loses one on some runs, and a third hero makes it safe.
@@ -1078,7 +1122,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
   "the-old-growth-stand": {
     id: "the-old-growth-stand",
     name: "The old-growth stand",
-    description: "The camp's new saw pit can take the old-growth timber at last: four great trees past the deep woods. Bandits have been selling that wood in the valley, and they will not give it up.",
+    description: "The camp's new saw pit can take the old-growth pines at last: four great trees past the deep woods. Bandits have been selling that wood in the valley, and they will not give it up.",
     location: "millbrook",
     facility: "lumber-camp",
     facilityLevel: 2,
@@ -1098,19 +1142,19 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
  * the owner accepted that for, and the warehouse level whose cap holds it at
  * the best row of its drop. Every other job, and every other resource of a
  * job named here, fits level 1, and the content's test holds each to that.
- * The lumber camp's job is the first, for its timber (the owner, 2026-11-23,
- * Issue-291; decision 0058, its fourth amendment): the board's timber job
+ * The lumber camp's job is the first, for its pine logs (the owner, 2026-11-23,
+ * Issue-291; decision 0058, its fourth amendment): the board's pine logs job
  * already reaches a level-1 warehouse's 100 at a lumberjack's best roll, so a
- * job with clearly more timber passes it. A level-1 warehouse loses what it
+ * job with clearly more pine logs passes it. A level-1 warehouse loses what it
  * cannot hold, the result says how much, and the job is what makes the second
  * level worth building. The second levels' jobs are the next (Issue-357): a
  * camp that has built a level with stone has the warehouse's second level
  * already, since its caravan hub needs it.
  */
 export const JOB_WAREHOUSE_LEVEL: Readonly<Partial<Record<JobId, { readonly material: Material; readonly level: number }>>> = {
-  "lumber-from-the-deep-woods": { material: "timber", level: 2 },
-  "the-deep-seam": { material: "ore", level: 2 },
-  "the-old-growth-stand": { material: "timber", level: 2 },
+  "lumber-from-the-deep-woods": { material: "pine-logs", level: 2 },
+  "the-deep-seam": { material: "copper-ore", level: 2 },
+  "the-old-growth-stand": { material: "pine-logs", level: 2 },
 };
 
 /** The job with this id, or undefined for an id this version's content does not know, as an adventure of another version may carry. */

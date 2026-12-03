@@ -116,7 +116,7 @@ describe("an unlock a run earned", () => {
     // The camp it opens has no item, and is level 1 with no heroes until something changes it.
     expect(await repo.camps(p)).toEqual([
       expect.objectContaining({ location: home, stored: true }),
-      { location: highcrag.id, hallLevel: 1, warehouseLevel: 1, activeHeroes: 0, livingHeroes: 0, holdings: [], facilities: {}, stored: false },
+      { location: highcrag.id, hallLevel: 1, warehouseLevel: 1, activeHeroes: 0, livingHeroes: 0, holdings: [], unfolded: [], facilities: {}, stored: false },
     ]);
     // Another player holds nothing of it.
     expect(await repo.unlocks(player())).toEqual([]);
@@ -282,7 +282,7 @@ describe("the player's camps", () => {
     const p = player();
     expect(await repo.camps(p)).toEqual([expect.objectContaining({ location: home, stored: false })]);
     // Stock at Highcrag, which no verb could have put there, makes no camp of it.
-    await repo.setBalance(p, highcrag.id, "ore", 50);
+    await repo.setBalance(p, highcrag.id, "copper-ore", 50);
     expect((await repo.camps(p)).map((c) => c.location)).toEqual([home]);
   });
 
@@ -294,7 +294,7 @@ describe("the player's camps", () => {
 });
 
 /** Enough of everything a fighter, a knight and a warehouse's second level cost. */
-const PLENTY = { ore: 100, timber: 100, hide: 10 } as const;
+const PLENTY = { "copper-ore": 100, "pine-logs": 100, hide: 10 } as const;
 
 /**
  * A repository whose read says the player holds every unlock, as no read can
@@ -339,6 +339,14 @@ describe("a location the player has not unlocked", () => {
     },
   ] as const;
 
+  /**
+   * craftRecipe names a location too, and is not walked with the verbs above:
+   * Highcrag builds no forge, so no craft there passes every other rule. Its
+   * refusals at a location the player has not unlocked, by its read and by its
+   * transaction, are craft.test.ts's.
+   */
+  const TESTED_ELSEWHERE = ["craftRecipe"];
+
   /** A player with a miner and stock at the location, put past the verbs, and no unlock. */
   async function camped(at: string): Promise<string> {
     const p = player();
@@ -354,7 +362,7 @@ describe("a location the player has not unlocked", () => {
     expect((await repo.heroes(p)).map((h) => h.adventureId)).toEqual([null]);
   }
 
-  it("is refused by every mutation whose input names a location, read off the schema: the verbs below are all of them", () => {
+  it("is refused by every mutation whose input names a location, read off the schema: the verbs below and the craft are all of them", () => {
     const takesLocation = (field: { args: readonly { type: GraphQLInputType }[] }) =>
       field.args.some((arg) => {
         const input = getNamedType(arg.type);
@@ -362,7 +370,7 @@ describe("a location the player has not unlocked", () => {
       });
     const mutations = Object.values(must(schema.getMutationType(), "the mutation type").getFields()).filter(takesLocation).map((field) => field.name);
     expect(mutations.length).toBeGreaterThan(0);
-    expect(VERBS.map((verb) => verb.mutation).sort()).toEqual(mutations.sort());
+    expect([...VERBS.map((verb) => verb.mutation), ...TESTED_ELSEWHERE].sort()).toEqual(mutations.sort());
   });
 
   for (const verb of VERBS) {
@@ -480,11 +488,11 @@ describe("Highcrag", () => {
     expect(await balances(repo, p, highcrag.id)).toEqual(afterFirst);
   });
 
-  it("posts its board job to a miner recruited there, and credits the ore to Highcrag's own warehouse", async () => {
+  it("posts its board job to a miner recruited there, and credits the copper ore to Highcrag's own warehouse", async () => {
     const p = await arrived(PLENTY);
-    await stock(repo, p, home, { ore: 7 });
+    await stock(repo, p, home, { "copper-ore": 7 });
     const miner = await recruitHero(repo, p, highcrag.id, "miner", randomUUID());
-    const before = must((await balances(repo, p, highcrag.id))["ore"], "the ore left after the recruit");
+    const before = must((await balances(repo, p, highcrag.id))["copper-ore"], "the copper ore left after the recruit");
     // A seed the engine's own test of the job plays, so the run is one it holds: a lone miner completes it.
     const started = await startAdventure(repo, p, version, randomUUID(), highcrag.id, crag.id, [miner.id], undefined, undefined, () => "seed-0");
     expect(started).toMatchObject({ location: highcrag.id, jobId: crag.id, status: "OPEN" });
@@ -492,21 +500,21 @@ describe("Highcrag", () => {
     expect(expected.outcome).toBe("complete");
 
     const settled = await submitAdventure(repo, new MemoryTimelines(), p, version, started.adventureId, []);
-    const ore = must(expected.rewards.find((r) => r.material === "ore"), "the ore").amount;
+    const ore = must(expected.rewards.find((r) => r.material === "copper-ore"), "the copper ore").amount;
     // A level-1 warehouse holds 100 of each, so what the cap turns away is said, and the rest is credited there.
-    const credited = must(settled.result?.credited.find((r) => r.material === "ore"), "the ore credited").amount;
-    expect(credited + (settled.result?.lost.find((r) => r.material === "ore")?.amount ?? 0)).toBe(ore);
-    expect((await balances(repo, p, highcrag.id))["ore"]).toBe(before + credited);
-    expect(await balances(repo, p, home)).toEqual({ ore: 7 });
+    const credited = must(settled.result?.credited.find((r) => r.material === "copper-ore"), "the copper ore credited").amount;
+    expect(credited + (settled.result?.lost.find((r) => r.material === "copper-ore")?.amount ?? 0)).toBe(ore);
+    expect((await balances(repo, p, highcrag.id))["copper-ore"]).toBe(before + credited);
+    expect(await balances(repo, p, home)).toEqual({ "copper-ore": 7 });
     // A job of another location is not started from Highcrag's camp.
     expect(await refusal(startAdventure(repo, p, version, randomUUID(), highcrag.id, "wolves-on-the-mill-road", [miner.id]))).toMatchObject(BAD_USER_INPUT);
   });
 
   it("builds a level of a facility every camp has, from Highcrag's own stock", async () => {
-    const p = await arrived({ timber: 80, ore: 40 });
+    const p = await arrived({ "pine-logs": 80, "copper-ore": 40 });
     const camp = await buildFacility(repo, p, highcrag.id, "warehouse", 2);
     expect(camp).toMatchObject({ location: highcrag.id, warehouseLevel: 2, hallLevel: 1, stored: true });
-    expect(await balances(repo, p, highcrag.id)).toEqual({ timber: 0, ore: 0 });
+    expect(await balances(repo, p, highcrag.id)).toEqual({ "pine-logs": 0, "copper-ore": 0 });
     expect(await repo.camp(p, home)).toMatchObject({ warehouseLevel: 1, stored: false });
   });
 });

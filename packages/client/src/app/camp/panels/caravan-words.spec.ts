@@ -10,8 +10,8 @@ const millbrook: CampView = { ...CARAVAN_ORIGIN, holdings: [...CARAVAN_ORIGIN.ho
 const caravan: NonNullable<AdventureView['caravan']> = {
   destination: 'highcrag',
   cargo: [
-    { material: 'timber', amount: 60 },
-    { material: 'ore', amount: 40 },
+    { material: 'pine-logs', amount: 60 },
+    { material: 'copper-ore', amount: 40 },
   ],
   staying: ['h1', 'h2'],
   riders: [],
@@ -30,8 +30,8 @@ const nameOf = (id: string) => names[id] ?? id;
 describe('caravan words', () => {
   it("offers each resource the camp holds, beside its balance and the destination's room for it, and not one the engine does not know", () => {
     expect(cargoLines(millbrook, highcrag)).toEqual([
-      { material: 'timber', balance: 90, room: 100 },
-      { material: 'ore', balance: 40, room: 30 },
+      { material: 'pine-logs', balance: 90, room: 100 },
+      { material: 'copper-ore', balance: 40, room: 30 },
     ]);
   });
 
@@ -50,13 +50,16 @@ describe('caravan words', () => {
   });
 
   it('departs a cargo within the balance and the cart, with no more staying than the hall has room for, and a cargo over the room, which the result accounts for', () => {
-    expect(caravanReason(millbrook, highcrag, [{ material: 'timber', amount: 60 }, { material: 'ore', amount: 40 }], 2)).toBeNull();
+    expect(caravanReason(millbrook, highcrag, [{ material: 'pine-logs', amount: 60 }, { material: 'copper-ore', amount: 40 }], 2)).toBeNull();
     expect(caravanReason(millbrook, highcrag, [], 0)).toBeNull();
   });
 
   it('says why a cargo or who stays cannot depart, in the order the hub refuses them', () => {
-    expect(caravanReason(millbrook, highcrag, [{ material: 'ore', amount: 41 }], 0)).toBe('Millbrook holds only 40 ore.');
-    expect(caravanReason(millbrook, highcrag, [{ material: 'timber', amount: 70 }, { material: 'ore', amount: 31 }], 0)).toBe('The cart carries 100 in all.');
+    expect(caravanReason(millbrook, highcrag, [{ material: 'copper-ore', amount: 41 }], 0)).toBe('Millbrook holds only 40 copper ore.');
+    // One of a resource is named as one (Issue-502).
+    const lastLog: CampView = { ...millbrook, holdings: [{ material: 'pine-logs', balance: 1 }] };
+    expect(caravanReason(lastLog, highcrag, [{ material: 'pine-logs', amount: 2 }], 0)).toBe('Millbrook holds only 1 pine log.');
+    expect(caravanReason(millbrook, highcrag, [{ material: 'pine-logs', amount: 70 }, { material: 'copper-ore', amount: 31 }], 0)).toBe('The cart carries 100 in all.');
     expect(caravanReason(millbrook, highcrag, [], 3)).toBe("Highcrag's heroes hall has room for 2 more.");
   });
 
@@ -68,28 +71,33 @@ describe('caravan words', () => {
     expect(timber?.up.map((s) => [s.label, s.to, s.disabled])).toEqual([['+1', 1, false], ['+10', 10, false], ['+100', 90, false]]);
     expect(ore?.up.map((s) => s.to)).toEqual([1, 10, 40]);
 
-    // 70 timber leaves the cart room for 30 more: ore steps up to 30, though the camp holds 40.
-    const [loaded, rest] = cargoRows(lines, new Map<Material, number>([['timber', 70]]), 100);
+    // 70 pine logs leaves the cart room for 30 more: copper ore steps up to 30, though the camp holds 40.
+    const [loaded, rest] = cargoRows(lines, new Map<Material, number>([['pine-logs', 70]]), 100);
     expect(loaded?.down.map((s) => s.to)).toEqual([0, 60, 69]);
     expect(loaded?.up.map((s) => s.to)).toEqual([71, 80, 90]);
     expect(rest?.up.map((s) => s.to)).toEqual([1, 10, 30]);
 
     // A full cart steps nothing up, and every resource can still come down.
-    const full = cargoRows(lines, new Map<Material, number>([['timber', 60], ['ore', 40]]), 100);
+    const full = cargoRows(lines, new Map<Material, number>([['pine-logs', 60], ['copper-ore', 40]]), 100);
     expect(full.flatMap((row) => row.up.map((s) => s.disabled))).toEqual([true, true, true, true, true, true]);
     expect(full.flatMap((row) => row.down.map((s) => s.disabled))).toEqual([false, false, false, false, false, false]);
   });
 
   it('says what became of the cargo for each way a caravan ends (decision 0059)', () => {
     // Arrived, cart standing: delivered up to the cap, the rest lost and said.
-    expect(cargoWords(caravan, result('complete', [{ material: 'timber', amount: 60 }, { material: 'ore', amount: 30 }], [{ material: 'timber', amount: 0 }, { material: 'ore', amount: 10 }]), 'Millbrook', 'Highcrag')).toEqual([
-      'Delivered to Highcrag: 60 timber and 30 ore.',
-      "10 ore lost: Highcrag's warehouse was full.",
+    expect(cargoWords(caravan, result('complete', [{ material: 'pine-logs', amount: 60 }, { material: 'copper-ore', amount: 30 }], [{ material: 'pine-logs', amount: 0 }, { material: 'copper-ore', amount: 10 }]), 'Millbrook', 'Highcrag')).toEqual([
+      'Delivered to Highcrag: 60 pine logs and 30 copper ore.',
+      "10 copper ore lost: Highcrag's warehouse was full.",
     ]);
     // A warehouse with no room for any of it took nothing, and the cart still arrived.
-    expect(cargoWords(caravan, result('complete', [], [{ material: 'timber', amount: 60 }, { material: 'ore', amount: 40 }]), 'Millbrook', 'Highcrag')).toEqual([
-      "60 timber lost: Highcrag's warehouse was full.",
-      "40 ore lost: Highcrag's warehouse was full.",
+    expect(cargoWords(caravan, result('complete', [], [{ material: 'pine-logs', amount: 60 }, { material: 'copper-ore', amount: 40 }]), 'Millbrook', 'Highcrag')).toEqual([
+      "60 pine logs lost: Highcrag's warehouse was full.",
+      "40 copper ore lost: Highcrag's warehouse was full.",
+    ]);
+    // One of a resource is named as one (Issue-502).
+    expect(cargoWords(caravan, result('complete', [{ material: 'pine-logs', amount: 1 }], [{ material: 'pine-logs', amount: 1 }]), 'Millbrook', 'Highcrag')).toEqual([
+      'Delivered to Highcrag: 1 pine log.',
+      "1 pine log lost: Highcrag's warehouse was full.",
     ]);
     // Arrived, cart broken: nothing delivered and nothing turned away.
     expect(cargoWords(caravan, result('complete'), 'Millbrook', 'Highcrag')).toEqual(['The cart broke on the road, and its cargo was lost.']);

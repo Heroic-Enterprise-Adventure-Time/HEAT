@@ -40,7 +40,7 @@ describe("recruitHero: the free villager", () => {
     expect(await repo.camp(p, at)).toMatchObject({ activeHeroes: 1, livingHeroes: 1, hallLevel: 1, stored: true });
   });
 
-  it("charges for a second villager while a hero is alive, and refuses it without the timber", async () => {
+  it("charges for a second villager while a hero is alive, and refuses it without the pine logs", async () => {
     const p = player();
     await recruitHero(repo, p, at, "villager", randomUUID());
     expect(await refusal(recruitHero(repo, p, at, "villager", randomUUID()))).toBeInstanceOf(InsufficientResources);
@@ -60,7 +60,7 @@ describe("recruitHero: the free villager", () => {
     const p = player();
     const requestId = randomUUID();
     await recruitHero(repo, p, at, "villager", requestId);
-    // A fighter has no ore here, and the refusal is still the reuse, not the price.
+    // A fighter has no copper ore here, and the refusal is still the reuse, not the price.
     expect(await refusal(recruitHero(repo, p, at, "fighter", requestId))).toMatchObject(BAD_USER_INPUT);
     expect(await repo.camp(p, at)).toMatchObject({ activeHeroes: 1, livingHeroes: 1 });
   });
@@ -118,7 +118,7 @@ describe("recruitHero: the free villager", () => {
     expect((await repo.heroes(p)).length).toBe(1);
   });
 
-  it("refuses a fighter with no ore and an unknown unit type", async () => {
+  it("refuses a fighter with no copper ore and an unknown unit type", async () => {
     const p = player();
     expect(await refusal(recruitHero(repo, p, at, "fighter", randomUUID()))).toBeInstanceOf(InsufficientResources);
     expect(await refusal(recruitHero(repo, p, at, "dragon", randomUUID()))).toMatchObject(BAD_USER_INPUT);
@@ -142,63 +142,63 @@ async function ledgerDelta(p: string, heroId: string, material: string): Promise
 const byMaterial = (holdings: { material: string; balance: number }[]) => sortBy(holdings, ["material"]);
 
 describe("recruitHero: paid", () => {
-  it("recruits a villager for 20 timber while a hero is alive, with one debit and one ledger entry", async () => {
+  it("recruits a villager for 20 pine logs while a hero is alive, with one debit and one ledger entry", async () => {
     const p = player();
-    await putPaidCamp(p, 1, { timber: 35 });
+    await putPaidCamp(p, 1, { "pine-logs": 35 });
     const requestId = randomUUID();
     const hero = await recruitHero(repo, p, at, "villager", requestId);
     expect(hero).toMatchObject({ id: requestId, unitType: "villager", status: "ALIVE" });
-    expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: 15 }]);
-    expect(await ledgerDelta(p, requestId, "timber")).toBe(-20);
+    expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: 15 }]);
+    expect(await ledgerDelta(p, requestId, "pine-logs")).toBe(-20);
     expect(await repo.camp(p, at)).toMatchObject({ activeHeroes: 2, livingHeroes: 2 });
   });
 
-  it("recruits a fighter for 40 ore, put into the holdings directly since no job yields ore yet", async () => {
+  it("recruits a fighter for 40 copper ore, put into the holdings directly since no job yields copper ore yet", async () => {
     const p = player();
-    await putPaidCamp(p, 1, { ore: 40, timber: 10 });
+    await putPaidCamp(p, 1, { "copper-ore": 40, "pine-logs": 10 });
     const requestId = randomUUID();
     const hero = await recruitHero(repo, p, at, "fighter", requestId);
     expect(hero.unitType).toBe("fighter");
     expect(SPRITE_SETS.fighter).toContain(hero.spriteSet);
     expect(byMaterial(await repo.holdings(p, at))).toEqual([
-      { material: "ore", balance: 0 },
-      { material: "timber", balance: 10 },
+      { material: "copper-ore", balance: 0 },
+      { material: "pine-logs", balance: 10 },
     ]);
-    expect(await ledgerDelta(p, requestId, "ore")).toBe(-40);
-    expect(await ledgerDelta(p, requestId, "timber")).toBeUndefined();
+    expect(await ledgerDelta(p, requestId, "copper-ore")).toBe(-40);
+    expect(await ledgerDelta(p, requestId, "pine-logs")).toBeUndefined();
     expect(await repo.camp(p, at)).toMatchObject({ activeHeroes: 2, livingHeroes: 2 });
   });
 
-  it("recruits a lumberjack for 40 timber, drawn from its own sprite set, at hall level 1 (Issue-287)", async () => {
+  it("recruits a lumberjack for 40 pine logs, drawn from its own sprite set, at hall level 1 (Issue-287)", async () => {
     const p = player();
-    await putPaidCamp(p, 1, { timber: 45 });
+    await putPaidCamp(p, 1, { "pine-logs": 45 });
     const requestId = randomUUID();
     const hero = await recruitHero(repo, p, at, "lumberjack", requestId);
     expect(hero).toMatchObject({ id: requestId, unitType: "lumberjack", status: "ALIVE" });
     expect(SPRITE_SETS.lumberjack).toContain(hero.spriteSet);
     expect(heroNames(SPRITE_SET_PRESENTATION[hero.spriteSet] ?? "either")).toContain(hero.name);
-    expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: 5 }]);
-    expect(await ledgerDelta(p, requestId, "timber")).toBe(-40);
+    expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: 5 }]);
+    expect(await ledgerDelta(p, requestId, "pine-logs")).toBe(-40);
     expect(await repo.camp(p, at)).toMatchObject({ activeHeroes: 2, livingHeroes: 2 });
   });
 
-  it("recruits a miner for 30 ore and 20 timber, one ledger entry per material, and says what is short without both (Issue-287)", async () => {
+  it("recruits a miner for 30 copper ore and 20 pine logs, one ledger entry per material, and says what is short without both (Issue-287)", async () => {
     const p = player();
-    await putPaidCamp(p, 1, { ore: 30, timber: 10 });
+    await putPaidCamp(p, 1, { "copper-ore": 30, "pine-logs": 10 });
     const refused = await refusal(recruitHero(repo, p, at, "miner", randomUUID()));
     expect(refused).toBeInstanceOf(InsufficientResources);
-    expect(refused).toMatchObject({ short: [{ material: "timber", amount: 20, balance: 10 }] });
-    await repo.setBalance(p, at, "timber", 25);
+    expect(refused).toMatchObject({ short: [{ material: "pine-logs", amount: 20, balance: 10 }] });
+    await repo.setBalance(p, at, "pine-logs", 25);
     const requestId = randomUUID();
     const hero = await recruitHero(repo, p, at, "miner", requestId);
     expect(hero).toMatchObject({ id: requestId, unitType: "miner", status: "ALIVE" });
     expect(SPRITE_SETS.miner).toContain(hero.spriteSet);
     expect(byMaterial(await repo.holdings(p, at))).toEqual([
-      { material: "ore", balance: 0 },
-      { material: "timber", balance: 5 },
+      { material: "copper-ore", balance: 0 },
+      { material: "pine-logs", balance: 5 },
     ]);
-    expect(await ledgerDelta(p, requestId, "ore")).toBe(-30);
-    expect(await ledgerDelta(p, requestId, "timber")).toBe(-20);
+    expect(await ledgerDelta(p, requestId, "copper-ore")).toBe(-30);
+    expect(await ledgerDelta(p, requestId, "pine-logs")).toBe(-20);
     expect(await repo.camp(p, at)).toMatchObject({ activeHeroes: 2, livingHeroes: 2 });
   });
 
@@ -206,10 +206,10 @@ describe("recruitHero: paid", () => {
     const p = player();
     const refused = await refusal(recruitHero(repo, p, at, "fighter", randomUUID()));
     expect(refused).toBeInstanceOf(InsufficientResources);
-    expect(refused).toMatchObject({ short: [{ material: "ore", amount: 40, balance: 0 }] });
-    await putPaidCamp(p, 0, { ore: 40 });
+    expect(refused).toMatchObject({ short: [{ material: "copper-ore", amount: 40, balance: 0 }] });
+    await putPaidCamp(p, 0, { "copper-ore": 40 });
     await recruitHero(repo, p, at, "fighter", randomUUID());
-    expect(await repo.holdings(p, at)).toEqual([{ material: "ore", balance: 0 }]);
+    expect(await repo.holdings(p, at)).toEqual([{ material: "copper-ore", balance: 0 }]);
   });
 
   it("refuses a unit type the hall is too low for with the level it needs, before the price, and debits nothing", async () => {
@@ -227,46 +227,46 @@ describe("recruitHero: paid", () => {
 
   it("says what is short when the camp cannot pay, and debits nothing", async () => {
     const p = player();
-    await putPaidCamp(p, 1, { timber: 19 });
+    await putPaidCamp(p, 1, { "pine-logs": 19 });
     const refused = await refusal(recruitHero(repo, p, at, "villager", randomUUID()));
     expect(refused).toBeInstanceOf(InsufficientResources);
-    expect(refused).toMatchObject({ short: [{ material: "timber", amount: 20, balance: 19 }] });
-    expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: 19 }]);
+    expect(refused).toMatchObject({ short: [{ material: "pine-logs", amount: 20, balance: 19 }] });
+    expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: 19 }]);
     expect(await repo.heroes(p)).toEqual([]);
   });
 
   it("debits once for three concurrent repeats of one paid request", async () => {
     const p = player();
-    await putPaidCamp(p, 1, { timber: 60 });
+    await putPaidCamp(p, 1, { "pine-logs": 60 });
     const requestId = randomUUID();
     const results = await Promise.all([1, 2, 3].map(() => recruitHero(repo, p, at, "villager", requestId)));
     expect(new Set(results.map((h) => h.id))).toEqual(new Set([requestId]));
-    expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: 40 }]);
+    expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: 40 }]);
     expect(await repo.camp(p, at)).toMatchObject({ activeHeroes: 2, livingHeroes: 2 });
   });
 
   it("gives the last slot to one of two concurrent paid recruits, and tells the other the hall is full", async () => {
     for (let round = 0; round < 5; round++) {
       const p = player();
-      await putPaidCamp(p, 3, { timber: 100 });
+      await putPaidCamp(p, 3, { "pine-logs": 100 });
       const results = await Promise.allSettled([1, 2].map(() => recruitHero(repo, p, at, "villager", randomUUID())));
       expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
       const lost = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
       expect(must(lost, "the refused recruit").reason).toBeInstanceOf(HallFull);
-      expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: 80 }]);
+      expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: 80 }]);
       expect(await repo.camp(p, at)).toMatchObject({ activeHeroes: 4, livingHeroes: 4 });
     }
   });
 
-  it("pays for one of two concurrent recruits with timber for one, and tells the other what is short", async () => {
+  it("pays for one of two concurrent recruits with pine logs for one, and tells the other what is short", async () => {
     for (let round = 0; round < 5; round++) {
       const p = player();
-      await putPaidCamp(p, 1, { timber: 30 });
+      await putPaidCamp(p, 1, { "pine-logs": 30 });
       const results = await Promise.allSettled([1, 2].map(() => recruitHero(repo, p, at, "villager", randomUUID())));
       expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
       const lost = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
       expect(must(lost, "the refused recruit").reason).toBeInstanceOf(InsufficientResources);
-      expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: 10 }]);
+      expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: 10 }]);
       expect(await repo.camp(p, at)).toMatchObject({ activeHeroes: 2, livingHeroes: 2 });
     }
   });
@@ -277,19 +277,19 @@ describe("recruitHero: paid", () => {
 
   /**
    * A paid recruit with another request's recruit placed by `place`, at a camp
-   * with the given living heroes and timber: wherever the other commits first,
+   * with the given living heroes and pine logs: wherever the other commits first,
    * this one is told `rule`, and the camp is left as the one recruit left it.
    */
-  function lostRecruit(living: number, timber: number, rule: typeof HallFull | typeof InsufficientResources, place: Place): Promise<number> {
+  function lostRecruit(living: number, pineLogs: number, rule: typeof HallFull | typeof InsufficientResources, place: Place): Promise<number> {
     return everyInterleaving(async (k) => {
       const p = player();
-      await putPaidCamp(p, living, { timber });
+      await putPaidCamp(p, living, { "pine-logs": pineLogs });
       const late = place(k, () => recruitHero(repo, p, at, "villager", randomUUID()));
       const lost = await refusal(recruitHero(late.repo, p, at, "villager", randomUUID()));
       if (!late.ran()) return false;
       expect(lost).toBeInstanceOf(rule);
       expect(await repo.heroes(p)).toHaveLength(1);
-      expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: timber - 20 }]);
+      expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: pineLogs - 20 }]);
       expect(await repo.camp(p, at)).toMatchObject({ activeHeroes: living + 1, livingHeroes: living + 1 });
       return true;
     });
@@ -300,7 +300,7 @@ describe("recruitHero: paid", () => {
     expect(await lostRecruit(3, 100, HallFull, before)).toBe(4);
   });
 
-  it("tells a recruit what is short wherever another request's recruit spends the timber first (Issue-261)", async () => {
+  it("tells a recruit what is short wherever another request's recruit spends the pine logs first (Issue-261)", async () => {
     expect(await lostRecruit(1, 30, InsufficientResources, before)).toBe(4);
   });
 
@@ -312,22 +312,22 @@ describe("recruitHero: paid", () => {
 
   it("holds the price in the transaction: a villager read as free is refused once a hero lives", async () => {
     const p = player();
-    await putPaidCamp(p, 0, { timber: 100 });
+    await putPaidCamp(p, 0, { "pine-logs": 100 });
     const stale = await repo.camp(p, at);
     await recruitHero(repo, p, at, "villager", randomUUID());
     await expect(repo.recruit(p, stale, 4, wren(), [], "none")).rejects.toBeInstanceOf(RecruitRefused);
-    expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: 100 }]);
+    expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: 100 }]);
   });
 
   it("holds the balance in the transaction, against holdings read before another debit", async () => {
     const p = player();
-    await putPaidCamp(p, 1, { timber: 20 });
+    await putPaidCamp(p, 1, { "pine-logs": 20 });
     await recruitHero(repo, p, at, "villager", randomUUID());
     const hero = wren();
     const camp = await repo.camp(p, at);
-    await expect(repo.recruit(p, camp, 4, hero, [{ material: "timber", amount: 20 }], "some")).rejects.toBeInstanceOf(InsufficientBalance);
-    expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: 0 }]);
-    expect(await ledgerDelta(p, hero.id, "timber")).toBeUndefined();
+    await expect(repo.recruit(p, camp, 4, hero, [{ material: "pine-logs", amount: 20 }], "some")).rejects.toBeInstanceOf(InsufficientBalance);
+    expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: 0 }]);
+    expect(await ledgerDelta(p, hero.id, "pine-logs")).toBeUndefined();
     expect(await repo.camp(p, at)).toMatchObject({ activeHeroes: 2, livingHeroes: 2 });
   });
 });
@@ -364,8 +364,8 @@ describe("recruitHero: a repeat that loses the race to the request it repeats (I
   });
 
   it("answers a paid villager with the hero, never the balance the hero it repeats has spent", async () => {
-    const runs = await race((p) => putPaidCamp(p, 1, { timber: 20 }), async (p) => {
-      expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: 0 }]);
+    const runs = await race((p) => putPaidCamp(p, 1, { "pine-logs": 20 }), async (p) => {
+      expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: 0 }]);
       expect(await repo.camp(p, at)).toMatchObject({ activeHeroes: 2, livingHeroes: 2 });
     });
     expect(runs).toBe(4);
@@ -373,8 +373,8 @@ describe("recruitHero: a repeat that loses the race to the request it repeats (I
 
   it("retries a recruit cancelled by the request it repeats, still committing, and answers its hero", async () => {
     const conflict = (k: number, winner: () => Promise<unknown>): Race => cancelled(repo, "recruit", new TransactionConflict("conflict"), k, winner);
-    const runs = await race((p) => putPaidCamp(p, 1, { timber: 20 }), async (p) => {
-      expect(await repo.holdings(p, at)).toEqual([{ material: "timber", balance: 0 }]);
+    const runs = await race((p) => putPaidCamp(p, 1, { "pine-logs": 20 }), async (p) => {
+      expect(await repo.holdings(p, at)).toEqual([{ material: "pine-logs", balance: 0 }]);
     }, conflict);
     // Before each of the next run's getHero, camp, heroes and recruit.
     expect(runs).toBe(4);

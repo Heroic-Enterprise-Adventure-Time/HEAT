@@ -97,6 +97,8 @@ export async function runMigrations(migrations: readonly Migration[], options: R
         client,
         tables,
         checkpoint: open === undefined ? undefined : entry?.checkpoint,
+        // A paused pass is the journal's last; a new one comes after every pass it holds.
+        pass: (entry?.passes.length ?? 0) + (open === undefined ? 1 : 0),
         count(scanned, changed) {
           const so = countsOf(migration.name);
           counts.set(migration.name, { scanned: so.scanned + scanned, changed: so.changed + changed });

@@ -24,6 +24,14 @@
       <h3>Jobs</h3>
       <heat-job-list [jobs]="jobs()" />
     }
+    @if (recipes().length > 0) {
+      <h3 id="recipes-title">Recipes</h3>
+      <ul class="recipes" aria-labelledby="recipes-title">
+        @for (recipe of recipes(); track recipe.id) {
+          <li><heat-recipe-craft [offer]="recipe" /></li>
+        }
+      </ul>
+    }
   }
   <heat-facility-build [kind]="facility.kind" />
 }

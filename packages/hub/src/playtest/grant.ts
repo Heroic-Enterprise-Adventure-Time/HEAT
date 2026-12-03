@@ -54,7 +54,7 @@ async function grantOnce(repo: Repository, playerId: string, locationId: string,
   for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt++) {
     const camp = await repo.camp(playerId, at.id);
     const balances = new Map(camp.holdings.map((h) => [h.material, h.balance]));
-    const credits = cappedCredits(wanted ?? fill(camp.warehouseLevel, balances), camp.warehouseLevel, balances);
+    const credits = cappedCredits(wanted ?? fill(camp.warehouseLevel, balances), camp);
     try {
       await repo.grant(playerId, camp, requestId, wanted, credits);
     } catch (e) {

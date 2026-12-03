@@ -18,7 +18,9 @@
   background: var(--surface-page);
 }
 
+/* Positioned, so that a mini game's controls stand over the scene, each placed against the stage (Issue-499). */
 .stage {
+  position: relative;
   overflow: hidden;
   background: var(--surface-stage);
 }

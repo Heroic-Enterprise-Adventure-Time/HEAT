@@ -79,6 +79,19 @@
   --action: var(--gold);
   --on-action-disabled: var(--ink-quiet);
 
+  /* The smelting gauge (Issue-491): its scale, the band the heat is kept in, plain and while the heat is inside it, the heat, see-through over the band, and its upper edge, and the meter of the play's time in the band. */
+  --gauge-track: var(--card-soft);
+  --gauge-band: var(--sage);
+  --gauge-band-met: var(--leaf);
+  --gauge-heat: color-mix(in srgb, var(--ember) 55%, transparent);
+  --gauge-heat-edge: var(--rust);
+  --gauge-share: var(--gold);
+
+  /* The smithing gauge (Issue-506), on the smelting gauge's track: the stretch near the mark, the mark, and the marker's line; a blow's pip is filled with the mark's or the stretch's. */
+  --gauge-near: var(--tan);
+  --gauge-mark: var(--leaf);
+  --gauge-marker: var(--rust);
+
   /* The scene's: a drop's digits, drawn by the art build and scripts/icon-set.mjs (docs/process/assets.md, rule 39). */
   --scene-glyph: var(--bone);
   --scene-glyph-outline: var(--soot);

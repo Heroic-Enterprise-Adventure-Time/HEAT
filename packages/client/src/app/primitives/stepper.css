@@ -1,0 +1,12 @@
+/* The steps down, the amount picked, the steps up. */
+.stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.amount {
+  min-width: 5rem;
+  text-align: center;
+}

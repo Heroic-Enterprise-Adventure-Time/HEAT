@@ -40,7 +40,7 @@
     "icon": {
       "file": "icon.png",
       "canvas": [32, 32],
-      "from": "the object's one rotation, the bow on the diagonal; the weapon's icon in the inventory, and not a frame of its swing"
+      "from": "the object's one rotation, the bow on the diagonal; not a frame of its swing"
     }
   },
   "animations": {

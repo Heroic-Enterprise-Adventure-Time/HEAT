@@ -46,6 +46,7 @@ h4 {
 .credits,
 .offers,
 .cargo,
+.recipes,
 .replays {
   list-style: none;
   padding: 0;
@@ -168,25 +169,25 @@ dd {
   font-size: var(--text-sm);
 }
 
-.cargo li {
+.cargo li,
+.recipes > li,
+.count {
   margin-bottom: var(--space-md);
 }
 
-/* A resource's stepper: the steps down, the amount picked, the steps up. */
-.stepper {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs);
-}
-
-.amount {
-  min-width: 5rem;
-  text-align: center;
+/* A recipe's heroes sit closer to its count than a party does to what follows it. */
+.crafters {
+  margin: var(--space-md) 0;
 }
 
 .detail {
   display: block;
   margin-top: var(--space-xs);
   font-size: var(--text-sm);
+}
+
+/* A button held down, a mini game's: a finger held on it neither scrolls the panel nor selects its label (Issue-491). */
+.hold {
+  touch-action: none;
+  user-select: none;
 }

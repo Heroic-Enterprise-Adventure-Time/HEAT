@@ -2,8 +2,8 @@
 // Writes a prop's sprite set, or a weapon's, from PixelLab's export of an
 // object, the still frame and its animations, and its provenance
 // (docs/process/assets.md, rules 30, 31 and 32 to 33). A weapon's record says
-// `"kind": "weapon"`: its still frame is `icon.png`, also its inventory icon,
-// and it names the `wielders` and the review pack it was picked from.
+// `"kind": "weapon"`: its still frame is `icon.png`, and it names the
+// `wielders` and the review pack it was picked from.
 //
 //   node scripts/prop-sprite-set.mjs --object <id> --out art/props/<set> --record <file> [--zip <file>]
 //
@@ -159,7 +159,7 @@ const provenance = {
     [weapon ? "icon" : "standing"]: {
       file: still,
       canvas: record.canvas,
-      from: weapon ? "the object's one rotation; also the weapon's icon in the inventory" : "the object's one rotation",
+      from: "the object's one rotation",
     },
   },
   animations,

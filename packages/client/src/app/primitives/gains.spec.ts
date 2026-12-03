@@ -13,7 +13,7 @@ import { COUNT_MS } from './count-up';
 import { type GainedHero, type GainedResource, Gains } from './gains';
 
 const TIMBER_AND_CLOTH: readonly GainedResource[] = [
-  { material: 'timber', amount: 60 },
+  { material: 'pine-logs', amount: 60 },
   { material: 'cloth', amount: 3 },
 ];
 /** Wat gains a level, Wren gains XP and no level, and Bram died. */
@@ -89,7 +89,7 @@ describe('Gains', () => {
   });
 
   it('gives a screen reader each whole gain in words from the start, and never the counting', async () => {
-    const heard = { resources: ['60 timber', '3 cloth'], heroes: ['Wat, fighter, level 2: +15 XP, level up', 'Wren, villager, level 1: +8 XP', 'Bram, knight, level 3: died'] };
+    const heard = { resources: ['60 pine logs', '3 cloth'], heroes: ['Wat, fighter, level 2: +15 XP, level up', 'Wren, villager, level 1: +8 XP', 'Bram, knight, level 3: died'] };
     const { run } = await renderGains();
     expect(wordsOf(pageItems('Resources'))).toEqual(heard.resources);
     expect(wordsOf(pageItems('Heroes'))).toEqual(heard.heroes);

@@ -27,9 +27,9 @@ import { CARAVAN, GOBLINS, haul, HIGHCRAG, LUMBER, named, ORE, party, played, RE
 
 /** The facilities that gain a second level, and what it costs. */
 const SECOND_LEVELS: readonly { readonly kind: FacilityKind; readonly cost: readonly { material: string; amount: number }[] }[] = [
-  { kind: "mine", cost: [{ material: "timber", amount: 100 }, { material: "stone", amount: 40 }] },
-  { kind: "lumber-camp", cost: [{ material: "timber", amount: 60 }, { material: "ore", amount: 40 }, { material: "stone", amount: 40 }] },
-  { kind: "caravan-hub", cost: [{ material: "timber", amount: 150 }, { material: "ore", amount: 80 }, { material: "stone", amount: 80 }] },
+  { kind: "mine", cost: [{ material: "pine-logs", amount: 100 }, { material: "stone", amount: 40 }] },
+  { kind: "lumber-camp", cost: [{ material: "pine-logs", amount: 60 }, { material: "copper-ore", amount: 40 }, { material: "stone", amount: 40 }] },
+  { kind: "caravan-hub", cost: [{ material: "pine-logs", amount: 150 }, { material: "copper-ore", amount: 80 }, { material: "stone", amount: 80 }] },
 ];
 
 describe("the second levels", () => {
@@ -46,9 +46,9 @@ describe("the second levels", () => {
   }
 
   it("leaves the first levels' costs as they were", () => {
-    expect(nextLevel("mine", 0)?.cost).toEqual([{ material: "timber", amount: 60 }, { material: "cloth", amount: 3 }]);
-    expect(nextLevel("lumber-camp", 0)?.cost).toEqual([{ material: "timber", amount: 50 }, { material: "ore", amount: 20 }]);
-    expect(nextLevel("caravan-hub", 0)?.cost).toEqual([{ material: "timber", amount: 100 }, { material: "ore", amount: 60 }, { material: "cloth", amount: 20 }]);
+    expect(nextLevel("mine", 0)?.cost).toEqual([{ material: "pine-logs", amount: 60 }, { material: "cloth", amount: 3 }]);
+    expect(nextLevel("lumber-camp", 0)?.cost).toEqual([{ material: "pine-logs", amount: 50 }, { material: "copper-ore", amount: 20 }]);
+    expect(nextLevel("caravan-hub", 0)?.cost).toEqual([{ material: "pine-logs", amount: 100 }, { material: "copper-ore", amount: 60 }, { material: "cloth", amount: 20 }]);
   });
 
   it("keeps the hub's second level behind the warehouse's second, as its first is", () => {
@@ -84,8 +84,8 @@ describe("the second levels", () => {
   });
 
   it("lets each new job bring home more than a level-1 warehouse holds of its one resource, and no more than a level-2", () => {
-    expect(JOB_WAREHOUSE_LEVEL[SEAM]).toEqual({ material: "ore", level: 2 });
-    expect(JOB_WAREHOUSE_LEVEL[STAND]).toEqual({ material: "timber", level: 2 });
+    expect(JOB_WAREHOUSE_LEVEL[SEAM]).toEqual({ material: "copper-ore", level: 2 });
+    expect(JOB_WAREHOUSE_LEVEL[STAND]).toEqual({ material: "pine-logs", level: 2 });
     expect(haul("ore-vein", 2, 5).max).toBeGreaterThan(warehouseCapacity(1));
     expect(haul("ore-vein", 2, 5).max).toBeLessThanOrEqual(warehouseCapacity(2));
     expect(haul("tree", 2, 4).max).toBeLessThanOrEqual(warehouseCapacity(2));
@@ -157,12 +157,12 @@ describe("The deep seam", () => {
 
   for (const heroes of [PARTIES.minerFighterAndRanger, PARTIES.fighterRangerAndTwoVillagers]) {
     const level = has(heroes, "miner") ? 2 : 1;
-    it(`is completed by ${named(heroes)} on every one of ${SEEDS} seeds, with ${haul("ore-vein", level, 4).min} to ${haul("ore-vein", level, 5).max} ore and no death`, () => {
+    it(`is completed by ${named(heroes)} on every one of ${SEEDS} seeds, with ${haul("ore-vein", level, 4).min} to ${haul("ore-vein", level, 5).max} copper ore and no death`, () => {
       for (const { seed, result } of played(SEAM, heroes)) {
         expect(result.outcome, seed).toBe("complete");
         expect(result.dead, seed).toEqual([]);
-        expect(rewardOf(result, "ore"), seed).toBeGreaterThanOrEqual(haul("ore-vein", level, 4).min);
-        expect(rewardOf(result, "ore"), seed).toBeLessThanOrEqual(haul("ore-vein", level, 5).max);
+        expect(rewardOf(result, "copper-ore"), seed).toBeGreaterThanOrEqual(haul("ore-vein", level, 4).min);
+        expect(rewardOf(result, "copper-ore"), seed).toBeLessThanOrEqual(haul("ore-vein", level, 5).max);
       }
     });
   }
@@ -195,12 +195,12 @@ describe("The old-growth stand", () => {
 
   for (const heroes of [PARTIES.lumberjackFighterAndRanger, PARTIES.lumberjackAndTwoFighters, PARTIES.fighterRangerAndTwoVillagers]) {
     const level = has(heroes, "lumberjack") ? 2 : 1;
-    it(`is completed by ${named(heroes)} on every one of ${SEEDS} seeds, with ${haul("tree", level, 4).min} to ${haul("tree", level, 4).max} timber and no death`, () => {
+    it(`is completed by ${named(heroes)} on every one of ${SEEDS} seeds, with ${haul("tree", level, 4).min} to ${haul("tree", level, 4).max} pine logs and no death`, () => {
       for (const { seed, result } of played(STAND, heroes)) {
         expect(result.outcome, seed).toBe("complete");
         expect(result.dead, seed).toEqual([]);
-        expect(rewardOf(result, "timber"), seed).toBeGreaterThanOrEqual(haul("tree", level, 4).min);
-        expect(rewardOf(result, "timber"), seed).toBeLessThanOrEqual(haul("tree", level, 4).max);
+        expect(rewardOf(result, "pine-logs"), seed).toBeGreaterThanOrEqual(haul("tree", level, 4).min);
+        expect(rewardOf(result, "pine-logs"), seed).toBeLessThanOrEqual(haul("tree", level, 4).max);
       }
     });
   }

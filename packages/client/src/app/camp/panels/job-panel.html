@@ -55,19 +55,9 @@
           <ul class="cargo">
             @for (row of cargoRows(); track row.material) {
               <li>
-                <div class="stepper" role="group" [attr.aria-label]="row.material">
-                  @for (step of row.down; track step.label) {
-                    <button type="button" class="button secondary" [attr.aria-label]="`${step.label} ${row.material}`" [disabled]="step.disabled" (click)="setAmount(row.material, step.to)">
-                      {{ step.label }}
-                    </button>
-                  }
-                  <span class="amount" role="status"><heat-resource-chip [material]="row.material" [amount]="row.amount" /></span>
-                  @for (step of row.up; track step.label) {
-                    <button type="button" class="button secondary" [attr.aria-label]="`${step.label} ${row.material}`" [disabled]="step.disabled" (click)="setAmount(row.material, step.to)">
-                      {{ step.label }}
-                    </button>
-                  }
-                </div>
+                <heat-stepper [name]="row.name" [steps]="row" (stepped)="setAmount(row.material, $event)">
+                  <heat-resource-chip [material]="row.material" [amount]="row.amount" />
+                </heat-stepper>
                 <span class="detail">{{ game.camp()?.name }} holds {{ row.balance }}; room for {{ row.room }} at {{ destination.name }}</span>
               </li>
             }

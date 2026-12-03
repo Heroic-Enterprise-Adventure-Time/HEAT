@@ -51,7 +51,7 @@ async function camped(unitTypes: readonly UnitType[], holdings: Parameters<typeo
 const whole = (r: AdventureResult) => r.outcome === "complete" && r.dead.length === 0;
 
 describe("the knight at Highcrag", () => {
-  it("is recruited for its ore and hide, which are debited, and counted into Highcrag's camp", async () => {
+  it("is recruited for its copper ore and hide, which are debited, and counted into Highcrag's camp", async () => {
     const holdings = Object.fromEntries(knight.cost.map((c) => [c.material, c.amount]));
     const { p } = await camped([], holdings);
     const hero = await recruitHero(repo, p, highcrag.id, "knight", randomUUID());
@@ -60,14 +60,14 @@ describe("the knight at Highcrag", () => {
     expect(await repo.camp(p, highcrag.id)).toMatchObject({ activeHeroes: 1, livingHeroes: 1 });
   });
 
-  it("is refused for want of hide, saying what is short, with the ore left where it was", async () => {
-    const ore = must(knight.cost.find((c) => c.material === "ore"), "the knight's ore").amount;
+  it("is refused for want of hide, saying what is short, with the copper ore left where it was", async () => {
+    const ore = must(knight.cost.find((c) => c.material === "copper-ore"), "the knight's copper ore").amount;
     const hide = must(knight.cost.find((c) => c.material === "hide"), "the knight's hide").amount;
-    const { p } = await camped([], { ore });
+    const { p } = await camped([], { "copper-ore": ore });
     const refused = await refusal(recruitHero(repo, p, highcrag.id, "knight", randomUUID()));
     expect(refused).toBeInstanceOf(InsufficientResources);
     expect(refused).toMatchObject({ short: [{ material: "hide", amount: hide, balance: 0 }] });
-    expect(await balances(repo, p, highcrag.id)).toEqual({ ore });
+    expect(await balances(repo, p, highcrag.id)).toEqual({ "copper-ore": ore });
     expect(await repo.heroes(p)).toEqual([]);
   });
 

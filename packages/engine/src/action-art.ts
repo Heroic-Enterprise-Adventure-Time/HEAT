@@ -8,9 +8,9 @@ import type { AbilityId, MonsterType, UnitType } from "./content.js";
  * provenance.json, `wielders` or `abilities`, so a new set is added here and
  * there together.
  *
- * A weapon goes by the unit type for now, a generic one of the kind the type
- * uses (one weapon kind per unit type, game.md, "Heroes"); when heroes carry
- * crafted weapons, the hero's own replaces this lookup. A unit with no entry,
+ * A weapon goes by the unit type, a generic one of the kind the type uses:
+ * nothing is equipped, and an item the party takes does not change what a
+ * unit is drawn with (decision 0070; battle.md). A unit with no entry,
  * such as the wolf, acts with nothing in hand. An ability with no entry, such
  * as moving up, draws no effect. An effect with a projectile, the arrow and
  * the rock, flies it from the actor to the target before its impact plays
@@ -24,6 +24,7 @@ export const WEAPON_SPRITES: Readonly<Partial<Record<UnitType | MonsterType, str
   knight: "longsword-01",
   bandit: "dagger-01",
   ranger: "bow-01",
+  blacksmith: "hammer-01",
 };
 
 export const ABILITY_EFFECTS: Readonly<Partial<Record<AbilityId, string>>> = {

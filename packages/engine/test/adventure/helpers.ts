@@ -233,7 +233,7 @@ export const TWO_WOLVES_JOB: Job = {
 export const TWO_WOLVES_CONTENT = contentWithJob(TWO_WOLVES_JOB);
 
 /**
- * The timber job as it was before Issue-475, kept as the tests' own: a
+ * The pine logs job as it was before Issue-475, kept as the tests' own: a
  * travel, a gather of two trees, a fight of one wolf and the arrival. The
  * engine's rules of a gather carried into a fight, of a retreat among nodes
  * and of a gather's time limit are tested on it, apart from the content's

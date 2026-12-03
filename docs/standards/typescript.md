@@ -64,7 +64,7 @@ Standards for every TypeScript package in this repository: the engine, the hub (
 
 ### What a build writes for the page
 
-23. **What a build writes for the page is checked on both sides by one list.** A name the page asks a build's output for, a clip in a sprite set's sheet, a set's kind, a ground's files, is one exported list that the build checks its output against and the page reads, and neither side spells it on its own: `GROUNDS` in `packages/client/src/app/ground-sets.ts`, and `SET_CLIPS` and `PACKED_AREAS` in `sprite-sets.ts`, which the art build imports as they are (the reviews of PR-361 and PR-334, Issue-205). The companion's "Rule 23" says what each side does with them.
+23. **What a build writes for the page is checked on both sides by one list.** A name the page asks a build's output for, a clip in a sprite set's sheet, a set's kind, a ground's files, is one exported list that the build checks its output against and the page reads, and neither side spells it on its own: `GROUNDS` in `packages/client/src/app/ground-sets.ts`, `SET_CLIPS` and `PACKED_AREAS` in `sprite-sets.ts`, and `WORK_SETS` and `PART_KINDS` in `work-sets.ts` (Issue-499), which the art build imports as they are (the reviews of PR-361 and PR-334, Issue-205). The companion's "Rule 23" says what each side does with them.
 
 ### What a test helper takes from the source
 

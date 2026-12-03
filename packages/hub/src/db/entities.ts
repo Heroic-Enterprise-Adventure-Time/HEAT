@@ -1,13 +1,13 @@
 import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { CustomAttributeType, Entity, type EntityItem, Service } from "electrodb";
 
-import { ADVENTURE_OUTCOMES, type AdventureSnapshot, FACILITY_KINDS, MATERIALS, type Reward, type StageResult, UNIT_TYPES, UNLOCK_IDS } from "@heat/engine";
+import { ADVENTURE_OUTCOMES, type AdventureSnapshot, CRAFT_TIERS, FACILITY_KINDS, MATERIALS, type Reward, type StageResult, STORED_MATERIALS, UNIT_TYPES, UNLOCK_IDS } from "@heat/engine";
 
 import type { RecentAdventure, RecentHero } from "../recent.js";
 import type { Sighting } from "../seen.js";
 import type { Tables } from "./client.js";
 import { GSI1, ITEM_VERSION, KEY, TEMPLATES } from "./keys.js";
-import type { AdventureRecord, Caravan, EarnedUnlock, Hero, OpenAdventure, Player, SettledResult } from "./repository.js";
+import type { AdventureRecord, Caravan, CraftRecord, EarnedUnlock, Hero, OpenAdventure, Player, SettledResult } from "./repository.js";
 import { ADVENTURE_STATUSES, HERO_STATUSES } from "./statuses.js";
 
 /**
@@ -107,10 +107,16 @@ export function createService(client: DynamoDBDocumentClient, tables: Tables) {
     },
     onPlayer,
   );
+  /**
+   * A resource's balance at a camp. Its material is any id a resource is
+   * stored under, the old ones included, so that a write can fold an old
+   * item into the new one by its key (decision 0068); the repository reads
+   * an old id with its new one. Issue-472 narrows it to today's ids.
+   */
   const holding = new Entity(
     {
       model: { entity: "holding", service, version },
-      attributes: { playerId, location: text, material: { type: MATERIALS, required: true }, balance: count },
+      attributes: { playerId, location: text, material: { type: STORED_MATERIALS, required: true }, balance: count },
       indexes: {
         primary: {
           pk: playerPk,
@@ -192,6 +198,43 @@ export function createService(client: DynamoDBDocumentClient, tables: Tables) {
         primary: {
           pk: playerPk,
           sk: { field: KEY.sk, composite: ["requestId"], template: TEMPLATES.grant, casing: "none" },
+        },
+      },
+    },
+    onPlayer,
+  );
+  /**
+   * A craft (decision 0070): where, which recipe, by which hero, how many, and
+   * what it made, stored whole as a grant's resources are. It is the craft's
+   * own record, written first in its transaction, so that a request id is one
+   * craft, a repeat is answered from it, and a reuse with other input is told
+   * from a repeat. The recipe is the id as written: a later deploy may not
+   * know it. Since Issue-491 it holds the tier of the play and what the rolls
+   * added and lost; a craft made before that holds none of the three. Since
+   * Issue-492 it holds what was made as the recipe's upgraded output, where
+   * any was.
+   */
+  const craft = new Entity(
+    {
+      model: { entity: "craft", service, version },
+      attributes: {
+        playerId,
+        requestId: text,
+        location: text,
+        recipe: text,
+        heroId: text,
+        count,
+        made: { type: CustomAttributeType<Reward>("any"), required: true },
+        upgraded: { type: CustomAttributeType<Reward>("any") },
+        madeAt: text,
+        tier: { type: CRAFT_TIERS, required: true },
+        bonus: count,
+        lost: count,
+      },
+      indexes: {
+        primary: {
+          pk: playerPk,
+          sk: { field: KEY.sk, composite: ["requestId"], template: TEMPLATES.craft, casing: "none" },
         },
       },
     },
@@ -297,7 +340,7 @@ export function createService(client: DynamoDBDocumentClient, tables: Tables) {
     },
     onLocation,
   );
-  return new Service({ adventure, camp, facility, grant, hero, holding, ledger, open, profile, recent, sighting, unlock }, { client });
+  return new Service({ adventure, camp, craft, facility, grant, hero, holding, ledger, open, profile, recent, sighting, unlock }, { client });
 }
 
 export type HeatService = ReturnType<typeof createService>;
@@ -310,6 +353,7 @@ export type HeatService = ReturnType<typeof createService>;
 type NothingUndeclared<Undeclared extends never> = Undeclared;
 export type EntitiesCoverTheirItems = [
   NothingUndeclared<Exclude<keyof AdventureRecord, keyof EntityItem<HeatService["entities"]["adventure"]>>>,
+  NothingUndeclared<Exclude<keyof CraftRecord, keyof EntityItem<HeatService["entities"]["craft"]>>>,
   NothingUndeclared<Exclude<keyof Hero, keyof EntityItem<HeatService["entities"]["hero"]>>>,
   NothingUndeclared<Exclude<keyof OpenAdventure, keyof EntityItem<HeatService["entities"]["open"]>>>,
   NothingUndeclared<Exclude<keyof Player, keyof EntityItem<HeatService["entities"]["profile"]>>>,

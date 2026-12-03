@@ -1,0 +1,54 @@
+{
+  "set": "forge-fire-cool-01",
+  "kind": "scene effect",
+  "scene": "forge",
+  "shows": "the fire too cool: a low flame in the furnace's mouth",
+  "plays": "loop",
+  "madeFor": "The forge's working scene, where a mini game plays (decision 0070; Issue-498). Drawn by packages/client/src/app/camp/scene/forge-scene.ts (Issue-499).",
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "effectId": "7fd6aea5-11ca-4293-8239-d62e6de8075a",
+    "name": "HEAT forge fire cool 01",
+    "imageId": "dba7c0e4-13da-4ebf-8af5-35a10ae80792"
+  },
+  "effect": {
+    "tool": "vfx_workbench",
+    "via": "MCP",
+    "createdAt": "2026-12-01",
+    "madeAround": "object:ba15ccee-fecd-463d-bccd-b21ea1646214 (the forge's furnace, art/minigames/forge-furnace-01), started with `start --sprite object:<id>:unknown --fps 12`",
+    "parts": [
+      {
+        "name": "campfire",
+        "around": "subject",
+        "anchor": "feet",
+        "offset": [0, -6],
+        "size": 0.32,
+        "height": 0.7,
+        "amount": 0.6,
+        "light": false,
+        "colour": ["#5a1208", "#a02c10", "#d0481c", "#f08a24", "#f8c850"],
+        "core": true
+      }
+    ],
+    "edits": [
+      "the campfire part is drawn behind the sprite unless told otherwise, and `add_part` takes no `z`: it was put in front with `render` and the patch {\"op\":\"set\",\"group\":\"campfire\",\"path\":\"z\",\"value\":\"front\"}",
+      "first made as a draft, \"HEAT forge fire cool draft\", around candidate 03 of the furnace's review pack, and judged by the owner in the mock-up; made again from the same parts around the kept furnace, whose mouth is the same 18 by 12 pixels, and exported with --replace into the same effect under its kept name"
+    ],
+    "export": ["export", "--name", "HEAT forge fire cool 01", "--game-pack"],
+    "generations": 0
+  },
+  "files": {
+    "whole.png": "the game pack's whole clip: the effect without the sprite, a sheet of frames",
+    "manifest.json": "the game pack's manifest: the frame size, the sheet's layout, the fps and the offset from the feet of what it stands on"
+  },
+  "frames": 8,
+  "fps": 12,
+  "chosenBy": "The owner, 2026-12-01, as a draft of the same parts around another furnace of the pack, at each heat in a mock-up of a phone's stage, 352×225 with the scene at 2× (art/mockups/forge-working-fire-drafts-352x225-2x.png); around the kept furnace the owner judged it good with the kept parts together, 2026-12-01, in art/mockups/forge-working-352x225-2x.png and art/mockups/forge-working-1416x1020-6x.png.",
+  "verified": "whole.png and manifest.json are byte-identical to the same files in PixelLab's game pack of the effect, downloaded 2026-12-01."
+}

@@ -1,5 +1,5 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { noop } from 'es-toolkit';
 
@@ -17,6 +17,8 @@ import { Icon } from '../primitives/icon';
 import { type MoreItem, MoreMenu } from '../primitives/more-menu';
 import { ResourceChip } from '../primitives/resource-chip';
 import { Slots } from '../primitives/slots';
+import { Stepper } from '../primitives/stepper';
+import { stepsOf } from '../primitives/steps';
 
 /** The frame of the scene the gallery shows the primitives beside (docs/runbooks/capture-scene.md), served by angular.json from gallery/. */
 const SCENE_FRAME = '/gallery/camp-millbrook-3x.png';
@@ -43,6 +45,9 @@ const SAMPLE_POINTER: Pick<LessonPointer, 'enter' | 'leave' | 'marked'> = {
   leave: noop,
 };
 
+/** The most the sample stepper counts to: past two of its largest step, so every button is seen to clamp. */
+const STEPPER_MOST = 250;
+
 /** A button's kind, with the classes each of its states takes. */
 interface ButtonKind {
   readonly name: string;
@@ -60,7 +65,7 @@ interface ButtonKind {
  */
 @Component({
   selector: 'heat-gallery',
-  imports: [BackLink, Dialog, Gains, HeroTile, Icon, LessonLine, MoreMenu, NgOptimizedImage, ResourceChip, RouterLink, Slots],
+  imports: [BackLink, Dialog, Gains, HeroTile, Icon, LessonLine, MoreMenu, NgOptimizedImage, ResourceChip, RouterLink, Slots, Stepper],
   templateUrl: './gallery.html',
   styleUrl: './gallery.css',
   providers: [{ provide: LessonPointer, useValue: SAMPLE_POINTER }],
@@ -97,14 +102,23 @@ export class Gallery {
   protected readonly chips = MATERIALS.map((material, index) => ({ material, amount: index * 25 + 4 }));
   /** A cost the camp can meet, and one it cannot. */
   protected readonly costs = [
-    { material: 'timber', amount: 40, have: 52 },
-    { material: 'ore', amount: 30, have: 12 },
+    { material: 'pine-logs', amount: 40, have: 52 },
+    { material: 'copper-ore', amount: 30, have: 12 },
   ] as const;
   /** A hall empty, part full and full. */
   protected readonly slotCounts = [
     { filled: 0, total: 4 },
     { filled: 2, total: 4 },
     { filled: 4, total: 4 },
+  ] as const;
+  /** The amount the sample stepper holds, which its buttons set. */
+  protected readonly stepped = signal(40);
+  protected readonly steps = computed(() => stepsOf(this.stepped(), 0, STEPPER_MOST));
+  /** A stepper held at each bound, and one with nowhere to go, whose every button is disabled. */
+  protected readonly heldSteppers = [
+    { name: 'count at its least', amount: 0, steps: stepsOf(0, 0, STEPPER_MOST) },
+    { name: 'count at its most', amount: STEPPER_MOST, steps: stepsOf(STEPPER_MOST, 0, STEPPER_MOST) },
+    { name: 'count of nothing', amount: 0, steps: stepsOf(0, 0, 0) },
   ] as const;
   protected readonly heroes: readonly TileHero[] = [WREN, BRAM];
   /** A panel's more menu holds links to its secondary views; here, back to the gallery. */
@@ -114,8 +128,8 @@ export class Gallery {
   protected readonly spareHero = BRAM;
   /** What a gains block counts up: two resources, a hero who gains a level, one who gains none, and one who died. */
   protected readonly gainedResources: readonly GainedResource[] = [
-    { material: 'timber', amount: 60 },
-    { material: 'ore', amount: 24 },
+    { material: 'pine-logs', amount: 60 },
+    { material: 'copper-ore', amount: 24 },
   ];
   protected readonly gainedHeroes: readonly GainedHero[] = [
     { id: 'wren', hero: WREN, xp: 40, level: WREN.level + 1, died: false },

@@ -7,27 +7,42 @@ import { catchError, combineLatest, firstValueFrom, from, map, type Observable, 
 
 import {
   ADVENTURE_OUTCOMES,
+  type AdventureEvent,
   type AdventureLogEntry,
   type AdventureOutcome,
   type AdventureTimeline,
+  bonusChance,
   buildRefusal,
   cartCapacity,
+  CRAFT_TIERS,
+  craftable,
+  craftingLevel,
+  type CraftingTrait,
+  craftRefusal,
+  type CraftTier,
+  currentMaterial,
   FACILITY_KINDS,
   type FacilityKind,
-  GATHERING_TRAITS,
   hallCapacity,
   jobFacilityLevel,
   jobsPostedBy,
+  knowsRecipe,
   location,
   type Material,
+  materialName,
   MATERIALS,
+  type MiniGame,
   must,
   nextLevel,
+  type Recipe,
+  type RecipeId,
+  recipesOfferedBy,
   recruitCost,
   recruitRefusal,
   STAGE_ENDINGS,
   STAGE_KINDS,
   STARTING_LOCATION,
+  TRAITS,
   UNIT_TYPES,
   type UnitType,
   UNLOCK_IDS,
@@ -39,6 +54,8 @@ import {
   BuildFacilityDocument,
   type BuildFacilityMutation,
   type CampFieldsFragment,
+  CraftRecipeDocument,
+  type CraftRecipeMutation,
   DiscardAdventureDocument,
   HeroesSeenAtDocument,
   type HeroFieldsFragment,
@@ -62,11 +79,12 @@ import {
   type StartAdventureMutation,
   SubmitAdventureDocument,
   type AdventureOutcome as WireAdventureOutcome,
+  type CraftTier as WireCraftTier,
   type FacilityKind as WireFacilityKind,
-  type GatheringTrait as WireGatheringTrait,
   type Material as WireMaterial,
   type StageEnding as WireStageEnding,
   type StageKind as WireStageKind,
+  type Trait as WireTrait,
   type UnitType as WireUnitType,
   type Unlock as WireUnlock,
 } from './graphql/generated/graphql';
@@ -79,12 +97,12 @@ import { Session } from './session';
  * `graphql/generated/`): the same shape, with the engine's closed sets read
  * back from the schema's UPPER_CASE enum values into the engine's own
  * (`VILLAGER` is `villager`; docs/standards/graphql.md, rule 4). A unit
- * type, a material, a gathering trait, a stage's kind and its ending, and an unlock are `string`, because a
+ * type, a material, a trait, a stage's kind and its ending, an unlock and a craft's tier are `string`, because a
  * value this client's engine lacks passes through (`engineValues`); a
  * facility kind and an outcome keep the engine's type, which the pages
  * switch on. Nothing past this file sees a wire value.
  */
-type Engine<T> = T extends WireUnitType | WireMaterial | WireGatheringTrait | WireStageKind | WireStageEnding | WireUnlock
+type Engine<T> = T extends WireUnitType | WireMaterial | WireTrait | WireStageKind | WireStageEnding | WireUnlock | WireCraftTier
   ? string
   : T extends WireFacilityKind
     ? FacilityKind
@@ -134,6 +152,7 @@ export type RecruitRefusal = RefusalOf<RecruitHeroMutation['recruitHero']>;
 export type BuildRefusal = RefusalOf<BuildFacilityMutation['buildFacility']>;
 export type RetireRefusal = RefusalOf<RetireHeroMutation['retireHero']>;
 export type StartRefusal = RefusalOf<StartAdventureMutation['startAdventure']>;
+export type CraftRefusal = RefusalOf<CraftRecipeMutation['craftRecipe']>;
 
 /**
  * An adventure just ended, kept until the player leaves its result: the
@@ -174,13 +193,21 @@ function wireNames<E extends string>(values: readonly E[]): (value: E) => Consta
 }
 
 const unitType = engineValues(UNIT_TYPES);
-const material = engineValues(MATERIALS);
-const gatheringTrait = engineValues(GATHERING_TRAITS);
+const materialValue = engineValues(MATERIALS);
+/**
+ * A resource's wire name as today's id: the previous deploy's hub, which
+ * settles an adventure started before the rename (decision 0030), answers
+ * `ORE` and `TIMBER`, and those are read as `copper-ore` and `pine-logs`
+ * (decision 0068, Issue-471).
+ */
+const material = (name: string): Material => currentMaterial(materialValue(name));
+const trait = engineValues(TRAITS);
 const facilityKind = engineValues(FACILITY_KINDS);
 const outcome = engineValues(ADVENTURE_OUTCOMES);
 const stageKind = engineValues(STAGE_KINDS);
 const stageEnding = engineValues(STAGE_ENDINGS);
 const unlock = engineValues(UNLOCK_IDS);
+const craftTier = engineValues(CRAFT_TIERS);
 const wireUnitType = wireNames(UNIT_TYPES);
 const wireFacilityKind = wireNames(FACILITY_KINDS);
 const wireMaterial = wireNames(MATERIALS);
@@ -208,7 +235,7 @@ function adventureFromWire(adventure: AdventureFieldsFragment): AdventureView {
     caravan: adventure.caravan ? { ...adventure.caravan, cargo: materials(adventure.caravan.cargo) } : null,
     snapshot: {
       ...adventure.snapshot,
-      heroes: adventure.snapshot.heroes.map((h) => ({ ...h, unitType: unitType(h.unitType), stats: { ...h.stats, traits: h.stats.traits.map((t) => ({ ...t, trait: gatheringTrait(t.trait) })) } })),
+      heroes: adventure.snapshot.heroes.map((h) => ({ ...h, unitType: unitType(h.unitType), stats: { ...h.stats, traits: h.stats.traits.map((t) => ({ ...t, trait: trait(t.trait) })) } })),
     },
   };
 }
@@ -249,8 +276,28 @@ function replayedFromWire(replayed: ReplayAdventure): ReplayedView {
     // The page's whole result, mapped once: the fragment's part of it is in ResultFields too.
     result: replayed.result ? resultFromWire(replayed.result) : null,
     // The JSON scalar carries the engine's own AdventureTimeline, which the hub's replay wrote (decision 0030).
-    timeline: (replayed.timeline as AdventureTimeline | null | undefined) ?? null,
+    timeline: renamedTimeline((replayed.timeline as AdventureTimeline | null | undefined) ?? null),
   };
+}
+
+/**
+ * A stored timeline with each drop under today's id: one written before the
+ * rename says `ore` and `timber` in its `drop` and `stage-end` events, and
+ * is played as written but for those (decision 0068, Issue-471).
+ */
+function renamedTimeline(timeline: AdventureTimeline | null): AdventureTimeline | null {
+  if (!timeline) return null;
+  const renamed = (event: AdventureEvent): AdventureEvent => {
+    switch (event.kind) {
+      case 'drop':
+        return { ...event, material: currentMaterial(event.material) };
+      case 'stage-end':
+        return { ...event, drops: event.drops.map((d) => ({ ...d, material: currentMaterial(d.material) })) };
+      default:
+        return event;
+    }
+  };
+  return { ...timeline, events: timeline.events.map(renamed) };
 }
 
 function playerFromWire(player: MePlayer): PlayerView {
@@ -346,7 +393,7 @@ function recruitReason(refusal: ReturnType<typeof recruitRefusal>): string | nul
     case 'HALL_FULL':
       return HALL_FULL_WORDS;
     case 'INSUFFICIENT_RESOURCES':
-      return `Not enough ${refusal.short.map((s) => s.material).join(' or ')}.`;
+      return `Not enough ${refusal.short.map((s) => materialName(s.material)).join(' or ')}.`;
   }
 }
 
@@ -366,15 +413,114 @@ export function upgradeOffer(camp: CampView, kind: FacilityKind): UpgradeOffer |
   const gives = levelGives(camp.location, kind, next.level);
   const refusal = buildRefusal({ levels, holdings: camp.holdings }, kind);
   const reason =
-    refusal?.code === 'INSUFFICIENT_RESOURCES' ? `Not enough ${refusal.short.map((s) => s.material).join(' or ')}.` : (refusal?.message ?? null);
+    refusal?.code === 'INSUFFICIENT_RESOURCES' ? `Not enough ${refusal.short.map((s) => materialName(s.material)).join(' or ')}.` : (refusal?.message ?? null);
   return { kind, level: next.level, gives, cost, reason };
+}
+
+/**
+ * A hero at the camp who can craft a recipe, their level in its trait, and
+ * what a tier of the recipe's mini game buys at that level: the rolls in 100
+ * on which each one crafted wins one more (Issue-491), or is made as the
+ * recipe's upgraded output where it has one (Issue-492).
+ */
+export interface Crafter {
+  readonly hero: HeroView;
+  readonly level: number;
+  readonly odds: Readonly<Record<CraftTier, number>>;
+}
+
+/**
+ * A recipe a facility of the camp offers (Issue-490): what one of it takes
+ * beside the camp's balance, what it makes beside the room the warehouse has
+ * left, who at the camp can craft it, the most the camp can craft at once
+ * now, why it cannot craft even one, or null when it can, and the mini game
+ * of its kind of craft (Issue-491).
+ */
+export interface RecipeOffer {
+  readonly id: RecipeId;
+  readonly name: string;
+  readonly takes: readonly { readonly material: Material; readonly amount: number; readonly balance: number }[];
+  readonly makes: { readonly material: Material; readonly amount: number; readonly room: number };
+  /**
+   * What one crafted is made as when its roll is won, in place of what the
+   * recipe makes and in the same amount, beside the room the warehouse has
+   * left for it; null for a recipe whose roll wins one more (Issue-492).
+   */
+  readonly upgraded: { readonly material: Material; readonly room: number } | null;
+  /** The crafting trait the recipe needs of its hero, and at what level. */
+  readonly trait: CraftingTrait;
+  readonly traitLevel: number;
+  /** The heroes at the camp who can craft it, the best at its trait first. */
+  readonly crafters: readonly Crafter[];
+  /** What the count stops at: the facility's batch, what the stock pays for and what the warehouse has room for (`craftable`). */
+  readonly most: number;
+  readonly reason: string | null;
+  readonly game: MiniGame;
+}
+
+/**
+ * A craft made, as the hub answered it: what went into the warehouse, the
+ * tier the hub played the log to, how much of what was made its rolls added,
+ * and how much more they won that the warehouse had no room for (Issue-491).
+ * Of a recipe with an upgraded output, `made` is what was made as the recipe
+ * names it, which may be none, `upgraded` what the rolls made the upgraded
+ * output, null where they made none, `bonus` that same amount, and `lost`
+ * what the rolls won that was made standard for want of room (Issue-492).
+ */
+export type CraftView = Engine<Extract<NonNullable<CraftRecipeMutation['craftRecipe']>, { readonly __typename: 'CraftRecipeSuccess' }>['craft']>;
+
+/** The heroes who can craft the recipe, the best at its trait first; among equals, in the camp's order. */
+function craftersOf(recipe: Recipe, heroes: readonly HeroView[]): Crafter[] {
+  return heroes
+    .map((hero) => ({ hero, level: craftingLevel(hero.unitType as UnitType, recipe) }))
+    .filter((crafter) => crafter.level > 0)
+    .map(({ hero, level }) => ({
+      hero,
+      level,
+      odds: { standard: bonusChance(recipe, level, 'standard'), good: bonusChance(recipe, level, 'good'), perfect: bonusChance(recipe, level, 'perfect') },
+    }))
+    .sort((a, b) => b.level - a.level);
+}
+
+/**
+ * The recipes one of a camp's facilities offers a player who holds these
+ * unlocks, each as the panel shows it, by the hub's rules (`craftRefusal`
+ * and `craftingLevel`, which the hub checks too). The heroes are the ones
+ * free to craft: alive, at the camp and on no adventure. The reason is the
+ * hub's order: the facility's level, then the hero, then the stock and the
+ * room.
+ */
+export function recipeOffers(camp: CampView, kind: FacilityKind, heroes: readonly HeroView[], unlocks: ReadonlySet<string>): RecipeOffer[] {
+  const building = { levels: Object.fromEntries(camp.facilities.map((f) => [f.kind, f.level])), holdings: camp.holdings };
+  const balance = (material: Material) => camp.holdings.find((h) => h.material === material)?.balance ?? 0;
+  const room = (material: Material) => Math.max(0, camp.resourceCapacity - balance(material));
+  return recipesOfferedBy(kind)
+    .filter((recipe) => knowsRecipe(unlocks, recipe))
+    .map((recipe) => {
+      const crafters = craftersOf(recipe, heroes);
+      const refusal = craftRefusal(building, recipe, 1);
+      const nobody = crafters.length === 0 ? `No hero here knows ${recipe.trait} at level ${recipe.traitLevel}.` : null;
+      return {
+        id: recipe.id,
+        name: recipe.name,
+        takes: recipe.takes.map(({ material, amount }) => ({ material, amount, balance: balance(material) })),
+        makes: { ...recipe.makes, room: room(recipe.makes.material) },
+        upgraded: recipe.upgraded === undefined ? null : { material: recipe.upgraded, room: room(recipe.upgraded) },
+        trait: recipe.trait,
+        traitLevel: recipe.traitLevel,
+        crafters,
+        most: craftable(building, recipe),
+        reason: refusal?.code === 'REQUIRES' ? refusal.message : (nobody ?? refusal?.message ?? null),
+        game: recipe.game,
+      };
+    });
 }
 
 /**
  * The signed-in player's game: their camps, their heroes and the open
  * adventure, watched through Apollo from the moment they sign in, and what
- * they can do yet: recruit a hero, retire one, build a facility and start a
- * job from the job board. Joining comes first, because the profile is made
+ * they can do yet: recruit a hero, retire one, build a facility, craft a
+ * recipe and start a job from the job board. Joining comes first, because the profile is made
  * on first sign-in (joinGame, Issue-81), and the player's query follows it.
  * Beside them, a few of other players' heroes seen at the camp's location,
  * read again when the player signs in or changes camps, not after each
@@ -448,6 +594,12 @@ export class Game {
   });
   /** The adventure just ended, while its result is on screen; the page does not reload under it (`Updates`). */
   readonly settled = signal<SettledView | null>(null);
+  /**
+   * Whether a craft's mini game is being played or its result is on screen,
+   * as its page says: the page does not reload under it (`Updates`), since a
+   * play begun on one version is refused by the next (decision 0030).
+   */
+  readonly crafting = signal(false);
   /** The camp's retired heroes, who stay on the record (game.md, "The heroes hall"). */
   readonly retiredHere = computed(() =>
     (this.player()?.heroes ?? []).filter((h) => h.location === this.location() && h.status === 'RETIRED'),
@@ -510,6 +662,23 @@ export class Game {
   }
 
   /**
+   * The camp's living heroes who are on no adventure, the ones a craft is
+   * given to: the open adventure's party and its riders are away until it
+   * ends, and the hub refuses them with HeroAdventuring.
+   */
+  readonly freeHere = computed(() => {
+    const open = this.adventure();
+    const away = new Set([...(open?.snapshot.heroes ?? []), ...(open?.caravan?.riders ?? [])].map((h) => h.heroId));
+    return this.livingHere().filter((h) => !away.has(h.id));
+  });
+
+  /** The recipes one of the camp on screen's facilities offers the player, or none before the camp is read (`recipeOffers`). */
+  recipes(kind: FacilityKind): readonly RecipeOffer[] {
+    const camp = this.camp();
+    return camp ? recipeOffers(camp, kind, this.freeHere(), new Set((this.player()?.unlocks ?? []).map((held) => held.unlock))) : [];
+  }
+
+  /**
    * Recruits a hero of the unit type at the camp on screen, with a fresh
    * request id; the hub draws its name and look, and debits its cost. Answers the new hero, or
    * throws the hub's refusal, a `Refusal` named by its type, for the hall to
@@ -537,6 +706,29 @@ export class Game {
       const input = { location: this.location(), kind: wireFacilityKind(kind), level };
       const data = await this.mutate(BuildFacilityDocument, { input });
       answered(must(data.buildFacility, 'buildFacility'), 'BuildFacilitySuccess');
+    } finally {
+      await this.reload();
+    }
+  }
+
+  /**
+   * Crafts a batch of a recipe at the camp on screen, by one of its heroes.
+   * The request's id is the caller's, a UUID in lower case, because it seeds
+   * the recipe's mini game: the page plays the game the id seeds and sends
+   * the log of what the player did, which the hub plays again to the tier;
+   * an empty log is a craft nobody played. The same id and log sent again
+   * are answered with the craft already made. Answers the craft, or throws
+   * the hub's refusal, a `Refusal` named by its type, for the game's page to
+   * show in place. The player is read again either way, since a refusal
+   * means the view was stale.
+   */
+  async craft(recipe: RecipeId, heroId: string, count: number, requestId: string, inputLog: readonly number[]): Promise<CraftView> {
+    try {
+      const input = { requestId, location: this.location(), recipe, heroId, count, inputLog: [...inputLog] };
+      const data = await this.mutate(CraftRecipeDocument, { input });
+      const { craft } = answered(must(data.craftRecipe, 'craftRecipe'), 'CraftRecipeSuccess');
+      const reward = (wire: typeof craft.made) => ({ ...wire, material: material(wire.material) });
+      return { ...craft, made: reward(craft.made), upgraded: craft.upgraded && reward(craft.upgraded), tier: craftTier(craft.tier) };
     } finally {
       await this.reload();
     }

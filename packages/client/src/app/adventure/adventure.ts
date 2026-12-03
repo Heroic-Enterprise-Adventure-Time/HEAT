@@ -147,7 +147,7 @@ export class Adventure {
     return field ? secondsLeft(field, this.play.simTime()) : null;
   });
   /**
-   * What has dropped to the party in words, "Carrying 34 timber, 22 ore", or
+   * What has dropped to the party in words, "Carrying 34 pine logs, 22 copper ore", or
    * nothing while nothing has: it counts up the moment an enemy falls, which
    * is how the page shows a drop (the owner, 2026-11-20, Issue-339; the
    * scene's own picture of one is Issue-344). Its element is a live region

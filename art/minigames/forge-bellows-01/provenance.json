@@ -1,0 +1,272 @@
+{
+  "set": "forge-bellows-01",
+  "kind": "scene fixture",
+  "scene": "forge",
+  "fixture": "bellows",
+  "madeFor": "The forge's working scene, where a mini game plays (decision 0070; Issue-498). Drawn by packages/client/src/app/camp/scene/forge-scene.ts (Issue-499).",
+  "service": {
+    "name": "PixelLab",
+    "plan": "Tier 1: Pixel Apprentice",
+    "terms": "https://www.pixellab.ai/termsofservice",
+    "termsLastUpdated": "2025-11-23",
+    "rights": "Owned by the creator; commercial use for any purpose except training other models (terms 1.2, 3.3). No indemnity."
+  },
+  "pixellab": {
+    "objectId": "d23982be-cc96-4a3d-b247-0d7237dcad04",
+    "name": "blacksmith's forge bellows in ",
+    "tags": ["heat", "minigame", "forge-bellows"]
+  },
+  "object": {
+    "tool": "create_1_direction_object",
+    "via": "MCP",
+    "createdAt": "2026-12-01T05:01Z",
+    "parameters": {
+      "description": "blacksmith's forge bellows in flat side profile: a long wedge of pleated brown leather between a wooden top board and a wooden bottom board, tall at the left end where a wooden handle sticks out, tapering to an iron nozzle that points to the right, on a low wooden stand, no fire, no particles, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+      "name": "forge bellows candidates",
+      "view": "sidescroller",
+      "style_images": ["art/props/ore-vein-01/standing.png, 48×48, as base64"],
+      "item_descriptions": ["blacksmith's forge bellows in flat side profile: a long wedge of pleated brown leather between a wooden top board and a wooden bottom board, tall at the left end where a wooden handle sticks out, tapering to an iron nozzle that points to the right, on a low wooden stand", "large fireplace bellows lying on its side in profile: two flat wooden paddles joined at a pointed brass nozzle on the right and held apart on the left, folded tan leather between them, a round wooden handle at the left end", "great smithy bellows on a wooden trestle, side view: a big teardrop-shaped leather bag with wooden ribs, its narrow end with an iron pipe pointing right, a long wooden pump lever above it reaching out to the left", "medieval forge bellows, side view: triangular accordion of dark brown leather with visible folds, wooden boards above and below, iron nozzle at the right tip, a straight wooden pole handle at the left"]
+    },
+    "candidates": 16,
+    "canvas": [48, 48],
+    "generations": 10
+  },
+  "pick": {
+    "reviewObjectId": "1be4ddd3-7c3d-4cc2-8184-636e0b9f1fed",
+    "index": 0,
+    "itemDescription": "blacksmith's forge bellows in flat side profile: a long wedge of pleated brown leather between a wooden top board and a wooden bottom board, tall at the left end where a wooden handle sticks out, tapering to an iron nozzle that points to the right, on a low wooden stand",
+    "promotedWith": "select_object_frames"
+  },
+  "files": {
+    "standing": {
+      "file": "standing.png",
+      "canvas": [48, 48],
+      "from": "the promoted object's one rotation, candidate 0 of the review pack"
+    }
+  },
+  "animations": {
+    "press": {
+      "tool": "animate_object",
+      "mode": "v3",
+      "via": "MCP",
+      "groupId": "7e92a2e0-8edc-4fe3-ae00-07d8efd47e4c",
+      "displayName": "press 4 c",
+      "exportFolder": "forge_bellows_slowly_flattening_the_wedge_of_plea",
+      "animationDescription": "forge bellows slowly flattening: the wedge of pleated leather gets lower by the same amount in every frame as its wooden top board is pushed down onto the bottom board; the wooden handle at the left end keeps its length and thickness and swings down with the board until it is level; the upright post, the stand, its legs and the iron nozzle keep their place and shape; the same bellows the whole time, no particles, no effects, no air puff, no motion trail",
+      "frameCount": 4,
+      "frames": 5,
+      "canvas": [48, 48],
+      "endFrame": {
+        "objectId": "ad38ba08-6765-4647-b6f3-132a3266f75c",
+        "tool": "create_object_state",
+        "stateName": "squeezed",
+        "editDescription": "the same forge bellows squeezed shut: the wooden top board is pressed down flat onto the bottom board, the pleated leather between them folded into a thin strip, so the bellows body is a low flat slab about a third as tall as before; the wooden handle still sticks out at the left end, now low and level; the wooden stand with its two legs and the iron nozzle at the right are unchanged and in the same place; same colours, same outline, no particles, no effects",
+        "tags": ["heat", "minigame", "forge-bellows"],
+        "generations": 10
+      },
+      "plays": "Frame 0 is the bellows open and frame 4 pressed shut. A pump is the frames there and back, 0 to 4 and 4 to 0; the page pumps for as long as the Heat button is held, at 12 frames a second, and opens them when it is let go (packages/client/src/app/camp/scene/forge-work.ts, Issue-499).",
+      "handles": [
+        [2, 13],
+        [2, 16],
+        [2, 18],
+        [2, 23],
+        [2, 26]
+      ],
+      "handlesNote": "The end of the handle on each frame, read from its pixels: the upper of the two pixels in the handle's leftmost column. It goes down 13 px over the press; the stand's feet, row 40 at columns 11 to 12 and 31 to 33, and the opaque box's sides, columns 2 and 45, are the same on every frame.",
+      "files": "press-<0..4>.png",
+      "frame0": "press-0.png shows the standing picture, the same in each of its 600 opaque pixels; the two files differ only in the colour the service keeps under transparent pixels.",
+      "generations": 1,
+      "replaced": [
+        {
+          "groupId": "fa7d89ee-08b3-464c-a99c-f40272d4f64b",
+          "displayName": "pump",
+          "frameCount": 6,
+          "animationDescription": "a forge bellows being pumped once: the wooden top board and its handle swing down and squeeze the pleated leather flat against the bottom board, then swing back up to where they started; the wooden stand, the bottom board and the iron nozzle do not move; the same bellows the whole time, no particles, no effects, no air puff, no motion trail",
+          "ends": "the standing picture as both the start and the end frame",
+          "generations": 1,
+          "why": "The handle swings over the top and the nozzle bends; the wedge does not close."
+        },
+        {
+          "groupId": "6c778535-7303-4ef4-9d7f-4998bfe983af",
+          "displayName": "pump short",
+          "frameCount": 4,
+          "animationDescription": "a forge bellows being pumped once: the handle and the wooden top board are pushed down so the leather wedge is squeezed thin, then they rise back up to the start; the stand, the bottom board and the iron nozzle stay exactly where they are; the same bellows the whole time, no particles, no effects, no air puff, no motion trail",
+          "ends": "the standing picture as both the start and the end frame",
+          "generations": 1,
+          "why": "The wedge barely moves and the handle shortens."
+        },
+        {
+          "groupId": "8497a490-626f-4c90-9573-da26843c9bae",
+          "displayName": "close 4",
+          "frameCount": 4,
+          "animationDescription": "a forge bellows closing: the wooden top board comes down like the cover of a book hinged at the iron nozzle, until it lies flat on the bottom board and the pleated leather between them is folded thin; the handle at the tall left end goes down with the top board and keeps its length; the wooden stand, the bottom board and the iron nozzle stay exactly where they are; the same bellows the whole time, no particles, no effects, no air puff, no motion trail",
+          "ends": "no end frame",
+          "generations": 1,
+          "why": "The handle goes upright and the wedge stays as it was."
+        },
+        {
+          "groupId": "b00a0156-c17a-4281-8806-f3c562bedf06",
+          "displayName": "close 6",
+          "frameCount": 6,
+          "animationDescription": "a forge bellows closing: the wooden top board comes down like the cover of a book hinged at the iron nozzle, until it lies flat on the bottom board and the pleated leather between them is folded thin; the handle at the tall left end goes down with the top board and keeps its length; the wooden stand, the bottom board and the iron nozzle stay exactly where they are; the same bellows the whole time, no particles, no effects, no air puff, no motion trail",
+          "ends": "no end frame",
+          "generations": 1,
+          "why": "The handle flails and ends upright; the wedge stays as it was."
+        },
+        {
+          "groupId": "d53cfe0b-c06c-4d0c-b620-b0c7c3511fbd",
+          "displayName": "squash 4",
+          "frameCount": 4,
+          "animationDescription": "a forge bellows squeezed shut: the tall left end of the leather wedge is pressed down to half its height, the wedge gets flat and low, the handle sinks with it; the wooden stand with its legs and the iron nozzle at the right do not move at all; the same bellows the whole time, no particles, no effects, no air puff, no motion trail",
+          "ends": "no end frame",
+          "generations": 1,
+          "why": "The handle turns upward and the wedge stays as it was."
+        },
+        {
+          "groupId": "4f98c21b-b1ce-4486-9468-2588d9a08b1d",
+          "displayName": "pump 8",
+          "frameCount": 8,
+          "animationDescription": "a forge bellows pumping, one full stroke: the tall left end of the leather wedge is pressed down until the wedge is flat and low, then it fills and rises back to its full height; the handle goes down and up with it; the wooden stand with its legs and the iron nozzle at the right do not move at all; the same bellows the whole time, no particles, no effects, no air puff, no motion trail",
+          "ends": "the standing picture as both the start and the end frame",
+          "generations": 1,
+          "why": "The handle curls and the nozzle loses its shape."
+        },
+        {
+          "groupId": "fa7e3f8d-adc5-458f-8a19-49a3e8c4de32",
+          "displayName": "squeeze 4",
+          "frameCount": 4,
+          "animationDescription": "a forge bellows squeezed shut in one smooth push: the wooden top board and the handle at the left end go steadily down, the pleated leather folds thinner and thinner, until the top board lies flat on the bottom board; the wooden stand with its legs and the iron nozzle at the right do not move; the same bellows the whole time, no particles, no effects, no air puff, no motion trail",
+          "ends": "the squeezed state as the end frame",
+          "generations": 1,
+          "why": "The first roll to the squeezed state: the wedge closes steadily, and the handle splits into two prongs on frames 2 and 3."
+        },
+        {
+          "groupId": "52caa464-6b05-442a-9e2b-cce19d534f6a",
+          "displayName": "squeeze 6",
+          "frameCount": 6,
+          "animationDescription": "a forge bellows pressed shut in one smooth push: the wooden top board and the handle at the left end go steadily down, the pleated leather folds thinner and thinner, until the top board lies flat on the bottom board; the wooden stand with its legs and the iron nozzle at the right do not move; the same bellows the whole time, no particles, no effects, no air puff, no motion trail",
+          "ends": "the squeezed state as the end frame",
+          "generations": 1,
+          "why": "The wedge grows taller on frame 3 before it closes."
+        },
+        {
+          "groupId": "ccf26b2d-4b3d-4164-8bb3-dd6cf12e71e7",
+          "displayName": "press 4 a",
+          "frameCount": 4,
+          "animationDescription": "the top board of a forge bellows sinks flat in one smooth push: the pleated leather folds thinner and thinner until the top board lies on the bottom board; the handle at the left end is one straight wooden stick fixed to the top board, it stays one straight stick and tilts from pointing up and left to lying level as the board goes down; the upright post, the wooden stand with its legs and the iron nozzle at the right do not move; the same bellows the whole time, no particles, no effects, no air puff, no motion trail",
+          "ends": "the squeezed state as the end frame",
+          "generations": 1,
+          "why": "The handle stands beside the post as a second prong on frames 1 and 2."
+        },
+        {
+          "groupId": "35454c26-6246-4684-ae32-9433dd6b382f",
+          "displayName": "press 4 b",
+          "frameCount": 4,
+          "animationDescription": "one press of a forge bellows, steady and even: the handle at the left end is a single straight wooden stick, pushed down from high to low and level, and the top board comes down with it, the pleated leather folding flatter in each frame until it is a thin strip; nothing else moves: the upright post, the stand with its two legs and the iron nozzle at the right stay exactly where they are; the same bellows the whole time, no particles, no effects, no air puff, no motion trail",
+          "ends": "the squeezed state as the end frame",
+          "generations": 1,
+          "why": "The handle forks on frame 2."
+        }
+      ],
+      "replacedNote": "Every roll is still an animation of the object in PixelLab, found by its group id; an animation takes no tags. The six made from words alone, with no state to end in, moved the handle and left the wedge open, which is why the squeezed state was made.",
+      "chosenBy": "The agent, 2026-12-01, of the five rolls to the squeezed state, frame by frame at 4× and 6×: the one whose handle stays one stick. The owner judged it good with the kept parts together, 2026-12-01, in art/mockups/forge-working-352x225-2x.png, whose last panels show the press."
+    }
+  },
+  "animationGenerations": 21,
+  "rejected": [
+    {
+      "reviewObjectId": "1be4ddd3-7c3d-4cc2-8184-636e0b9f1fed",
+      "tags": ["heat", "minigame", "forge-bellows", "rejected"],
+      "why": "The other 15 candidates of the pack, which stay in its review object; eight of the 16 read as a bellows, and the owner chose candidate 0."
+    },
+    {
+      "objectId": "7fad15b4-d158-4662-80b6-ad4720c980ee",
+      "tool": "create_map_object",
+      "parameters": {
+        "description": "large blacksmith's bellows on a low wooden stand, flat side-on profile, its iron nozzle points to the right and its long wooden handle sticks out to the left, the brown leather bag fully open between two wooden boards, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 32,
+        "view": "side",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail"
+      },
+      "generations": 1
+    },
+    {
+      "objectId": "c0a57aba-48c3-4abc-85cd-ce2448824b65",
+      "tool": "create_map_object",
+      "parameters": {
+        "description": "forge bellows lying on the ground, flat side-on profile, a wedge of pleated brown leather between a wooden bottom board and a raised wooden top board, its narrow iron nozzle points to the right, a wooden lever handle at its left end, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 32,
+        "view": "side",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail"
+      },
+      "generations": 1
+    },
+    {
+      "objectId": "6b20c0df-c211-442c-a0c1-23caa89105f5",
+      "tool": "create_map_object",
+      "parameters": {
+        "description": "old smithy bellows on a wooden frame, flat side-on profile, two teardrop-shaped wooden boards with a pleated dark leather bag held open between them, the pointed end with an iron nozzle points to the right, one long straight wooden pump handle reaches out to the left, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 32,
+        "view": "side",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail"
+      },
+      "generations": 1
+    },
+    {
+      "objectId": "3e8b67e3-bbfc-49c0-9c1a-e5ba6277079c",
+      "tool": "create_map_object",
+      "parameters": {
+        "description": "giant fireplace bellows resting on a low wooden trestle, seen from the side in flat profile: a long wedge that is tall at its left end and tapers to a point at its right end, a wooden top board and a wooden bottom board with a pleated brown leather bag between them, a brass nozzle at the pointed right end, two wooden handles at the tall left end, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 32,
+        "view": "side",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail"
+      },
+      "generations": 1
+    },
+    {
+      "objectId": "d22dfb03-4891-4a3e-8511-22195c2d562b",
+      "tool": "create_map_object",
+      "parameters": {
+        "description": "large forge bellows lying flat: a pear-shaped wooden top board over a pleated brown leather bag, its wide rounded end at the left with one wooden handle, its narrow end at the right with an iron nozzle that points to the right, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 32,
+        "view": "low top-down",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail"
+      },
+      "generations": 1
+    },
+    {
+      "objectId": "414ff151-f378-4676-9c90-b82d4042e916",
+      "tool": "create_map_object",
+      "parameters": {
+        "description": "blacksmith's accordion bellows in flat side-on profile: two long wooden paddles hinged together at the right, where an iron nozzle points to the right, and spread wide apart at the left, where each paddle ends in a wooden handle, brown leather folded like an accordion fills the gap between the paddles, no stand, no ground patch, black outline, warm earthy tones, NES-era retro pixel art, few colors",
+        "width": 48,
+        "height": 32,
+        "view": "side",
+        "outline": "single color outline",
+        "shading": "flat shading",
+        "detail": "low detail"
+      },
+      "generations": 1
+    }
+  ],
+  "rejectedNote": "None of the six single objects reads as a bellows: they came out as a cart, barrels, a cannon and a gun. Not shown to the owner.",
+  "rejectedTags": ["heat", "minigame", "forge-bellows", "rejected"],
+  "chosenBy": "The owner, 2026-12-01, as bellows 0 of 16 in a mock-up of room D between a hero's hand and the furnace, with the scene at 4× (art/mockups/forge-working-bellows-4x.png).",
+  "shownIn": "The kept parts together, at rest and at each heat, which the owner judged good on 2026-12-01: art/mockups/forge-working-352x225-2x.png, a phone's stage with the scene at 2×, and art/mockups/forge-working-1416x1020-6x.png, the wide page's stage with the scene at 6×.",
+  "verified": "Every PNG here is byte-identical to the same file in two downloads of PixelLab's own export of the object, 2026-12-01."
+}

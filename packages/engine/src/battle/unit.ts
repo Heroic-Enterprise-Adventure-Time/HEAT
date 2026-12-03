@@ -4,7 +4,8 @@
  * Adapted from BattleScript Online, bso-game-shared/src/domain/entity.ts and
  * encounter.ts. Kept: the four lines (columns there), the unit kinds with a
  * resource kind among them, the participant snapshot. New: a unit's
- * gathering traits, and an enemy's drops and XP (decision 0058). Left behind
+ * gathering traits, and an enemy's drops and XP (decision 0058), and its
+ * crafting traits, which no battle reads (decision 0070). Left behind
  * (decision 0030): the grid's rows, equipment, BattleScript's traits, skill
  * trees, behavior sets, quests and appearance. A line holds any number of
  * units, with no order within it; a unit starts on its type's home line.
@@ -41,12 +42,27 @@ export const GATHERING_TRAITS = ["woodcutting", "mining", "skinning"] as const;
 export type GatheringTrait = (typeof GATHERING_TRAITS)[number];
 
 /**
- * One gathering trait a unit carries, at a level, a whole number from 1. A
- * party gathers a drop by the highest level of the drop's trait among its
- * heroes standing; who hit what does not matter (decision 0058).
+ * The crafting traits, named for the craft as a gathering trait is (decision
+ * 0070): what a hero must carry to craft a recipe of that craft. A battle
+ * reads none of them. Smithing joined with the blacksmith (Issue-492). The
+ * list declares the union (typescript.md, rule 18).
+ */
+export const CRAFTING_TRAITS = ["smelting", "smithing"] as const;
+export type CraftingTrait = (typeof CRAFTING_TRAITS)[number];
+
+/** Every trait a unit may carry, gathering and crafting, in a unit type's one list (decision 0070). */
+export const TRAITS = [...GATHERING_TRAITS, ...CRAFTING_TRAITS] as const;
+export type Trait = (typeof TRAITS)[number];
+
+/**
+ * One trait a unit carries, at a level, a whole number from 1. A party
+ * gathers a drop by the highest level of the drop's trait among its heroes
+ * standing; who hit what does not matter (decision 0058). A recipe is
+ * crafted by one hero who carries its trait at its level or above (decision
+ * 0070).
  */
 export interface TraitLevel {
-  readonly trait: GatheringTrait;
+  readonly trait: Trait;
   readonly level: number;
 }
 
@@ -56,15 +72,15 @@ export interface UnitStats {
   readonly speed: number;
   readonly damage: number;
   /**
-   * The unit's gathering traits, one entry a trait at most and any number of
-   * them; a trait with no entry is not carried. A list, as a cost is, so the
-   * hub's snapshot is the engine's field for field.
+   * The unit's traits, gathering and crafting, one entry a trait at most and
+   * any number of them; a trait with no entry is not carried. A list, as a
+   * cost is, so the hub's snapshot is the engine's field for field.
    */
   readonly traits: readonly TraitLevel[];
 }
 
 /** The unit's level in a trait, 0 where its stats name none. */
-export function traitLevel(stats: UnitStats, trait: GatheringTrait): number {
+export function traitLevel(stats: UnitStats, trait: Trait): number {
   return stats.traits.find((t) => t.trait === trait)?.level ?? 0;
 }
 

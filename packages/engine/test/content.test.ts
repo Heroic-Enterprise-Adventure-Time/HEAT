@@ -4,6 +4,7 @@ import { mapValues } from "es-toolkit";
 import { describe, expect, it } from "vitest";
 
 import {
+  amountWords,
   buildRefusal,
   FACILITIES,
   facilityArtLevel,
@@ -17,6 +18,7 @@ import {
   JOBS,
   location,
   LOCATIONS,
+  materialName,
   must,
   nextLevel,
   PRESENTATIONS,
@@ -102,11 +104,11 @@ describe("static content", () => {
     }
   });
 
-  it("recruits the knight at Highcrag alone, at hall level 1, for ore and hide: the first thing that costs hide", () => {
+  it("recruits the knight at Highcrag alone, at hall level 1, for copper ore and hide: the first thing that costs hide", () => {
     for (const l of LOCATIONS.filter((l) => l.id !== HIGHCRAG)) expect(l.recruits.map((r) => r.unitType), l.id).not.toContain("knight");
     const knight = must(location(HIGHCRAG)?.recruits.find((r) => r.unitType === "knight"), "Highcrag's knight");
     expect(knight.hallLevel).toBe(1);
-    expect(knight.cost).toEqual([{ material: "ore", amount: 50 }, { material: "hide", amount: 4 }]);
+    expect(knight.cost).toEqual([{ material: "copper-ore", amount: 50 }, { material: "hide", amount: 4 }]);
     const costsHide = (cost: readonly { material: string }[]) => cost.some((c) => c.material === "hide");
     const others = [
       ...LOCATIONS.flatMap((l) => l.recruits.filter((r) => r !== knight).map((r) => r.cost)),
@@ -115,8 +117,8 @@ describe("static content", () => {
     expect(others.filter(costsHide)).toEqual([]);
   });
 
-  it("lets a camp build the quarry for 60 timber and 40 ore, one level, with nothing first, at Highcrag alone", () => {
-    expect(FACILITIES.quarry.levels).toEqual([{ cost: [{ material: "timber", amount: 60 }, { material: "ore", amount: 40 }], requires: [] }]);
+  it("lets a camp build the quarry for 60 pine logs and 40 copper ore, one level, with nothing first, at Highcrag alone", () => {
+    expect(FACILITIES.quarry.levels).toEqual([{ cost: [{ material: "pine-logs", amount: 60 }, { material: "copper-ore", amount: 40 }], requires: [] }]);
     expect(LOCATIONS.filter((l) => l.buildableFacilities.includes("quarry")).map((l) => l.id)).toEqual([HIGHCRAG]);
   });
 
@@ -127,14 +129,14 @@ describe("static content", () => {
     }
   });
 
-  it("starts a new player at Millbrook, which recruits the villager, the lumberjack, the miner, the fighter and the ranger", () => {
+  it("starts a new player at Millbrook, which recruits the villager, the lumberjack, the miner, the fighter, the ranger and the blacksmith", () => {
     expect(location(STARTING_LOCATION)?.name).toBe("Millbrook");
-    expect(location(STARTING_LOCATION)?.recruits.map((r) => r.unitType)).toEqual(["villager", "lumberjack", "miner", "fighter", "ranger"]);
+    expect(location(STARTING_LOCATION)?.recruits.map((r) => r.unitType)).toEqual(["villager", "lumberjack", "miner", "fighter", "ranger", "blacksmith"]);
     expect(location(STARTING_LOCATION)?.sharedFacilities).toEqual(["job-board"]);
   });
 
-  it("lets a Millbrook camp build a mine, a lumber camp and a caravan hub, none of them already standing", () => {
-    expect(location(STARTING_LOCATION)?.buildableFacilities).toEqual(["mine", "lumber-camp", "caravan-hub"]);
+  it("lets a Millbrook camp build a mine, a lumber camp, a caravan hub, a forge and a blacksmith's, none of them already standing", () => {
+    expect(location(STARTING_LOCATION)?.buildableFacilities).toEqual(["mine", "lumber-camp", "caravan-hub", "forge", "smithy"]);
     for (const l of LOCATIONS) {
       for (const kind of l.buildableFacilities) {
         expect(l.ownFacilities).not.toContain(kind);
@@ -148,9 +150,9 @@ describe("static content", () => {
     const villager = must(recruits.find((r) => r.unitType === "villager"), "the villager recruit");
     const fighter = must(recruits.find((r) => r.unitType === "fighter"), "the fighter recruit");
     expect(recruitCost(villager, 0)).toEqual([]);
-    expect(recruitCost(villager, 1)).toEqual([{ material: "timber", amount: 20 }]);
-    expect(recruitCost(fighter, 0)).toEqual([{ material: "ore", amount: 40 }]);
-    expect(recruitCost(fighter, 2)).toEqual([{ material: "ore", amount: 40 }]);
+    expect(recruitCost(villager, 1)).toEqual([{ material: "pine-logs", amount: 20 }]);
+    expect(recruitCost(fighter, 0)).toEqual([{ material: "copper-ore", amount: 40 }]);
+    expect(recruitCost(fighter, 2)).toEqual([{ material: "copper-ore", amount: 40 }]);
   });
 
   it("caps a camp's heroes and stock by its hall's and warehouse's levels", () => {
@@ -172,19 +174,31 @@ describe("static content", () => {
     expect(facilityArtLevel("job-board", 4)).toBe(1);
   });
 
+  it("names every facility under art/facilities, or its provenance says in madeFor which issue adds it", () => {
+    // Art made before the engine has its facility is kept only with the issue that adds it (assets.md, rule 17).
+    for (const { set, provenance } of artSets("facilities")) {
+      if (Object.hasOwn(FACILITIES, set)) continue;
+      const madeFor = provenance["madeFor"];
+      const where = `art/facilities/${set}/provenance.json's madeFor, as FACILITIES has no ${set}`;
+      expect(typeof madeFor, where).toBe("string");
+      // The issue that adds the facility, not the one that made its art.
+      expect(madeFor, where).toMatch(/Issue-\d+ adds/);
+    }
+  });
+
   it("prices the mine's first level by the first progression, and keeps every level-1 cost within a level-1 warehouse", () => {
-    expect(nextLevel("mine", 0)).toEqual({ level: 1, cost: [{ material: "timber", amount: 60 }, { material: "cloth", amount: 3 }], requires: [] });
+    expect(nextLevel("mine", 0)).toEqual({ level: 1, cost: [{ material: "pine-logs", amount: 60 }, { material: "cloth", amount: 3 }], requires: [] });
     for (const kind of Object.keys(FACILITIES) as FacilityKind[]) {
       for (const { amount } of FACILITIES[kind].levels[0]?.cost ?? []) expect(amount).toBeLessThanOrEqual(warehouseCapacity(1));
     }
   });
 
   it("refuses a build at the highest level, then for a missing facility, then for the cost", () => {
-    const poor = { levels: { "heroes-hall": 1, warehouse: 1 }, holdings: [{ material: "timber", balance: 60 }] };
+    const poor = { levels: { "heroes-hall": 1, warehouse: 1 }, holdings: [{ material: "pine-logs", balance: 60 }] };
     expect(buildRefusal({ ...poor, levels: { mine: 2 } }, "mine")?.code).toBe("MAX_LEVEL");
     expect(buildRefusal(poor, "caravan-hub")).toMatchObject({ code: "REQUIRES", missing: [{ kind: "warehouse", level: 2 }] });
     expect(buildRefusal(poor, "mine")).toMatchObject({ code: "INSUFFICIENT_RESOURCES", short: [{ material: "cloth", amount: 3, balance: 0 }] });
-    expect(buildRefusal({ ...poor, holdings: [{ material: "timber", balance: 60 }, { material: "cloth", balance: 3 }] }, "mine")).toBeNull();
+    expect(buildRefusal({ ...poor, holdings: [{ material: "pine-logs", balance: 60 }, { material: "cloth", balance: 3 }] }, "mine")).toBeNull();
   });
 
   it("refuses a recruit for the hall's level, then for a full hall, then for the price, and never the free villager for its price", () => {
@@ -205,6 +219,35 @@ describe("static content", () => {
     expect(new Set(all).size).toBe(all.length);
     const largestHall = Math.max(...HALL_CAPACITY);
     for (const p of PRESENTATIONS) expect(heroNames(p).length).toBeGreaterThan(largestHall);
+  });
+});
+
+describe("materialName", () => {
+  it("names a resource by its id, with a space for each hyphen, and an old id by today's", () => {
+    expect(materialName("copper-ingots")).toBe("copper ingots");
+    expect(materialName("timber")).toBe("pine logs");
+    expect(materialName("iron-bars")).toBe("iron bars");
+  });
+});
+
+describe("amountWords (Issue-502)", () => {
+  it("says an amount with the resource's name, and an old id by today's", () => {
+    expect(amountWords("copper-ingots", 3)).toBe("3 copper ingots");
+    expect(amountWords("copper-ingots", 0)).toBe("0 copper ingots");
+    expect(amountWords("timber", 60)).toBe("60 pine logs");
+  });
+
+  it("names one of a resource as one, and one that is not counted as it is", () => {
+    expect(amountWords("copper-ingots", 1)).toBe("1 copper ingot");
+    expect(amountWords("pine-logs", 1)).toBe("1 pine log");
+    expect(amountWords("timber", 1)).toBe("1 pine log");
+    expect(amountWords("cloth", 1)).toBe("1 cloth");
+    expect(amountWords("copper-ore", 1)).toBe("1 copper ore");
+  });
+
+  it("names an id this engine does not know as materialName does, whatever the amount, an inherited property's name included", () => {
+    expect(amountWords("iron-bars", 1)).toBe("1 iron bars");
+    expect(amountWords("toString", 1)).toBe("1 toString");
   });
 });
 

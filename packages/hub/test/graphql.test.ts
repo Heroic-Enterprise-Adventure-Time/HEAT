@@ -2,20 +2,22 @@ import { randomUUID } from "node:crypto";
 
 import { DeleteCommand, type DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import type { Context as LambdaContext } from "aws-lambda";
-import { constantCase } from "es-toolkit";
+import { constantCase, range } from "es-toolkit";
 import { type GraphQLSchema, isInputObjectType, isObjectType } from "graphql";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { CART_CAPACITY, HALL_CAPACITY, location, MAX_PARTY, must, UNLOCK_IDS } from "@heat/engine";
+import { CART_CAPACITY, HALL_CAPACITY, location, MAX_INPUT_LOG, MAX_PARTY, must, UNLOCK_IDS, WAREHOUSE_CAPACITY, warehouseCapacity } from "@heat/engine";
 
 import type { Tables } from "../src/db/client.js";
 import { Repository } from "../src/db/repository.js";
 import { schema } from "../src/schema/schema.js";
 import { MAX_ABILITY_ID, MAX_OVERRIDES } from "../src/submit.js";
 import { type Checked, refusing } from "./checks.js";
-import { connected, emptyResult, player, putRecentAdventure, putSettledAdventure, putUnlock, recentAdventure, settledAdventure } from "./data.js";
+import { build, connected, emptyResult, player, putParty, putRecentAdventure, putSettledAdventure, putUnlock, recentAdventure, settledAdventure, stock } from "./data.js";
 import { event, type Handler, loadHandler } from "./event.js";
 import { locationKeys } from "./keys.js";
+import { smeltingLog } from "./plays.js";
+import { VERSION } from "./versions.js";
 
 /**
  * Drives the Lambda handler with synthesized HTTP API (payload 2.0) events,
@@ -114,6 +116,15 @@ const RETIRE = `mutation($id: ID!) {
     ... on RetireHeroSuccess { hero { id status retiredAt } }
   }
 }` as Query<{ retireHero: Result<"hero", { id: string; status: string; retiredAt: string | null }> }>;
+const CRAFT = `mutation($requestId: UUID!, $heroId: ID!, $count: PositiveInt!, $inputLog: [NonNegativeInt!] = []) {
+  craftRecipe(input: { requestId: $requestId, location: "millbrook", recipe: "smelt-copper", heroId: $heroId, count: $count, inputLog: $inputLog }) {
+    __typename
+    ... on CraftRecipeSuccess { craft { id location recipe heroId count made { material amount } upgraded { material amount } tier bonus lost madeAt camp { location } } }
+    ... on WarehouseFull { material amount room }
+    ... on EngineUpdated { version }
+    ... on Error { message }
+  }
+}` as Query<{ craftRecipe: Result<"craft", { id: string; madeAt: string; tier: string; bonus: number; made: { amount: number } }> }>;
 
 describe("authorization at the field level", () => {
   it("serves public fields to anyone and private fields only to the owner", async () => {
@@ -121,7 +132,7 @@ describe("authorization at the field level", () => {
     const other = player();
     const email = "owner@example.com";
     await repo.putPlayer({ id: owner, name: email });
-    await repo.setBalance(owner, "millbrook", "timber", 5);
+    await repo.setBalance(owner, "millbrook", "pine-logs", 5);
 
     const q = `query($id: ID!) { player(id: $id) { id name camps { location holdings { material balance } } heroes { id } } }`;
 
@@ -139,7 +150,7 @@ describe("authorization at the field level", () => {
     expect(asOwner.errors).toBeUndefined();
     expect(asOwner.data?.player.name).toBe(email);
     // The engine's `timber` is the enum value TIMBER on the wire (graphql.md, rule 4).
-    expect(asOwner.data?.player.camps).toEqual([{ location: "millbrook", holdings: [{ material: "TIMBER", balance: 5 }] }]);
+    expect(asOwner.data?.player.camps).toEqual([{ location: "millbrook", holdings: [{ material: "PINE_LOGS", balance: 5 }] }]);
 
     const anonymous = await gql(`{ me { id } }` as Query<{ me: unknown }>);
     expect(anonymous.data?.me).toBeNull();
@@ -204,7 +215,7 @@ describe("the camp through the graph", () => {
     // The refusal is data: a member of the result union, with its message, and no entry in errors.
     const second = await gql(RECRUIT, { id: randomUUID() }, p);
     expect(second.errors).toBeUndefined();
-    expect(second.data?.recruitHero).toEqual({ __typename: "InsufficientResources", message: "a villager costs 20 timber, and the camp has 0" });
+    expect(second.data?.recruitHero).toEqual({ __typename: "InsufficientResources", message: "a villager costs 20 pine logs, and the camp has 0" });
   });
 
   it("answers a unit type the hall is too low for with HallLevel and the level it needs", async () => {
@@ -215,6 +226,73 @@ describe("the camp through the graph", () => {
     const refused = await gql(recruit, { id: randomUUID(), unitType: constantCase(high.unitType) }, player());
     expect(refused.errors).toBeUndefined();
     expect(refused.data?.recruitHero).toEqual({ __typename: "HallLevel", level: high.hallLevel, message: `a ${high.unitType} needs a level ${high.hallLevel} hall` });
+  });
+
+  it("crafts a batch at the forge, answers its repeat in any case of the ids with the same craft, and a craft with no room as WarehouseFull", async () => {
+    const p = player();
+    const [miner] = await putParty(db, tables, p, ["miner"], "millbrook");
+    const heroId = must(miner, "the miner").id;
+    await build(repo, p, "millbrook", "forge");
+    await stock(repo, p, "millbrook", { "copper-ore": 30, "copper-ingots": warehouseCapacity(1) - 2 });
+
+    const requestId = randomUUID();
+    const made = await gql(CRAFT, { requestId, heroId, count: 2 }, p);
+    expect(made.errors).toBeUndefined();
+    expect(made.data?.craftRecipe).toEqual({
+      __typename: "CraftRecipeSuccess",
+      craft: { id: requestId, location: "millbrook", recipe: "smelt-copper", heroId, count: 2, made: { material: "COPPER_INGOTS", amount: 2 }, upgraded: null, tier: "STANDARD", bonus: 0, lost: 0, madeAt: expect.any(String) as unknown, camp: { location: "millbrook" } },
+    });
+    const again = await gql(CRAFT, { requestId: requestId.toUpperCase(), heroId: heroId.toUpperCase(), count: 2 }, p);
+    expect(again.data?.craftRecipe).toEqual(made.data?.craftRecipe);
+    expect((await repo.holdings(p, "millbrook")).find((h) => h.material === "copper-ore")?.balance).toBe(20);
+
+    // The refusal is data, with what the craft makes and the room there is.
+    const full = await gql(CRAFT, { requestId: randomUUID(), heroId, count: 1 }, p);
+    expect(full.errors).toBeUndefined();
+    expect(full.data?.craftRecipe).toEqual({
+      __typename: "WarehouseFull",
+      message: "The warehouse is short of room for copper ingots: this makes 1, and it has room for 0.",
+      material: "COPPER_INGOTS",
+      amount: 1,
+      room: 0,
+    });
+
+    // Another player's hero is not said to exist, and a caller with no token crafts nothing.
+    const theirs = await gql(CRAFT, { requestId: randomUUID(), heroId, count: 1 }, player());
+    expect(theirs.data?.craftRecipe).toBeNull();
+    expect(theirs.errors?.[0]?.extensions?.["code"]).toBe("BAD_USER_INPUT");
+    const anonymous = await gql(CRAFT, { requestId: randomUUID(), heroId, count: 1 });
+    expect(anonymous.errors?.[0]?.extensions?.["code"]).toBe("UNAUTHENTICATED");
+  });
+
+  it("plays a craft's log to its tier, seeded by the request's id in lower case, and refuses a play from a page of another version as EngineUpdated", async () => {
+    const p = player();
+    const [miner] = await putParty(db, tables, p, ["miner"], "millbrook");
+    const heroId = must(miner, "the miner").id;
+    await build(repo, p, "millbrook", "forge");
+    await stock(repo, p, "millbrook", { "copper-ore": 30 });
+    const requestId = randomUUID();
+    const inputLog = smeltingLog(requestId, "perfect");
+
+    // The refusal is data, the response says the page is behind, and nothing is crafted.
+    const stale = await gql(CRAFT, { requestId, heroId, count: 1, inputLog }, p, { "heat-version": "0".repeat(40) });
+    expect(stale.errors).toBeUndefined();
+    expect(stale.data?.craftRecipe).toEqual({ __typename: "EngineUpdated", version: VERSION, message: "The game has been updated since this was played, so nothing was crafted." });
+    expect(stale.extensions?.["outdated"]).toBe(true);
+    expect(await repo.craftApplied(p, requestId)).toBeUndefined();
+
+    // The hub's own draw decides the bonus: one more ingot, or none.
+    const made = await gql(CRAFT, { requestId: requestId.toUpperCase(), heroId, count: 1, inputLog }, p, { "heat-version": VERSION });
+    expect(made.errors).toBeUndefined();
+    const craft = made.data?.craftRecipe.craft;
+    expect(craft).toMatchObject({ id: requestId, tier: "PERFECT", lost: 0 });
+    expect([0, 1]).toContain(craft?.bonus);
+    expect(craft?.made.amount).toBe(1 + (craft?.bonus ?? 0));
+
+    // A log that is no play is malformed input.
+    const backwards = await gql(CRAFT, { requestId: randomUUID(), heroId, count: 1, inputLog: [5, 4] }, p, { "heat-version": VERSION });
+    expect(backwards.data?.craftRecipe).toBeNull();
+    expect(backwards.errors?.[0]?.extensions?.["code"]).toBe("BAD_USER_INPUT");
   });
 
   it("retires the villager, which frees the next villager", async () => {
@@ -385,7 +463,7 @@ describe("the camp through the graph", () => {
       db,
       tables.location,
       settledAdventure("caravan-to-highcrag", new Date("2020-01-01T00:00:00.000Z"), {
-        caravan: { destination: "highcrag", cargo: [{ material: "ore", amount: 30 }], staying: [escort, rider], riders: [{ heroId: rider, name: "Cora" }] },
+        caravan: { destination: "highcrag", cargo: [{ material: "copper-ore", amount: 30 }], staying: [escort, rider], riders: [{ heroId: rider, name: "Cora" }] },
       }),
     );
     onTestFinished(async () => {
@@ -489,6 +567,7 @@ describe("the adventure loop through the graph", () => {
     const hero = randomUUID();
     const largest = Math.max(...CART_CAPACITY);
     const largestHall = Math.max(...HALL_CAPACITY);
+    const largestWarehouse = Math.max(...WAREHOUSE_CAPACITY);
     const PARTY_SIZE = `a party is 1 to ${MAX_PARTY} heroes`;
     const NOT_A_UUID = `${randomUUID()}}`;
 
@@ -503,6 +582,10 @@ describe("the adventure loop through the graph", () => {
      * fails here until it has a case.
      */
     const CHECKS: Record<string, readonly Case[]> = {
+      "CraftRecipeInput.count": [["more than the largest warehouse holds", CRAFT, { requestId: randomUUID(), heroId: hero, count: largestWarehouse + 1 }, `a craft makes at most ${largestWarehouse} at once`]],
+      "CraftRecipeInput.heroId": [],
+      "CraftRecipeInput.inputLog": [["a log of too many entries", CRAFT, { requestId: randomUUID(), heroId: hero, count: 1, inputLog: range(MAX_INPUT_LOG + 1) }, `a log holds at most ${MAX_INPUT_LOG} entries`]],
+      "CraftRecipeInput.requestId": [["what the scalar lets through as a UUID", CRAFT, { requestId: NOT_A_UUID, heroId: hero, count: 1 }, "a request id is a UUID"]],
       "OverrideInput.abilityId": [["an ability id of too many characters", ANY_LOG, { log: [{ ...unitEntry, abilityId: "a".repeat(MAX_ABILITY_ID + 1) }] }, `an ability id is at most ${MAX_ABILITY_ID} characters`]],
       "Query.heroesSeenAt(location)": [["a location the content does not hold", AT("heroesSeenAt"), { location: "nowhere" }, "no location nowhere"]],
       "Query.recentAdventuresAt(location)": [["a location the content does not hold", AT("recentAdventuresAt"), { location: "nowhere" }, "no location nowhere"]],
@@ -511,8 +594,8 @@ describe("the adventure loop through the graph", () => {
       "RecruitHeroInput.requestId": [["what the scalar lets through as a UUID", RECRUIT, { id: NOT_A_UUID }, "a request id is a UUID"]],
       "RetireHeroInput.heroId": [],
       "StartAdventureInput.cargo": [
-        ["a resource twice", CARAVAN_START, { cargo: [{ material: "ORE", amount: 1 }, { material: "ORE", amount: 1 }], staying: [] }, "a resource is in the cargo twice"],
-        ["more than the largest cart carries", CARAVAN_START, { cargo: [{ material: "ORE", amount: largest }, { material: "TIMBER", amount: 1 }], staying: [] }, `a cart carries at most ${largest} in all`],
+        ["a resource twice", CARAVAN_START, { cargo: [{ material: "COPPER_ORE", amount: 1 }, { material: "COPPER_ORE", amount: 1 }], staying: [] }, "a resource is in the cargo twice"],
+        ["more than the largest cart carries", CARAVAN_START, { cargo: [{ material: "COPPER_ORE", amount: largest }, { material: "PINE_LOGS", amount: 1 }], staying: [] }, `a cart carries at most ${largest} in all`],
       ],
       "StartAdventureInput.heroIds": [
         ["a party of none", START, { requestId: randomUUID(), heroIds: [] }, PARTY_SIZE],

@@ -12,6 +12,18 @@ const result: PossibleTypesResultData = {
       "MaxLevel",
       "Requires"
     ],
+    "CraftRecipeResult": [
+      "Conflict",
+      "CraftRecipeSuccess",
+      "EngineUpdated",
+      "HeroAdventuring",
+      "HeroDead",
+      "HeroNotHere",
+      "HeroRetired",
+      "InsufficientResources",
+      "Requires",
+      "WarehouseFull"
+    ],
     "DiscardAdventureResult": [
       "AdventureSettled",
       "AdventureVerifiable",
@@ -33,7 +45,8 @@ const result: PossibleTypesResultData = {
       "HeroRetired",
       "InsufficientResources",
       "MaxLevel",
-      "Requires"
+      "Requires",
+      "WarehouseFull"
     ],
     "JoinGameResult": [
       "JoinGameSuccess"

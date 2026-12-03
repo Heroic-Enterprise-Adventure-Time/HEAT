@@ -34,6 +34,13 @@ export interface MigrationContext {
   readonly tables: Tables;
   /** Where the pass stopped last, as `pause` saved it; undefined at a pass's start. */
   readonly checkpoint: unknown;
+  /**
+   * The pass's number in the journal, from 1, the same for every invocation
+   * that resumes it: what a migration names a write by when a later pass may
+   * make the same write again, as a ledger entry for a holding folded twice
+   * (Issue-471).
+   */
+  readonly pass: number;
   /** Adds to the pass's counts, which the journal keeps and the run's summary shows. */
   count(scanned: number, changed: number): void;
   /** How long the invocation has before the function's timeout, in milliseconds. */
