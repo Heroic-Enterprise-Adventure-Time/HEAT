@@ -156,8 +156,8 @@ const heroItem = (hero: string) => within(itemHolding('Party', 'group', `${hero}
  */
 const BETWEEN_FIGHTS = 'Between fights: abilities are for a fight or a gather.';
 const betweenFights = () => screen.getByText(BETWEEN_FIGHTS);
-/** The villager's chop, which can be used once the party is among the trees. */
-const chop = () => abilities('Wren').getByRole('button', { name: 'Chop' });
+/** The villager's strike, which can be used in a fight or a gather. */
+const strike = () => abilities('Wren').getByRole('button', { name: 'Strike' });
 /**
  * The live region that says what the party carries: in the page from the start, and empty while it carries nothing.
  * It is named, since a lesson's line is a live region of the same page.
@@ -171,19 +171,19 @@ describe('Adventure', () => {
     const { run } = await renderAdventure(fakeGame());
     expect(screen.getByRole('heading', { name: 'Pine logs from the near woods', level: 2 })).toBeInTheDocument();
     expect(screen.queryByText(/^Stage \d/)).not.toBeInTheDocument();
-    expect(textsOf(abilities('Wren').getAllByRole('button'))).toEqual(['Strike', 'Chop', 'Mine', 'Move up']);
+    expect(textsOf(abilities('Wren').getAllByRole('button'))).toEqual(['Strike', 'Move up']);
     expect(textsOf(abilities('Wat').getAllByRole('button'))).toEqual(['Guard', 'Strike']);
     // The job opens with a gather, so the buttons can be used from the start.
-    expect(chop()).toBeEnabled();
+    expect(strike()).toBeEnabled();
     await run(7000);
-    expect(chop()).toBeDisabled();
+    expect(strike()).toBeDisabled();
     // The reason is beside the disabled buttons, and each hero's group is described by it.
     const wait = BETWEEN_FIGHTS;
     expect(betweenFights()).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Wren next action' })).toHaveAccessibleDescription(wait);
 
     await run(3000);
-    expect(chop()).toBeEnabled();
+    expect(strike()).toBeEnabled();
     expect(screen.queryByText(/^Stage \d/)).not.toBeInTheDocument();
     expect(screen.queryByText(wait)).not.toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Wren next action' })).not.toHaveAccessibleDescription();
@@ -213,22 +213,22 @@ describe('Adventure', () => {
     const { run, user } = await renderAdventure(fakeGame());
     // By 11 s, in the second gather, the villager stands on the front line, where the tree is in reach.
     await run(11_000);
-    await user.click(abilities('Wren').getByRole('button', { name: 'Chop' }));
-    expect(await heroItem('Wren').findByText('Next: Chop')).toBeInTheDocument();
-    expect(abilities('Wren').getByRole('button', { name: 'Chop' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(strike());
+    expect(await heroItem('Wren').findByText('Next: Strike')).toBeInTheDocument();
+    expect(strike()).toHaveAttribute('aria-pressed', 'true');
     await run(3000);
     expect(heroItem('Wren').queryByText(/^Next:/)).not.toBeInTheDocument();
     expect(loadRun('a1')?.log).toEqual([
-      { kind: 'unit', acceptedAtSimTime: expect.any(Number) as number, unitId: 'h2', override: { kind: 'force-action', abilityId: 'chop' } },
+      { kind: 'unit', acceptedAtSimTime: expect.any(Number) as number, unitId: 'h2', override: { kind: 'force-action', abilityId: 'strike' } },
     ]);
   });
 
   it('drops a forced action its hero cannot use at its turn, and logs nothing', async () => {
     const { run, user } = await renderAdventure(fakeGame());
-    await run(4100);
-    // No copper vein in the near woods.
-    await user.click(abilities('Wren').getByRole('button', { name: 'Mine' }));
-    expect(await heroItem('Wren').findByText('Next: Mine')).toBeInTheDocument();
+    // By 11 s the villager stands on the front line, with no line ahead of it to move up to.
+    await run(11_000);
+    await user.click(abilities('Wren').getByRole('button', { name: 'Move up' }));
+    expect(await heroItem('Wren').findByText('Next: Move up')).toBeInTheDocument();
     await run(3000);
     expect(heroItem('Wren').queryByText(/^Next:/)).not.toBeInTheDocument();
     expect(loadRun('a1')?.log).toEqual([]);
@@ -247,7 +247,7 @@ describe('Adventure', () => {
     await user.click(button('4×'));
     await waitFor(() => { expect(button('4×')).toHaveAttribute('aria-pressed', 'true'); });
     await run(1100);
-    expect(chop()).toBeEnabled();
+    expect(strike()).toBeEnabled();
   });
 
   it('orders a retreat, which stays selected, and the run ends with it in the log', async () => {
@@ -270,7 +270,7 @@ describe('Adventure', () => {
     expect(scene.fed).toEqual([]);
     scene.release();
     await run(4100);
-    expect(chop()).toBeEnabled();
+    expect(strike()).toBeEnabled();
     expect(scene.fed.length).toBeGreaterThan(0);
     // Past the first gather and its beat, the second gather's clock waits for its tree to come on: nothing more happens until then.
     await run(6000);
@@ -339,7 +339,7 @@ describe('Adventure', () => {
     const { run } = await renderAdventure(fakeGame(), scene);
     scene.release();
     await run(4100);
-    expect(chop()).toBeEnabled();
+    expect(strike()).toBeEnabled();
     const fed = scene.fed.length;
     // Everyone on, the clock runs at once: the minute asked for with the entry was never held.
     scene.release();
@@ -373,7 +373,7 @@ describe('Adventure', () => {
     expect(screen.getByText('Picked up where you left off.')).toBeInTheDocument();
     // Picked up, everyone stands where they were: nobody runs on.
     expect(scene.resets.map((r) => r.enter)).toEqual([false]);
-    expect(chop()).toBeEnabled();
+    expect(strike()).toBeEnabled();
   });
 
   it('begins a run only once the scene has the art of the party and of everyone this adventure sets against it', async () => {
@@ -394,7 +394,7 @@ describe('Adventure', () => {
     await scene.artArrives();
     await run(4100);
     expect(scene.resets).toMatchObject([{ field: { stage: 0 }, enter: true }]);
-    expect(chop()).toBeEnabled();
+    expect(strike()).toBeEnabled();
   });
 
   // A job that varies (Issue-341): the scene is handed the art of who this adventure's seed rolls, the first job's wolf among them only on a run that meets one.
@@ -692,7 +692,7 @@ describe("the battle's lessons on the adventure's page (Issue-453)", () => {
     expect(lessons.seen).toEqual([{ kind: 'playback' }, { kind: 'playback' }, { kind: 'playback' }]);
     // Two seconds at 2x are four on the adventure's clock, inside the first gather.
     await run(2000);
-    await user.click(abilities('Wren').getByRole('button', { name: 'Chop' }));
+    await user.click(strike());
     await user.click(button('Press on'));
     await user.click(button('Retreat'));
     expect(lessons.seen.slice(3)).toEqual([{ kind: 'force' }, { kind: 'retreat' }]);

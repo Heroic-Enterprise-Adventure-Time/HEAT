@@ -650,7 +650,7 @@ describe("A facility's recipes as a camp is offered them (Issue-490)", () => {
 
 describe('Game, submitting an adventure', () => {
   const log = [
-    { kind: 'unit' as const, acceptedAtSimTime: 6829, unitId: 'h1', override: { kind: 'force-action' as const, abilityId: 'chop' } },
+    { kind: 'unit' as const, acceptedAtSimTime: 6829, unitId: 'h1', override: { kind: 'force-action' as const, abilityId: 'strike' } },
     { kind: 'party' as const, acceptedAtSimTime: 20_000, order: 'retreat' as const },
   ];
 
@@ -665,7 +665,7 @@ describe('Game, submitting an adventure', () => {
       input: {
         adventureId: 'a1',
         overrides: [
-          { kind: 'UNIT', acceptedAtSimTime: 6829, unitId: 'h1', abilityId: 'chop' },
+          { kind: 'UNIT', acceptedAtSimTime: 6829, unitId: 'h1', abilityId: 'strike' },
           { kind: 'PARTY', acceptedAtSimTime: 20_000, order: 'RETREAT' },
         ],
       },
