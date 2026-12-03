@@ -1,6 +1,6 @@
 # 0071: `pull_request_target` allowed for the two plan workflows by a repository Actions event policy
 
-- **Status:** Decided.
+- **Status:** Decided; amended 2026-12-03 by Issue-514 (`release.yml`'s first runs under the policy).
 - **Date:** 2026-12-02
 - **Amends:** 0020, "Where a plan runs": the event a pull request's plan runs on is blocked by GitHub's default in a public repository, and runs only because a repository policy allows it. 0021, the `prod` plan and the "Release source" guard on the pull request to `release`, which run on the same event.
 
@@ -17,6 +17,14 @@
 **The repository's Actions policies are files.** Every repository Actions policy is a JSON body under `.github/actions-policies/`, as each ruleset is under `.github/rulesets/`. It changes by a reviewed pull request, and the owner applies it with `gh api`: `POST /repos/{owner}/{repo}/actions/policies` to create, `PUT .../actions/policies/{id}` to change, with the header `X-GitHub-Api-Version: 2026-03-10`. The lockfile policy of 0047, "Require Lockfile" (policy 12559), was applied without a file. It is written down beside this one exactly as it reads back.
 
 **What it leaves exposed.** The same as 0020 accepted before 2026-12-02. A head in this repository runs its Terraform with the plan role and the environment's secrets. A pull request from a fork starts a run of either workflow, which refuses it at the first job's `if`. `actions/checkout` v7, which both workflows pin, would refuse a fork's head under `pull_request_target` in any case. What the default adds for a fork, that the run does not start at all, is given up for these two files.
+
+## Amendment: `release.yml`'s first runs under the policy (Issue-514, 2026-12-03)
+
+The policy holds for `release.yml` on both its events, as the twentieth release showed (Issue-516). Nothing in the Decision changes.
+
+- **`pull_request_target`:** PR-517's run 47043475762 started, passed "Release source" and posted the `prod` plan.
+- **`push`:** the merge's run 47044322868 started, applied `prod`, ran the migrations and the smoke test, and wrote the tag `v2026.12.03` and its Release.
+- **Policy insights,** which no agent role reads, as the owner read it on 2026-12-03 for PR-519: no entry after the policy was applied, so neither run was blocked. The two newest entries, `pull_request_target` runs marked "Active" and "Blocked", are PR-512's runs at 00:01 and 00:26 UTC. Every entry before them, back to 2026-12-01 and as late as about 19:30 UTC on 2026-12-02, is marked "Evaluate" and "Would block", so GitHub's block was enforced on this repository between then and 00:01 UTC on 2026-12-03.
 
 ## Considered and not chosen
 
