@@ -1,7 +1,7 @@
 {
   "set": "mine-01",
   "kind": "action effect",
-  "abilities": ["mine"],
+  "nodes": ["ore-vein", "stone-outcrop"],
   "service": {
     "name": "PixelLab",
     "plan": "Tier 1: Pixel Apprentice",

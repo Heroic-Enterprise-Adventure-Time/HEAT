@@ -486,7 +486,7 @@ export function isResourceType(type: string): type is ResourceType {
   return (RESOURCE_TYPES as readonly string[]).includes(type);
 }
 
-export type AbilityId = "strike" | "strike-weakest" | "strike-cart" | "bite" | "guard" | "chop" | "mine" | "shoot" | "throw-rock" | "move-up";
+export type AbilityId = "strike" | "strike-weakest" | "strike-cart" | "bite" | "guard" | "shoot" | "throw-rock" | "move-up";
 
 const FRONT_ONLY: readonly LineReach[] = [{ actorLine: "front", targetLines: ["front"] }];
 
@@ -494,14 +494,11 @@ const ANY_LINE: readonly LineReach[] = LINES.map((actorLine) => ({ actorLine, ta
 
 /**
  * Every ability a unit type or monster's list names (battle.md).
- * A gather ability works the node with the least left, so a gatherer fells
- * one tree before starting the next (Issue-15). Chop and mine are a strike
- * at a node with their own look: the same damage and the same warmup, so
- * that forcing a strike at a tree gains nothing over chopping it (decision
- * 0051). Each is aimed at the nodes of its kind, those with a drop its trait
- * gathers, whoever swings: no hit gathers anything (decision 0058). A node
- * is worked only when no monster is in the ability's reach, so nobody chops
- * with a wolf at its throat (Issue-341; battle/resolution.ts). A ranged attack reaches every line from every line, which is what
+ * There is no ability for a node: a regular attack strikes one when nothing
+ * else is usable, the weakest in reach, so one tree is felled before the
+ * next is started, and its look goes by what it lands on (decision 0072;
+ * battle/resolution.ts, action-art.ts). No hit gathers anything (decision
+ * 0058). A ranged attack reaches every line from every line, which is what
  * makes it the answer to a monster standing behind resource nodes; its
  * warmup is longer than a blow's, and as long as the wind-up and the
  * projectile's flight the page shows as it resolves (decisions 0052 and 0057).
@@ -550,22 +547,6 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDefinition>> = {
     warmupMs: 0,
     effect: { kind: "guard", durationMs: 4000 },
   },
-  chop: {
-    abilityId: "chop",
-    name: "Chop",
-    tags: ["gather", "physical"],
-    targeting: { side: "enemy", reach: FRONT_ONLY, selection: "weakest" },
-    warmupMs: 300,
-    effect: { kind: "gather", trait: "woodcutting" },
-  },
-  mine: {
-    abilityId: "mine",
-    name: "Mine",
-    tags: ["gather", "physical"],
-    targeting: { side: "enemy", reach: FRONT_ONLY, selection: "weakest" },
-    warmupMs: 300,
-    effect: { kind: "gather", trait: "mining" },
-  },
   shoot: {
     abilityId: "shoot",
     name: "Shoot",
@@ -604,7 +585,9 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDefinition>> = {
  * with; that is where the first unit types start and not a rule, and a unit
  * type added later may carry several (the owner, 2026-11-20). One carrier
  * standing is enough for a party, and a hit gathers nothing, so a fighter
- * costs a resource run nothing. A ranger stands at the back and shoots
+ * costs a resource run nothing. The four with a villager's body have a
+ * villager's actions, strike and move up, and differ by their traits alone
+ * (decision 0072). A ranger stands at the back and shoots
  * whatever is closest, monsters before nodes like any unit, and a node when
  * nothing else is left (decision 0052). A crafting trait is in the same list
  * (decision 0070): the miner smelts at level 1 (Issue-490), which no battle
@@ -618,22 +601,22 @@ export const UNIT_PROFILES: Readonly<Partial<Record<UnitType, CombatProfile>>> =
   villager: {
     homeLine: "near",
     stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "woodcutting", level: 1 }, { trait: "mining", level: 1 }] },
-    actions: ["strike", "chop", "mine", "move-up"],
+    actions: ["strike", "move-up"],
   },
   miner: {
     homeLine: "near",
     stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "mining", level: 2 }, { trait: "smelting", level: 1 }] },
-    actions: ["mine", "chop", "strike", "move-up"],
+    actions: ["strike", "move-up"],
   },
   lumberjack: {
     homeLine: "near",
     stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "woodcutting", level: 2 }] },
-    actions: ["chop", "mine", "strike", "move-up"],
+    actions: ["strike", "move-up"],
   },
   blacksmith: {
     homeLine: "near",
     stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "smelting", level: 2 }, { trait: "smithing", level: 2 }] },
-    actions: ["strike", "chop", "mine", "move-up"],
+    actions: ["strike", "move-up"],
   },
   fighter: {
     homeLine: "front",

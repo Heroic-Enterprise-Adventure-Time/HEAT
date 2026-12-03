@@ -15,10 +15,10 @@ export const SNAPSHOT: AdventureSnapshot = {
   ],
 };
 
-/** Plays a run in 16 ms frames from where it is, with a forced chop at 12 s, in the second gather once the villager has stepped up, and a retreat ordered at 20 s, as a player would. */
+/** Plays a run in 16 ms frames from where it is, with a forced strike at 12 s, in the second gather once the villager has stepped up, and a retreat ordered at 20 s, as a player would. */
 function playLive(run: AdventureRun, until = Infinity): void {
   for (let t = run.simTime + 16; !run.complete && t <= until; t += 16) {
-    if (t === 12_000) run.force('h2', 'chop');
+    if (t === 12_000) run.force('h2', 'strike');
     if (t === 20_000) run.orderParty('retreat');
     run.advanceTo(t);
   }
@@ -78,7 +78,7 @@ describe('AdventureRun', () => {
     expect(loadRun('a3')).toBeNull();
     saved([{ kind: 'party', acceptedAtSimTime: 4000, order: 'retreat', target: 'h1' }]);
     expect(loadRun('a3')).toBeNull();
-    saved([{ kind: 'unit', acceptedAtSimTime: 4000, unitId: 'h1', override: { kind: 'force-action', abilityId: 'chop' } }]);
+    saved([{ kind: 'unit', acceptedAtSimTime: 4000, unitId: 'h1', override: { kind: 'force-action', abilityId: 'strike' } }]);
     expect(loadRun('a3')?.log).toHaveLength(1);
   });
 

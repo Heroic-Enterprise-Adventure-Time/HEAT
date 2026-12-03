@@ -97,7 +97,7 @@ describe("Pick up sticks", () => {
     it(`cannot be failed by forcing the villager to ${abilityId} every turn: with its wolf on every one of ${SEEDS} seeds it is the same run, for the same pine logs`, () => {
       for (const seed of seeds) {
         const result = forcedEveryTurn(withWolf.id, "villager", abilityId, seed);
-        // A chop or a mine with the wolf in reach has no target and is dropped (Issue-341), and the tree's roll is its own (decision 0058).
+        // A forced strike takes the wolf before the tree, as the list does (decision 0072), a move up on the front is dropped, and the tree's roll is its own (decision 0058).
         expect(result, seed).toEqual(replay(snapshot(withWolf.id, [hero("h", "villager")]), seed, [], wolfContent).result);
         expect(result.outcome, seed).toBe("complete");
       }

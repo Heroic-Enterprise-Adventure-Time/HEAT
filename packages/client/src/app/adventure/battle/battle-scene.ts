@@ -7,12 +7,14 @@ import {
   type AbilityId,
   type AdventureEvent,
   CART_SPRITE_SETS,
+  effectOf,
   isPassageKind,
   type Line,
   MONSTER_SPRITE_SETS,
   MONSTERS,
   type MonsterType,
   must,
+  NODE_EFFECTS,
   PROP_SPRITE_SETS,
   RESOURCE_NODES,
   type ResourceType,
@@ -797,7 +799,7 @@ async function buildBattleScene(app: Application, undo: (() => void)[], host: HT
       });
       const sets = uniq(cast.flatMap((member) => artPath(member.kind, member.type, member.spriteSet) ?? []));
       const weapons = uniq(cast.flatMap((member) => weaponOf(member.kind, member.type) ?? []));
-      const effectSets = uniq(Object.values(ABILITY_EFFECTS));
+      const effectSets = uniq([...Object.values(ABILITY_EFFECTS), ...Object.values(NODE_EFFECTS)]);
       const icons = uniq(cast.flatMap((member) => dropsOf(member.kind, member.type)));
       return artSettled(
         [
@@ -878,7 +880,8 @@ async function buildBattleScene(app: Application, undo: (() => void)[], host: HT
           const unitView = units.get(event.unitId);
           if (unitView) unitView.warmup = event.resolveTimestamp - event.timestamp;
         } else if (event.kind === 'action-resolved') {
-          const set = ABILITY_EFFECTS[event.abilityId as AbilityId];
+          // The ability's own effect is what a projectile flies; where the action lands is drawn by its target, below.
+          const flown = ABILITY_EFFECTS[event.abilityId as AbilityId];
           const actor = units.get(event.unitId);
           // The action happens now, and the whole of it plays from here: the act and its weapon up to the blow or the
           // release, a projectile's flight, and then what it does to whoever it reached. All of it is waited for.
@@ -895,7 +898,7 @@ async function buildBattleScene(app: Application, undo: (() => void)[], host: HT
             // Declared before the scene was reset, as on a resume, its warmup was not seen: the ability's own stands in.
             const warmup = actor.warmup ?? (Object.hasOwn(ABILITIES, event.abilityId) ? ABILITIES[event.abilityId as AbilityId].warmupMs : 0);
             const flight = flightMs(warmup, strike);
-            if (set && target && target !== actor && flight > 0 && addProjectile(set, actor, target, actor.act, flight)) delay += flight;
+            if (flown && target && target !== actor && flight > 0 && addProjectile(flown, actor, target, actor.act, flight)) delay += flight;
           } else removeProjectile(event.unitId);
           if (actor) actor.warmup = null;
           clips.push(delay);
@@ -912,10 +915,12 @@ async function buildBattleScene(app: Application, undo: (() => void)[], host: HT
                 }
               }
             }
-            // The effect lands on whoever the action reached: a guard that took a hit, not the ally it covered.
-            if (set && effect.kind !== 'move') {
+            // The effect lands on whoever the action reached: a guard that took a hit, not the ally it covered. Its look goes
+            // by what it lands on, a node's own on a node (decision 0072), and a stored timeline's chop or mine draws as it did.
+            if (effect.kind !== 'move') {
               const target = units.get(effect.targetId);
-              if (target) clips.push(delay + addEffect(set, target, actor?.opponent ?? false, delay));
+              const look = target ? effectOf(event.abilityId, target.unit.type) : undefined;
+              if (target && look) clips.push(delay + addEffect(look, target, actor?.opponent ?? false, delay));
             }
           }
         } else if (event.kind === 'unit-down') {

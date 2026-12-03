@@ -56,10 +56,10 @@ const opponents = [opponent("wolf-1", "wolf"), opponent("wolf-2", "wolf"), oppon
 const clicks: readonly Click[] = [
   { atWallMs: 40, unitId: "villager-1", override: { kind: "force-action", abilityId: "strike" } }, // not usable from near: dropped
   { atWallMs: 900, unitId: "fighter-1", override: { kind: "force-action", abilityId: "strike" } },
-  { atWallMs: 1500, unitId: "villager-2", override: { kind: "force-action", abilityId: "chop" } },
-  { atWallMs: 2100, unitId: "villager-1", override: { kind: "force-action", abilityId: "mine" } }, // no copper ore: dropped
+  { atWallMs: 1500, unitId: "villager-2", override: { kind: "force-action", abilityId: "move-up" } },
+  { atWallMs: 2100, unitId: "villager-1", override: { kind: "force-action", abilityId: "shoot" } }, // not on its list: dropped
   { atWallMs: 2600, unitId: "villager-1", override: { kind: "force-action", abilityId: "strike" } },
-  { atWallMs: 2610, unitId: "villager-1", override: { kind: "force-action", abilityId: "chop" } }, // replaces the strike
+  { atWallMs: 2610, unitId: "villager-1", override: { kind: "force-action", abilityId: "move-up" } }, // replaces the strike
   { atWallMs: 4000, unitId: "fighter-1", override: { kind: "force-action", abilityId: "guard" } },
 ];
 

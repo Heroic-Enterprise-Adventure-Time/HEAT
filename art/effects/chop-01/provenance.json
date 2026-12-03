@@ -1,7 +1,7 @@
 {
   "set": "chop-01",
   "kind": "action effect",
-  "abilities": ["chop"],
+  "nodes": ["tree"],
   "service": {
     "name": "PixelLab",
     "plan": "Tier 1: Pixel Apprentice",

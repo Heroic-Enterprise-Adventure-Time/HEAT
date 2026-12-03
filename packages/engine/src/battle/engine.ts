@@ -465,9 +465,7 @@ export class CombatEngine {
       if (!target) continue;
       const effect = ability.effect;
       switch (effect.kind) {
-        // A gather ability was aimed at a node of its kind (resolution.ts) and lands as a strike does.
-        case "damage":
-        case "gather": {
+        case "damage": {
           if (!target.alive) break;
           const guardian = this.guardianOf(target);
           const hit = guardian ?? target;
