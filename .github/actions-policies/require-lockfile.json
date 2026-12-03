@@ -1,0 +1,13 @@
+{
+  "name": "Require Lockfile",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": {
+      "include": ["~ALL"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    { "type": "require_lockfile" }
+  ]
+}

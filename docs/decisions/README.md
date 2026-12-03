@@ -96,3 +96,4 @@ The design and architecture documents say what is true now. They are edited as t
 | [0068](0068-data-migrations-shipped-with-the-code.md) | Data migrations shipped with the code, and the rename of ore and timber that proves them | Decided, amended |
 | [0069](0069-jobs-that-grow-harder-with-a-beat-between-stages.md) | Jobs of easier stages that grow harder, with a beat between them where a retreat is certain | Decided, amended |
 | [0070](0070-crafting-a-mini-game-the-hub-replays-and-items-for-the-party.md) | Crafting: recipes at a facility, a mini game the hub replays, and items a party takes on an adventure | Decided, amended |
+| [0071](0071-pull-request-target-allowed-by-an-actions-policy.md) | `pull_request_target` allowed for the two plan workflows by a repository Actions event policy | Decided |

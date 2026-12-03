@@ -11,7 +11,9 @@
 #
 # On a pull request to release (pull_request_target, for the reasons
 # deploy.yml gives: the plan must run under the prod environment, whose
-# branch policy admits main's ref and never refs/pull/<n>/merge):
+# branch policy admits main's ref and never refs/pull/<n>/merge; it starts
+# only because the repository's Actions event policy names this file,
+# decision 0071):
 #   guard   scripts/check-release-source.sh: the head is main or a hotfix
 #           branch, and release has not drifted from it. The release ruleset
 #           requires this check, so a pull request that fails it cannot be

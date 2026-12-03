@@ -89,4 +89,4 @@ The dated account of each rule, and the earlier shapes of the cycle, are `docs/p
 
 ## What enforces this
 
-Most of this document is an agreement, not a mechanism. What a mechanism holds, the denied commands and the hooks of `.claude/settings.json`, the agent's read-only roles, the merge settings, "Build and test" and the two rulesets, and what none holds yet, is `docs/process/enforcement.md`.
+Most of this document is an agreement, not a mechanism. What a mechanism holds, the denied commands and the hooks of `.claude/settings.json`, the agent's read-only roles, the merge settings, "Build and test", the two rulesets and the two Actions policies, and what none holds yet, is `docs/process/enforcement.md`.
