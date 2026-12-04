@@ -204,6 +204,7 @@ export const CARAVAN_JOB: Job = {
   ],
   pay: [],
   bonusXp: 0,
+  items: 1,
 };
 
 /** The game's content with the tests' caravan in it. */
@@ -227,6 +228,7 @@ export const TWO_WOLVES_JOB: Job = {
   ],
   pay: [{ material: "cloth", amount: 10 }],
   bonusXp: 10,
+  items: 1,
 };
 
 /** The game's content with the tests' two wolves in it. */
@@ -252,6 +254,7 @@ export const TREES_THEN_WOLF_JOB: Job = {
   ],
   pay: [{ material: "cloth", amount: 3 }],
   bonusXp: 4,
+  items: 1,
 };
 
 /** The game's content with the tests' trees and wolf in it. */

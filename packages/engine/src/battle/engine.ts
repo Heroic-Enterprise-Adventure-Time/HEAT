@@ -26,6 +26,8 @@
  * can. Both get the same timeline.
  */
 
+import { sumBy } from "es-toolkit";
+
 import { BATTLE_CONTENT } from "../content.js";
 import type { Material } from "../index.js";
 import type { AbilityDefinition } from "./ability.js";
@@ -455,6 +457,18 @@ export class CombatEngine {
     }
   }
 
+  /**
+   * What the party's items add to this unit's blow with this ability
+   * (decision 0070): for a hero, the addition of each tag the ability
+   * carries, so a sword's is in a strike, forced or not, at a monster or at a
+   * node, and in no shot. A monster's attack and a cart take none.
+   */
+  private partyAdds(state: UnitState, ability: AbilityDefinition): number {
+    if (state.kind !== "hero") return 0;
+    const adds = this.setup.partyAdds ?? {};
+    return sumBy(ability.tags, (tag) => adds[tag] ?? 0);
+  }
+
   private resolveAction(state: UnitState, action: DeclaredAction): void {
     const ability = this.content.abilities[action.abilityId];
     if (!ability) return;
@@ -469,11 +483,12 @@ export class CombatEngine {
           if (!target.alive) break;
           const guardian = this.guardianOf(target);
           const hit = guardian ?? target;
-          hit.health = Math.max(0, hit.health - state.stats.damage);
+          const amount = state.stats.damage + this.partyAdds(state, ability);
+          hit.health = Math.max(0, hit.health - amount);
           effects.push({
             kind: "damage",
             targetId: hit.unitId,
-            amount: state.stats.damage,
+            amount,
             newHealth: hit.health,
             ...(guardian ? { guarding: target.unitId } : {}),
           });
