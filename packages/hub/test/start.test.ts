@@ -62,7 +62,7 @@ describe("startAdventure", () => {
     const villager = await recruitHero(repo, p, at, "villager", randomUUID());
     const now = new Date("2026-10-22T09:00:00Z");
 
-    const started = await startAdventure(repo, p, version, randomUUID(), at, wolves, [villager.id], undefined, now);
+    const started = await startAdventure(repo, p, version, randomUUID(), at, wolves, [villager.id], undefined, undefined, now);
 
     expect(started).toMatchObject({ playerId: p, location: at, jobId: wolves, version, startedAt: now.toISOString(), status: "OPEN" });
     expect(started.seed).toMatch(/^[0-9a-f-]{36}$/);
@@ -73,6 +73,7 @@ describe("startAdventure", () => {
         heroId: villager.id, unitType: "villager", name: villager.name, spriteSet: villager.spriteSet, level: 1,
         stats: must(UNIT_PROFILES.villager, "the villager profile").stats,
       }],
+      items: [],
     });
     expect(await repo.getAdventure(started.adventureId)).toEqual(started);
     expect(await repo.openAdventure(p)).toEqual({ adventureId: started.adventureId, seed: started.seed, startedAt: started.startedAt });

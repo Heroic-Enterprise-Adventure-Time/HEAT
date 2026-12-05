@@ -1,6 +1,6 @@
 import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import type { EntityItem } from "electrodb";
-import { omit, uniq } from "es-toolkit";
+import { omit, sumBy, uniq } from "es-toolkit";
 
 import {
   type AdventureOutcome,
@@ -365,18 +365,21 @@ export interface Caravan {
   riders: CaravanRider[];
 }
 
+/**
+ * The origin camp as a start read it, for what it debits there: its resources
+ * stored under an old id too, which a debit folds up to the cap of its
+ * warehouse at the level read (decision 0068).
+ */
+export type OriginRead = Pick<Camp, "stored" | "warehouseLevel" | "unfolded">;
+
 /** What a caravan's start writes beside the adventure: the destination camp as read, for the slots it holds there. */
 export interface CaravanStart {
   caravan: Caravan;
   destination: Camp;
   /** The destination hall's cap, at the level read. */
   capacity: number;
-  /**
-   * The origin camp as read: its resources stored under an old id too, which
-   * the cargo's debit folds up to the cap of its warehouse at the level read
-   * (decision 0068).
-   */
-  origin: Pick<Camp, "stored" | "warehouseLevel" | "unfolded">;
+  /** The origin camp as read, for the cargo's debit. */
+  origin: OriginRead;
 }
 
 export type AdventureStatus = (typeof ADVENTURE_STATUSES)[number];
@@ -443,8 +446,12 @@ export interface CaravanSettlement {
   released: number;
 }
 
-/** A discarded caravan's cargo going home (decision 0059): the origin camp's warehouse as read, and each resource up to its cap. */
-export interface CaravanReturn {
+/**
+ * What a discarded adventure took going home, a caravan's cargo (decision
+ * 0059) and the party's items (decision 0070) together: the origin camp's
+ * warehouse as read, and each resource up to its cap.
+ */
+export interface DiscardReturn {
   warehouseLevel: number;
   stored: boolean;
   returns: CappedCredit[];
@@ -850,25 +857,33 @@ function refolded(unfolded: readonly Unfolded[], level: number): Unfolded[] {
  * read (graphql.md, rule 18), not InsufficientBalance, which it would answer
  * as a lost race. The cap the fold stops at is the warehouse's at the level
  * read, which the caller holds in the same transaction (`foldsAny`).
- * Written once for the caravan's load, the recruit, the build and the craft
- * (graphql.md, rule 28).
+ * Written once for the start's load and items, the recruit, the build and the
+ * craft (graphql.md, rule 28).
+ *
+ * A start may take one resource twice, in a caravan's cargo and as an item
+ * of the party (Issue-493), and a transaction writes an item once: so the
+ * debits are given by ledger entry, each resource's holding is reduced once
+ * by all of them together, and each has its own ledger entry. A fold's
+ * entry is named for the first of them.
  */
-function debited(
+function debitedBy(
   items: TransactionItems,
   on: ReturnType<typeof failing>,
   playerId: string,
   cause: string,
   location: string,
-  entry: "load" | "debit",
-  cost: Cost,
+  debits: readonly { readonly entry: "load" | "take" | "debit"; readonly cost: Cost }[],
   unfolded: readonly Unfolded[],
   repeated: Failure,
 ) {
-  return cost.flatMap(({ material, amount }) => {
+  const lines = debits.flatMap(({ entry, cost }) => cost.map(({ material, amount }) => ({ entry, material, amount })));
+  return uniq(lines.map((l) => l.material)).flatMap((material) => {
+    const of = lines.filter((l) => l.material === material);
+    const amount = sumBy(of, (l) => l.amount);
     const fold = unfolded.find((u) => u.material === material);
     return [
       ...(fold
-        ? folded(items, on, TransactionConflict, repeated, playerId, cause, entry, location, fold, foldedBalance(fold) - amount)
+        ? folded(items, on, TransactionConflict, repeated, playerId, cause, must(of[0], "a debit of the resource").entry, location, fold, foldedBalance(fold) - amount)
         : [
             on(
               InsufficientBalance,
@@ -879,9 +894,24 @@ function debited(
                 .commit(),
             ),
           ]),
-      on(repeated, items.ledger.create({ playerId, cause, entry: `${entry}#${material}`, location, material, delta: -amount }).commit()),
+      ...of.map((l) => on(repeated, items.ledger.create({ playerId, cause, entry: `${l.entry}#${material}`, location, material, delta: -l.amount }).commit())),
     ];
   });
+}
+
+/** A cost's debits under one ledger entry (`debitedBy`). */
+function debited(
+  items: TransactionItems,
+  on: ReturnType<typeof failing>,
+  playerId: string,
+  cause: string,
+  location: string,
+  entry: "debit",
+  cost: Cost,
+  unfolded: readonly Unfolded[],
+  repeated: Failure,
+) {
+  return debitedBy(items, on, playerId, cause, location, [{ entry, cost }], unfolded, repeated);
 }
 
 /**
@@ -1076,6 +1106,12 @@ export class Repository {
    * holds it (decision 0059). Throws AdventureAlreadyOpen when the first
    * condition fails, HeroChanged when a hero's does, FacilityMissing when a
    * facility's does and LocationLocked when the unlock's does.
+   *
+   * What the start takes from the camp is debited here too, each resource's
+   * holding once, on the condition that its balance covers it: a caravan's
+   * cargo with a ledger entry `load` (decision 0059), and the items the
+   * snapshot names with one `take` (decision 0070), each of which can exist
+   * once. Throws InsufficientBalance when a balance does not cover it.
    * A job's facility is one a camp builds, so it has an item of its own.
    */
   async startAdventure(
@@ -1083,7 +1119,13 @@ export class Repository {
     record: Omit<AdventureRecord, "playerId" | "status" | "caravan">,
     needs: readonly Requirement[] = [],
     caravan?: CaravanStart,
+    itemsFrom?: OriginRead,
   ): Promise<AdventureRecord> {
+    const cargo = caravan?.caravan.cargo ?? [];
+    const taken = record.snapshot.items ?? [];
+    const from = caravan?.origin ?? itemsFrom;
+    if (!from && taken.length > 0) throw new Error("a start that takes items is given the origin camp as read");
+    const debits = [{ entry: "load" as const, cost: cargo }, { entry: "take" as const, cost: taken }];
     const started: AdventureRecord = { ...record, playerId, status: "OPEN", ...(caravan ? { caravan: caravan.caravan } : {}) };
     const { adventureId, seed, startedAt, location } = record;
     const heroIds = marked(started);
@@ -1117,7 +1159,14 @@ export class Repository {
           ),
         ),
         ...unlockHeld(items, on, playerId, [location, ...(caravan ? [caravan.caravan.destination] : [])]),
-        ...(caravan ? this.caravanStartWrites(items, on, playerId, adventureId, location, caravan) : []),
+        ...(from
+          ? [
+              ...debitedBy(items, on, playerId, adventureId, location, debits, from.unfolded, AlreadyApplied),
+              // A fold stops at the cap of the origin's warehouse as read, so the level is held as a credit holds it.
+              ...(foldsAny([...cargo, ...taken], from.unfolded) ? [on(TransactionConflict, warehouseHeld(items, playerId, location, from.stored, from.warehouseLevel))] : []),
+            ]
+          : []),
+        ...(caravan ? this.caravanStartWrites(items, on, playerId, caravan) : []),
       ])
       .go();
     throwIfCancelled(result, failures);
@@ -1125,28 +1174,18 @@ export class Repository {
   }
 
   /**
-   * A caravan's writes in its start's transaction (decision 0059): each
-   * resource of the cargo debited from the origin's holding on the condition
-   * that the balance covers it, with a ledger entry `load` that can exist
-   * once; the destination camp's count of active heroes raised by the heroes
-   * marked to stay, on the condition that the hall is at the level read and
-   * its cap covers them, which is the slot held there. The destination's
-   * unlock is checked beside the origin's, in the start's own list.
+   * A caravan's writes at its destination in its start's transaction
+   * (decision 0059): the destination camp's count of active heroes raised by
+   * the heroes marked to stay, on the condition that the hall is at the level
+   * read and its cap covers them, which is the slot held there. The cargo's
+   * debit is the start's, with the items' (`startAdventure`), and the
+   * destination's unlock is checked beside the origin's, in the start's own
+   * list.
    */
-  private caravanStartWrites(
-    items: TransactionItems,
-    on: ReturnType<typeof failing>,
-    playerId: string,
-    adventureId: string,
-    origin: string,
-    { caravan, destination, capacity, origin: from }: CaravanStart,
-  ) {
+  private caravanStartWrites(items: TransactionItems, on: ReturnType<typeof failing>, playerId: string, { caravan, destination, capacity }: CaravanStart) {
     const staying = caravan.staying.length;
     const location = caravan.destination;
     return [
-      ...debited(items, on, playerId, adventureId, origin, "load", caravan.cargo, from.unfolded, AlreadyApplied),
-      // A fold stops at the cap of the origin's warehouse as read, so the level is held as a credit holds it.
-      ...(foldsAny(caravan.cargo, from.unfolded) ? [on(TransactionConflict, warehouseHeld(items, playerId, origin, from.stored, from.warehouseLevel))] : []),
       ...(staying > 0
         ? [
             on(
@@ -1388,14 +1427,14 @@ export class Repository {
    * The open item is deleted only if it is this adventure, the record marked
    * discarded only if it is still open and the caller's, and each hero's mark
    * removed only if it is this adventure's, so the party, and a caravan's
-   * riders with it, is back at the camp as it set out. A caravan's cargo goes back to the origin's warehouse up
+   * riders with it, is back at the camp as it set out. A caravan's cargo and the party's items go back to the origin's warehouse up
    * to its cap, each holding on the condition that its balance and the
    * warehouse are those read, with a ledger entry `return` saying what came
    * back and what the cap lost; the slots held at the destination are let go
    * (decision 0059). Throws AdventureClosed when the adventure has moved on,
    * and CampChanged when a balance or the warehouse moved since the read.
    */
-  async discard(playerId: string, record: AdventureRecord, now = new Date(), returning?: CaravanReturn): Promise<void> {
+  async discard(playerId: string, record: AdventureRecord, now = new Date(), returning?: DiscardReturn): Promise<void> {
     const { adventureId, location } = record;
     const staying = record.caravan?.staying.length ?? 0;
     const heroIds = marked(record);

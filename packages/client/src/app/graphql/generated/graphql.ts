@@ -77,6 +77,12 @@ export type HeroStatus =
   | 'DEAD'
   | 'RETIRED';
 
+/** An amount of one item a party takes on an adventure. */
+export type ItemInput = {
+  readonly amount: number;
+  readonly material: Material;
+};
+
 /** The resources, the engine's `Material`: there is no currency. */
 export type Material =
   | 'CLOTH'
@@ -148,6 +154,8 @@ export type StartAdventureInput = {
   readonly cargo?: ReadonlyArray<CargoInput>;
   /** The party: 1 to 4 of the player's living heroes at that camp, each once. */
   readonly heroIds: ReadonlyArray<string | number>;
+  /** The items the party takes from the camp's warehouse, each resource at most once, at most 1 in all, the most any job allows at any camp; a job that allows fewer refuses the start. They are used up however the run ends. Empty for a party that takes none. */
+  readonly items?: ReadonlyArray<ItemInput>;
   /** A job the location posts, on its job board or at a facility the camp has built to the level the job needs. */
   readonly jobId: string | number;
   /** The camp's location, which posts the job. */

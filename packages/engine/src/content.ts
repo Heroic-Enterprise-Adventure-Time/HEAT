@@ -1216,6 +1216,9 @@ export function itemCap(job: Job, levels: Readonly<Partial<Record<FacilityKind, 
   return job.items + sumBy(ITEM_CAP_ADDS, (a) => ((levels[a.kind] ?? 0) >= a.level ? a.adds : 0));
 }
 
+/** The most items any party may take, the largest job's cap with everything a camp can add: what bounds a start's input. */
+export const LARGEST_ITEM_CAP = Math.max(0, ...Object.values(JOBS).map((job) => job.items)) + sumBy(ITEM_CAP_ADDS, (a) => a.adds);
+
 /** The content an adventure reads by default. */
 export const ADVENTURE_CONTENT: AdventureContent = { battle: BATTLE_CONTENT, jobs: JOBS, retreat: RETREAT, items: ITEM_EFFECTS };
 
