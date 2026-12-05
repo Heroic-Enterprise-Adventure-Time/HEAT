@@ -257,7 +257,7 @@ check(!unlocks.errors && unlocks.data?.me?.unlocks?.length === 0, `me holds no u
 check(unlocks.data.me.camps.map((c) => c.location).join() === at, `the starting camp is the player's only camp: ${JSON.stringify(unlocks.data.me.camps)}`);
 const lockedRecruit = await graphql(token, `mutation($id: UUID!) { recruitHero(input: { location: "highcrag", unitType: FIGHTER, requestId: $id }) { __typename } }`, { id: crypto.randomUUID() });
 check(lockedRecruit.data?.recruitHero === null && lockedRecruit.errors?.[0]?.extensions?.code === "BAD_USER_INPUT", `a recruit at Highcrag, which the player has not unlocked, is BAD_USER_INPUT: ${JSON.stringify(lockedRecruit.errors?.[0]?.message)} (${lockedRecruit.ms} ms)`);
-const recruitFields = `__typename ... on Error { message } ... on RecruitHeroSuccess { hero { id unitType spriteSet name status } }`;
+const recruitFields = `__typename ... on Error { message } ... on InsufficientResources { short { material amount balance } } ... on RecruitHeroSuccess { hero { id unitType spriteSet name status } }`;
 const recruitMutation = `mutation($id: UUID!) { recruitHero(input: { location: "${at}", unitType: VILLAGER, requestId: $id }) { ${recruitFields} } }`;
 if (startingCamp.livingHeroes === 0) {
   const requestId = crypto.randomUUID();
