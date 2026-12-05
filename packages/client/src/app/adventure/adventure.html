@@ -13,6 +13,9 @@
 
     <h3 id="party-title">Party</h3>
     @if (play.field(); as field) {
+      @if (took(); as words) {
+        <p>{{ words }}</p>
+      }
       @if (abilitiesWait(); as wait) {
         <p class="note" id="abilities-wait">{{ wait }}</p>
       }
@@ -103,6 +106,9 @@
       </heat-gains>
     } @else {
       <p class="lost" role="alert">This adventure was lost to a game update. The party came home with nothing.</p>
+    }
+    @if (spent(); as words) {
+      <p>{{ words }}</p>
     }
     @if (caravan(); as lines) {
       <ul class="caravan" aria-label="Caravan">

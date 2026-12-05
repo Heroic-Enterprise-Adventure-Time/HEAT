@@ -264,7 +264,7 @@ describe("A caravan's page (Issue-355)", () => {
 
   // Another start or a build took the balance or the slot since the page read the camp.
   it.each([
-    ['InsufficientResources', 'The camp cannot pay for the cargo now.'],
+    ['InsufficientResources', 'The camp no longer holds what the party would take.'],
     ['HallFull', 'The heroes hall at the destination has no room for everyone who stays.'],
   ])("shows the hub's refusal %s in place, in the player's words", async (kind, words) => {
     const { user } = await renderCaravan(fakeGame(undefined, () => new Refusal(kind, kind)));

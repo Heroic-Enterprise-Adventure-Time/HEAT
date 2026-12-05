@@ -32,6 +32,7 @@ const adventure: AdventureView = {
   caravan: null,
   job: { id: 'timber-from-the-near-woods', name: 'Pine logs from the near woods', description: 'Fell what you can carry.' },
   snapshot: {
+    items: [],
     version: 'v1',
     jobId: 'timber-from-the-near-woods',
     heroes: [
@@ -558,6 +559,31 @@ describe('Adventure', () => {
     await run(120_000);
     await resultDialog('Adventure lost');
     expect(textsOf(dialogItems('Caravan'))).toEqual(["The cargo went back to Millbrook's warehouse.", 'Nobody stayed at Highcrag: the caravan did not arrive.']);
+  });
+
+  it('says what the party took, and what it adds, while the run plays, and in the result that it was used up (Issue-493)', async () => {
+    const took = { ...adventure, snapshot: { ...adventure.snapshot, items: [{ material: 'copper-swords', amount: 1 }] } };
+    const { run } = await renderAdventure(fakeGame(() => result, took));
+    expect(screen.getByText('The party took 1 copper sword (+1 to every melee strike).')).toBeInTheDocument();
+    await run(120_000);
+    const dialog = within(await resultDialog('Victory!'));
+    expect(dialog.getByText('Used up: 1 copper sword.')).toBeInTheDocument();
+  });
+
+  it('says a discarded adventure sent what the party took back to the camp it left', async () => {
+    const took = { ...adventure, snapshot: { ...adventure.snapshot, items: [{ material: 'copper-swords', amount: 1 }] } };
+    const { run } = await renderAdventure(fakeGame(() => null, took));
+    await run(120_000);
+    const dialog = within(await resultDialog('Adventure lost'));
+    expect(dialog.getByText("Back in Millbrook's warehouse: 1 copper sword.")).toBeInTheDocument();
+  });
+
+  it('says nothing of items for a party that took none, while the run plays or in its result', async () => {
+    const { run } = await renderAdventure(fakeGame());
+    expect(screen.queryByText(/The party took/)).not.toBeInTheDocument();
+    await run(120_000);
+    const dialog = within(await resultDialog('Victory!'));
+    expect(dialog.queryByText(/Used up/)).not.toBeInTheDocument();
   });
 
   it('says nothing of a caravan for a job that delivers nothing', async () => {

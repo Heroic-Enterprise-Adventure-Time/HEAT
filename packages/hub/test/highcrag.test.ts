@@ -85,7 +85,7 @@ describe("the quarry's job", () => {
   it("is refused until the quarry is built, and once it is, brings the stone the engine rolls home to Highcrag", async () => {
     const { p, heroes } = await camped(["miner"]);
     const seed = seedWhere(face.id, ["miner"], whole);
-    const begin = () => startAdventure(repo, p, version, randomUUID(), highcrag.id, face.id, ids(heroes), undefined, undefined, () => seed);
+    const begin = () => startAdventure(repo, p, version, randomUUID(), highcrag.id, face.id, ids(heroes), undefined, undefined, undefined, () => seed);
     const refused = await refusal(begin());
     expect(refused).toBeInstanceOf(Requires);
     expect(refused).toMatchObject({ missing: [{ kind: "quarry", level: 1 }] });
@@ -114,7 +114,7 @@ describe("a caravan from Highcrag to Millbrook", () => {
     const atHome = await balances(repo, p, destination);
 
     const seed = seedWhere(back.id, party, (r) => whole(r) && r.delivered === true);
-    const started = await startAdventure(repo, p, version, randomUUID(), highcrag.id, back.id, ids(heroes), { cargo: [{ material: "stone", amount: 40 }], staying: [] }, undefined, () => seed);
+    const started = await startAdventure(repo, p, version, randomUUID(), highcrag.id, back.id, ids(heroes), { cargo: [{ material: "stone", amount: 40 }], staying: [] }, undefined, undefined, () => seed);
     expect(started.caravan).toEqual({ destination, cargo: [{ material: "stone", amount: 40 }], staying: [], riders: [] });
     expect((await balances(repo, p, highcrag.id))["stone"]).toBe(0);
 

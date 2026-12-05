@@ -58,6 +58,9 @@
               </li>
             }
           </ul>
+          @if (took(); as words) {
+            <p>{{ words }}</p>
+          }
         }
       }
     }

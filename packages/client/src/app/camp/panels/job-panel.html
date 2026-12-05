@@ -47,6 +47,30 @@
         }
       </ul>
     </div>
+    @if (itemCap() > 0) {
+      <h3 id="items-title">Items</h3>
+      <div role="group" aria-labelledby="items-title" aria-describedby="items-taken">
+        @if (itemRows().length > 0) {
+          <p id="items-taken">{{ itemsTaken() }}</p>
+          <ul class="cargo">
+            @for (row of itemRows(); track row.material) {
+              <li>
+                <heat-stepper [name]="row.name" [steps]="row" (stepped)="setTaking(row.material, $event)">
+                  <heat-resource-chip [material]="row.material" [amount]="row.amount" />
+                </heat-stepper>
+                <span class="detail">{{ row.adds }}; {{ game.camp()?.name }} holds {{ row.balance }}</span>
+              </li>
+            }
+          </ul>
+          <p>{{ usedUp }}</p>
+        } @else {
+          <p id="items-taken">{{ noItems() }}</p>
+        }
+      </div>
+      @if (itemsReason(); as reason) {
+        <p class="note">{{ reason }}</p>
+      }
+    }
     @if (destination(); as destination) {
       <h3 id="cargo-title">Cargo</h3>
       <div role="group" aria-labelledby="cargo-title" aria-describedby="cargo-load">
