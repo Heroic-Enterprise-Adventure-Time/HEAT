@@ -235,6 +235,7 @@ function adventureFromWire(adventure: AdventureFieldsFragment): AdventureView {
     caravan: adventure.caravan ? { ...adventure.caravan, cargo: materials(adventure.caravan.cargo) } : null,
     snapshot: {
       ...adventure.snapshot,
+      items: materials(adventure.snapshot.items),
       heroes: adventure.snapshot.heroes.map((h) => ({ ...h, unitType: unitType(h.unitType), stats: { ...h.stats, traits: h.stats.traits.map((t) => ({ ...t, trait: trait(t.trait) })) } })),
     },
   };
@@ -258,7 +259,7 @@ function recentFromWire(recent: RecentAdventureFieldsFragment): RecentAdventureV
 }
 
 function replaySnapshotFromWire(snapshot: ReplayFieldsFragment['snapshot']): ReplayView['snapshot'] {
-  return { ...snapshot, heroes: snapshot.heroes.map((h) => ({ ...h, unitType: unitType(h.unitType) })) };
+  return { ...snapshot, items: materials(snapshot.items), heroes: snapshot.heroes.map((h) => ({ ...h, unitType: unitType(h.unitType) })) };
 }
 
 function replayFromWire(replay: ReplayFieldsFragment): ReplayView {
@@ -752,13 +753,14 @@ export class Game {
    * Starts a job the location posts with a party of the player's heroes
    * there, and for a caravan its cargo and who stays at the destination, of
    * the party or riding along (decision 0059, amended by Issue-391); a job
-   * that delivers nothing sends neither.
+   * that delivers nothing sends neither. And the items the party takes, each
+   * once with how many of it (decision 0070, Issue-493); none by default.
    * Answers the open adventure, or throws the hub's refusal, a `Refusal`
    * named by its type, for the job's page to show in place. The player is
    * read again either way, since a refusal such as `AdventureOpen` means the
    * view was stale.
    */
-  async startAdventure(location: string, jobId: string, heroIds: readonly string[], caravan?: CaravanStart): Promise<AdventureView> {
+  async startAdventure(location: string, jobId: string, heroIds: readonly string[], caravan?: CaravanStart, items: CaravanStart['cargo'] = []): Promise<AdventureView> {
     try {
       // One request id per start, which becomes the adventure's id: a repeat of this request answers the adventure it started.
       const input = {
@@ -768,6 +770,7 @@ export class Game {
         heroIds,
         cargo: (caravan?.cargo ?? []).map((c) => ({ material: wireMaterial(c.material), amount: c.amount })),
         staying: caravan?.staying ?? [],
+        items: items.map((i) => ({ material: wireMaterial(i.material), amount: i.amount })),
       };
       const data = await this.mutate(StartAdventureDocument, { input });
       return adventureFromWire(answered(must(data.startAdventure, 'startAdventure'), 'StartAdventureSuccess').adventure);
