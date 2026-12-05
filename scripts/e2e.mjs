@@ -148,7 +148,7 @@ if (anonymousOnly) {
 
 // The engine only from here on: the authenticated half compares the hub's
 // result with its own replay, so the anonymous run needs no engine build.
-const { replay, levelForXp, bonusChance, craftingLevel, craftMakes, craftTakes, FACILITIES, JOBS, location, RECIPES, recruitCost, STARTING_LOCATION, warehouseCapacity } = await import("@heat/engine");
+const { replay, levelForXp, bonusChance, craftingLevel, craftMakes, craftTakes, FACILITIES, ITEM_EFFECTS, JOBS, location, RECIPES, recruitCost, STARTING_LOCATION, warehouseCapacity } = await import("@heat/engine");
 
 // What the checks compare the hub's answers with is the engine's content,
 // read here and never copied (docs/standards/typescript.md, rule 29): the
@@ -257,7 +257,7 @@ check(!unlocks.errors && unlocks.data?.me?.unlocks?.length === 0, `me holds no u
 check(unlocks.data.me.camps.map((c) => c.location).join() === at, `the starting camp is the player's only camp: ${JSON.stringify(unlocks.data.me.camps)}`);
 const lockedRecruit = await graphql(token, `mutation($id: UUID!) { recruitHero(input: { location: "highcrag", unitType: FIGHTER, requestId: $id }) { __typename } }`, { id: crypto.randomUUID() });
 check(lockedRecruit.data?.recruitHero === null && lockedRecruit.errors?.[0]?.extensions?.code === "BAD_USER_INPUT", `a recruit at Highcrag, which the player has not unlocked, is BAD_USER_INPUT: ${JSON.stringify(lockedRecruit.errors?.[0]?.message)} (${lockedRecruit.ms} ms)`);
-const recruitFields = `__typename ... on Error { message } ... on InsufficientResources { short { material amount balance } } ... on RecruitHeroSuccess { hero { id unitType spriteSet name status } }`;
+const recruitFields = `__typename ... on Error { message } ... on RecruitHeroSuccess { hero { id unitType spriteSet name status } }`;
 const recruitMutation = `mutation($id: UUID!) { recruitHero(input: { location: "${at}", unitType: VILLAGER, requestId: $id }) { ${recruitFields} } }`;
 if (startingCamp.livingHeroes === 0) {
   const requestId = crypto.randomUUID();
@@ -641,9 +641,45 @@ async function craftOnTheStack(recipe, unitType) {
   check(success(letGo, "retireHero", "hero")?.status === "RETIRED", `the ${unitType} retired, leaving the hall as it was (${letGo.ms} ms)`);
 }
 
+// Items on an adventure (Issue-493, decision 0070): the sword the craft above
+// left in the warehouse, or one an earlier run left, is taken on the first
+// job by the villager. The start debits it and keeps it on the snapshot, the
+// hub's replay of the run fights with it, as the engine does here from that
+// snapshot, and nothing comes back however it ends. A resource that is no
+// item is refused before anything is read.
+async function takeAnItem() {
+  const itemStart = `mutation($requestId: UUID!, $heroIds: [ID!]!, $items: [ItemInput!]!) { startAdventure(input: { requestId: $requestId, location: "${at}", jobId: "${job}", heroIds: $heroIds, items: $items }) { ${startFields} ... on StartAdventureSuccess { adventure { id seed ${snapshotFields.replace("heroes {", "items { material amount } heroes {")} } } } }`;
+  const me = (await graphql(token, heroQuery)).data?.me;
+  const taker = me?.heroes?.find((h) => h.status === "ALIVE" && h.location === at);
+  const stocked = campIn(me);
+  const item = Object.keys(ITEM_EFFECTS).map(wire).find((material) => stockOf(stocked, material) > 0);
+  check(taker && item, `the camp holds an item for a living hero to take: ${item} (${stockOf(stocked, item)})`);
+
+  const plain = await graphql(token, itemStart, { requestId: crypto.randomUUID(), heroIds: [taker.id], items: [{ material: "PINE_LOGS", amount: 1 }] });
+  check(plain.errors?.[0]?.extensions?.code === "BAD_USER_INPUT", `a resource that is no item is refused as bad input: ${plain.errors?.[0]?.message} (${plain.ms} ms)`);
+
+  const set = await graphql(token, itemStart, { requestId: crypto.randomUUID(), heroIds: [taker.id], items: [{ material: item, amount: 1 }] });
+  const armed = success(set, "startAdventure", "adventure");
+  check(!set.errors && armed?.id && JSON.stringify(armed.snapshot.items) === JSON.stringify([{ material: item, amount: 1 }]), `startAdventure set out with the item on the snapshot: ${JSON.stringify(set.data?.startAdventure?.adventure?.snapshot?.items ?? set.data ?? set.errors)} (${set.ms} ms)`);
+  const taken = campIn((await graphql(token, facilitiesQuery)).data?.me);
+  check(stockOf(taken, item) === stockOf(stocked, item) - 1, `the start debited the item: ${stockOf(stocked, item)} to ${stockOf(taken, item)}`);
+
+  const snapshot = { ...engineSnapshot(armed.snapshot), items: engineRewards(armed.snapshot.items) };
+  const withItem = replay(snapshot, armed.seed, []).result;
+  const settled = await graphql(token, submitMutation, { id: armed.id, log: [] });
+  const itemResult = success(settled, "submitAdventure", "adventure")?.result;
+  check(
+    !settled.errors && itemResult?.outcome === withItem.outcome.toUpperCase() && sorted(engineRewards(itemResult.rewards)) === sorted(withItem.rewards),
+    `the hub replayed the run with the item and settled it as the engine plays it: ${itemResult?.outcome}, ${sorted(itemResult?.rewards ?? [])} (${settled.ms} ms)`,
+  );
+  const after = campIn((await graphql(token, facilitiesQuery)).data?.me);
+  check(stockOf(after, item) === stockOf(taken, item), `the item was used up: the camp still holds ${stockOf(after, item)}`);
+}
+
 if (sandbox) {
   await craftOnTheStack(smelt, "miner");
   await craftOnTheStack(sword, "blacksmith");
+  await takeAnItem();
 }
 
 // The timeline, read back through the hub from the replay bucket.
