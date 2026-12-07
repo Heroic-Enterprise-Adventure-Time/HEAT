@@ -20,7 +20,6 @@ interface Amount {
   readonly material: string;
 }
 
-
 /** What an effect's tag is called where the page says what an item adds to; a tag with no words here is said as the content names it. */
 const TAG_WORDS: Readonly<Partial<Record<AbilityTag, string>>> = {
   'melee-attack': 'every melee strike',
