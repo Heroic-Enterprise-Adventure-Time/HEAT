@@ -1,4 +1,3 @@
-import { computed, signal } from '@angular/core';
 import { screen, waitFor, within } from '@testing-library/angular/zoneless';
 
 import { JOBS } from '@heat/engine';
@@ -6,12 +5,13 @@ import { JOBS } from '@heat/engine';
 import { BATTLE_SCENE_FACTORY } from '../../adventure/battle-view';
 import { routes } from '../../app.routes';
 import { FRAME_LOOP } from '../../frame-loop';
-import { type AdventureView, type CampView, type CaravanStart, Game, type HeroView } from '../../game';
+import { type CampView, Game } from '../../game';
 import { Refusal } from '../../hub';
 import { Session } from '../../session';
 import { CARAVAN_DESTINATION as highcrag, CARAVAN_ORIGIN as millbrook } from '../../testing/caravan-camps';
 import { fakeCampScene } from '../../testing/fake-camp-scene';
 import { fakeIcons } from '../../testing/fake-icons';
+import { fakeJobGame, jobHero } from '../../testing/fake-job-game';
 import { fakeSession, PLAYER } from '../../testing/fake-session';
 import { testLayoutSizes } from '../../testing/layout-sizes';
 import { depart, panel } from '../../testing/page';
@@ -20,41 +20,10 @@ import { wordsOf } from '../../testing/texts-of';
 import { CAMP_SCENE_FACTORY } from '../camp';
 import { saveLastParty } from './last-party';
 
-function hero(id: string, name: string): HeroView {
-  return { id, name, unitType: 'fighter', spriteSet: 'fighter-02', location: 'millbrook', recruitedAt: '2026-10-20T07:00:00.000Z', level: 2, xp: 30, status: 'ALIVE', retiredAt: null };
-}
+const party = [jobHero('h1', 'Wren'), jobHero('h2', 'Moss'), jobHero('h3', 'Lark')];
 
-const party = [hero('h1', 'Wren'), hero('h2', 'Moss'), hero('h3', 'Lark')];
-
-/** A game at Millbrook with the camps given, and a start that records what it was sent and answers as the test says. */
-function fakeGame(camps: readonly CampView[] = [millbrook, highcrag], answer: () => Refusal | null = () => null) {
-  const open = signal<AdventureView | null>(null);
-  const fake = {
-    heroesHere: signal(party),
-    livingHere: signal(party),
-    retiredHere: signal([]),
-    onTheWay: signal([]),
-    seenHere: signal([]),
-    camp: signal(millbrook),
-    recruits: signal([]),
-    upgrade: () => null,
-    recipes: () => [],
-    location: signal('millbrook'),
-    player: computed(() => ({ id: 'p1', camps, heroes: party, openAdventure: open(), unlocks: [] })),
-    adventure: open,
-    settled: signal(null),
-    error: signal<string | null>(null),
-    recentAdventuresAt: () => Promise.resolve([]),
-    replaysOf: () => Promise.resolve([]),
-    started: [] as { jobId: string; heroIds: readonly string[]; caravan: CaravanStart | undefined }[],
-    startAdventure: (_location: string, jobId: string, heroIds: readonly string[], caravan?: CaravanStart) => {
-      fake.started.push({ jobId, heroIds, caravan });
-      const refusal = answer();
-      return refusal ? Promise.reject(refusal) : new Promise<never>(() => undefined);
-    },
-  };
-  return fake;
-}
+/** A game at Millbrook with the camps given, and a start that answers as the test says. */
+const fakeGame = (camps: readonly [CampView, ...CampView[]] = [millbrook, highcrag], answer?: () => Refusal | null) => fakeJobGame(party, camps, answer);
 
 function renderCaravan(game: ReturnType<typeof fakeGame>) {
   return renderAt(CARAVAN, routes, [
@@ -210,6 +179,7 @@ describe("A caravan's page (Issue-355)", () => {
           ],
           staying: ['h1'],
         },
+        items: [],
       },
     ]);
   });
@@ -220,7 +190,7 @@ describe("A caravan's page (Issue-355)", () => {
     await user.click(partyTile('Wren'));
     await waitFor(() => { expect(depart()).toBeEnabled(); });
     await user.click(depart());
-    expect(game.started).toEqual([{ jobId: 'caravan-to-highcrag', heroIds: ['h1'], caravan: { cargo: [], staying: [] } }]);
+    expect(game.started).toEqual([{ jobId: 'caravan-to-highcrag', heroIds: ['h1'], caravan: { cargo: [], staying: [] }, items: [] }]);
   });
 
   it('clamps a step to what the camp holds and what the cart has left, and never below 0, so a cargo is never refused for its amounts (Issue-386)', async () => {

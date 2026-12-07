@@ -1,4 +1,4 @@
-import { sumBy } from 'es-toolkit';
+import { sumBy, uniq } from 'es-toolkit';
 
 import { type AbilityTag, amountWords, FACILITIES, type FacilityKind, type ItemEffect, itemEffect, type Material, materialName, MATERIALS, RECIPES } from '@heat/engine';
 
@@ -77,7 +77,7 @@ function makers(): FacilityKind[] {
   const kinds = Object.values(RECIPES)
     .filter((recipe) => [recipe.makes.material, recipe.upgraded].some((made) => made !== undefined && itemEffect(made) !== undefined))
     .map((recipe) => recipe.facility);
-  return [...new Set(kinds)];
+  return uniq(kinds);
 }
 
 /** What a camp with no item says in place of the pick, naming where items are made: "Millbrook holds no items. They are made at the blacksmith's." */
