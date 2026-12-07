@@ -72,7 +72,7 @@ Standards for every TypeScript package in this repository: the engine, the hub (
 
 ### What a test says it covers
 
-25. **A test that says it covers every member of a content list iterates over that list in the content,** `UNIT_PROFILES.villager.actions` or a location's `recruits`, and does not spell the members again, so that a member added later is tested; a test of some members, named for them, lists the ones it means (the review of PR-347, Issue-341).
+25. **A test that says it covers every member of a content list iterates over that list in the content,** `UNIT_PROFILES.villager.actions` or a location's `recruits`, and does not spell the members again, so that a member added later is tested; a test of some members, named for them, lists the ones it means (the review of PR-347, Issue-341). A single content value a test computes an expectation from is read from the content too: the companion's "Rule 25".
 26. **A test that says it covers every case of its own file iterates over one list of them,** from which each test takes its case, so that a case added to one test and not to the list does not compile or is not played; a test of some cases, named for them, lists the ones it means (the review of PR-349, Issue-291).
 
 ### What a comment says was measured
@@ -105,3 +105,7 @@ Standards for every TypeScript package in this repository: the engine, the hub (
 34. **A comment that says what a function, a type or a field does is changed in the pull request that changes it.** The change searches the files it touches for the words it makes false, because a comment outside the hunks goes on stating the old behavior and nothing fails (`docs/README.md`, rule 5, holds a document to the same; the review of PR-436, Issue-391). When a component, a service or a token gains a page or a caller beyond the one its comment names, the comment is changed in the same pull request, whether or not its file is touched otherwise (the review of PR-459, `LessonLine`'s comment; Issue-458).
 
 35. **What a function may reach is a field of its manifest entry, never its name.** Terraform and the workflows read a function's kind of access from its entry in `manifest.json`, as they read `sandboxOnly` and its routes: `access`, `hub`, `grant` or `migrate`, decides which statements its role takes, and its routes decide whether it is alarmed. A test of a function's key against a literal is not written, because a function added later of the same kind, or the one renamed, would take another role and nothing would fail. `terraform/modules/environment/variables.tf` requires the field and refuses any other value, and a `grant` on an entry that is not `sandboxOnly` (the review of PR-476, Issue-470).
+
+### Shared source helpers
+
+36. **A helper that more than one source module of a package needs is written once and imported, never copied into each,** as rule 19 says of a test's: in a module of its own beside the modules that use it, as `listWords` in the client's `camp/panels/list-words.ts` is, or in the package that owns what it reads, as `isMaterial` beside the engine's `MATERIALS` is. No lint sees a copy, so a module that needs a small helper searches the package for it before writing one (the review of PR-524, Issue-525).

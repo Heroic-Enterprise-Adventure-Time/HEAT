@@ -1,9 +1,10 @@
 import { sumBy } from 'es-toolkit';
 
-import { amountWords, cartCapacity, type Material, materialName, MATERIALS } from '@heat/engine';
+import { amountWords, cartCapacity, isMaterial, type Material, materialName } from '@heat/engine';
 
 import type { AdventureResultView, AdventureView, CampView } from '../../game';
 import { type Steps, stepsOf } from '../../primitives/steps';
+import { listWords } from './list-words';
 
 /**
  * A caravan in the player's words (game.md, "Caravans"; decision 0059): what
@@ -19,8 +20,6 @@ interface Amount {
   readonly amount: number;
   readonly material: string;
 }
-
-const isMaterial = (material: string): material is Material => (MATERIALS as readonly string[]).includes(material);
 
 /** One resource a caravan can carry: what the camp holds of it, and the room the destination's warehouse has left for it. */
 export interface CargoLine {
@@ -119,7 +118,6 @@ export function caravanReason(
   return null;
 }
 
-const listWords = (items: readonly string[]) => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 const total = (amounts: readonly Amount[]) => sumBy(amounts, (a) => a.amount);
 
 /**

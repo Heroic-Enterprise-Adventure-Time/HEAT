@@ -1,9 +1,10 @@
 import { sumBy, uniq } from 'es-toolkit';
 
-import { type AbilityTag, amountWords, FACILITIES, type FacilityKind, type ItemEffect, itemEffect, type Material, materialName, MATERIALS, RECIPES } from '@heat/engine';
+import { type AbilityTag, amountWords, FACILITIES, type FacilityKind, isMaterial, type ItemEffect, itemEffect, type Material, materialName, RECIPES } from '@heat/engine';
 
 import type { CampView } from '../../game';
 import { type Steps, stepsOf } from '../../primitives/steps';
+import { listWords } from './list-words';
 
 /**
  * A party's items in the player's words (game.md, "Items"; decision 0070,
@@ -19,8 +20,6 @@ interface Amount {
   readonly material: string;
 }
 
-const isMaterial = (material: string): material is Material => (MATERIALS as readonly string[]).includes(material);
-const listWords = (items: readonly string[]) => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
 /** What an effect's tag is called where the page says what an item adds to; a tag with no words here is said as the content names it. */
 const TAG_WORDS: Readonly<Partial<Record<AbilityTag, string>>> = {

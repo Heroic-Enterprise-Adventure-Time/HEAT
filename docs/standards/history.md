@@ -36,6 +36,8 @@ Rule 24. A candidate rule from the review of PR-338 (Issue-335), accepted by the
 
 Rule 25. A candidate rule from the review of PR-347 (Issue-341), accepted by the owner on 2026-11-23, where the first job's test copied the villager's four abilities and Millbrook's recruits.
 
+Rule 25. The detail on a single value is a candidate rule from the review of PR-524, accepted by the owner on 2026-12-06 after that pull request's merge and added by Issue-525, where a test of the items copied the tree's health.
+
 Rule 26. A candidate rule from the review of PR-349 (Issue-291), accepted by the owner on 2026-11-23, where the lumber job's test of its time limit said "every party above" and played six of them.
 
 Rule 27. A candidate rule from the review of PR-349 (Issue-291), accepted by the owner on 2026-11-23, where the lumber job's comment said any lone hero falls to two wolves and a lone fighter falls to them on 55 of 124 seeds. `docs/README.md`, rules 5 and 6, held documents to what is true, and nothing held a comment.
@@ -51,6 +53,8 @@ Rule 31. A candidate rule from the review of PR-373 (Issue-356), accepted by the
 Rule 33. A rule the owner accepted on the checkup of `6df7d6e`, added by Issue-396 on 2026-11-27: the hub's tests started `amazon/dynamodb-local:latest`, so each run of "Build and test" pulled whatever the tag pointed at that day. The reference went into a `FROM` line of a Dockerfile that nothing builds because Dependabot's `docker` ecosystem matches file names by `/dockerfile|containerfile/i` and reads no string in TypeScript, and its file updater moves a tag and a digest together (dependabot-core, read 2026-11-27). The rule went under a heading of its own after rule 32, so that rules 10 to 32 kept the numbers other documents cite.
 
 Rule 34, its second sentence. A candidate rule from the review of PR-459 (Issue-453), accepted by the owner on 2026-11-29 (Issue-458): `LessonLine`'s comment still said that the camp alone decided which lesson prompts after the adventure's page began to show the line, because the change gave the component a second page and never touched its file, so the first sentence's search of the files a change touches did not reach it. The comment was fixed in PR-459; the sentence was added by PR-461, which the review of PR-461 found had left out this account.
+
+Rule 36. A candidate rule from the review of PR-524, accepted by the owner on 2026-12-06 after that pull request's merge and added by Issue-525: `listWords` stood in three of the client's modules of words and `isMaterial` in two, and the search the issue asked for found `share` in both mini games' modules. The rule is of a package's source; the copies under `scripts/`, `unzip` and `sha` in the three art scripts and `opt` in the two test scripts, were found by the same search and left, for the owner to say whether the rule reaches them.
 
 Held back, `@graphql-tools/utils` overridden under `@apollo/server`. Dependabot alert 8 was reopened on 2026-11-17 by PR-311.
 

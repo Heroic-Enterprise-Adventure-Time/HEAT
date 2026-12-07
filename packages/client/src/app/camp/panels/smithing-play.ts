@@ -1,6 +1,7 @@
 import { type BlowResult, blowResult, type CraftTier, MINI_GAME_RULES, SMITHING, SMITHING_BEST, SmithingRun, tierOfScore } from '@heat/engine';
 
 import { PlayClock } from './play-clock';
+import { share } from './share';
 
 /**
  * A play of the smithing mini game as the page runs it (Issue-506; decision
@@ -45,8 +46,6 @@ export interface SmithingView {
 
 /** How many blows a play is, for the page's words and the readings' marks. */
 export const SMITHING_BLOWS = SMITHING.blows;
-
-const share = (part: number, whole: number) => (part * 100) / whole;
 
 /** How tall the mark and the stretch near it are on the bar, each about the mark's middle, in 100 of the bar's height. */
 export const SMITHING_ZONES = { true: share(2 * SMITHING.trueHalf, SMITHING.barMax), near: share(2 * SMITHING.nearHalf, SMITHING.barMax) } as const;

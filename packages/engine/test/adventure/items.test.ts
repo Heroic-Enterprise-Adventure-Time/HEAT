@@ -106,7 +106,7 @@ describe("A run with an item", () => {
 
   it("fells the first job's tree in fewer blows", () => {
     const blows = (items: readonly Reward[]) => strikes(replay({ ...snapshot(STICKS, villager), items }, must(seeds.find((seed) => !meets(JOBS[STICKS], seed, "wolf")), "a seed with no wolf"), []).timeline, "villager-1").length;
-    const health = 40;
+    const { health } = ADVENTURE_CONTENT.battle.resources.tree;
     expect(blows([])).toBe(Math.ceil(health / villagerDamage));
     expect(blows([COPPER])).toBe(Math.ceil(health / (villagerDamage + 1)));
   });
