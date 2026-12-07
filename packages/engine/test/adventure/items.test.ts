@@ -39,6 +39,8 @@ function strikes(timeline: AdventureTimeline, heroId: string): number[] {
 
 const villager = party("villager");
 const villagerDamage = must(UNIT_PROFILES.villager, "the villager").stats.damage;
+/** What one of an item adds, as the content says it. */
+const addsOf = (item: Reward) => must(itemEffect(item.material), item.material).adds;
 
 describe("The items of the content", () => {
   it("are resources, each adding a whole number from 1 to a tag some ability carries", () => {
@@ -77,10 +79,10 @@ describe("The items of the content", () => {
 describe("What the items a snapshot names add", () => {
   it("is each item's effect once for each of it taken, effects of one tag together", () => {
     expect(partyAddsOf([], ITEM_EFFECTS)).toEqual({});
-    expect(partyAddsOf([COPPER], ITEM_EFFECTS)).toEqual({ "melee-attack": 1 });
-    expect(partyAddsOf([FINE], ITEM_EFFECTS)).toEqual({ "melee-attack": 2 });
-    expect(partyAddsOf([{ ...COPPER, amount: 2 }], ITEM_EFFECTS)).toEqual({ "melee-attack": 2 });
-    expect(partyAddsOf([COPPER, FINE], ITEM_EFFECTS)).toEqual({ "melee-attack": 3 });
+    expect(partyAddsOf([COPPER], ITEM_EFFECTS)).toEqual({ "melee-attack": addsOf(COPPER) });
+    expect(partyAddsOf([FINE], ITEM_EFFECTS)).toEqual({ "melee-attack": addsOf(FINE) });
+    expect(partyAddsOf([{ ...COPPER, amount: 2 }], ITEM_EFFECTS)).toEqual({ "melee-attack": 2 * addsOf(COPPER) });
+    expect(partyAddsOf([COPPER, FINE], ITEM_EFFECTS)).toEqual({ "melee-attack": addsOf(COPPER) + addsOf(FINE) });
   });
 
   it("refuses a snapshot that names a resource that is no item, or an amount that is no whole number from 1", () => {
@@ -92,23 +94,23 @@ describe("What the items a snapshot names add", () => {
 });
 
 describe("A run with an item", () => {
-  it("has the sword in every strike of every stage, one more for a copper sword and two for a fine one", () => {
+  it("has the sword in every strike of every stage, each sword adding what the content gives it", () => {
     const heroes = party("fighter", "villager", "villager");
-    for (const [items, adds] of [[[COPPER], 1], [[FINE], 2]] as const) {
-      const { timeline } = replay({ ...snapshot(WOLVES, heroes), items }, SEED, []);
+    for (const item of [COPPER, FINE]) {
+      const { timeline } = replay({ ...snapshot(WOLVES, heroes), items: [item] }, SEED, []);
       for (const hero of heroes) {
         const amounts = strikes(timeline, hero.heroId);
         expect(amounts.length, hero.heroId).toBeGreaterThan(0);
-        expect(new Set(amounts), hero.heroId).toEqual(new Set([hero.stats.damage + adds]));
+        expect(new Set(amounts), hero.heroId).toEqual(new Set([hero.stats.damage + addsOf(item)]));
       }
     }
   });
 
   it("fells the first job's tree in fewer blows", () => {
     const blows = (items: readonly Reward[]) => strikes(replay({ ...snapshot(STICKS, villager), items }, must(seeds.find((seed) => !meets(JOBS[STICKS], seed, "wolf")), "a seed with no wolf"), []).timeline, "villager-1").length;
-    const health = 40;
+    const { health } = ADVENTURE_CONTENT.battle.resources.tree;
     expect(blows([])).toBe(Math.ceil(health / villagerDamage));
-    expect(blows([COPPER])).toBe(Math.ceil(health / (villagerDamage + 1)));
+    expect(blows([COPPER])).toBe(Math.ceil(health / (villagerDamage + addsOf(COPPER))));
   });
 
   it("is replayed to the same timeline and result from its own log, as the hub verifies it", () => {
