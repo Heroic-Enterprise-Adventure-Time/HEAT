@@ -8,7 +8,7 @@
  * jobs themselves are in content.ts.
  */
 
-import type { BattleContent } from "../battle/index.js";
+import type { AbilityTag, BattleContent } from "../battle/index.js";
 import type { FacilityKind, MonsterType, ResourceType, UnlockId } from "../content.js";
 import type { Reward } from "../index.js";
 
@@ -136,6 +136,22 @@ export interface Job {
    * gather stage. What the cart carries is the hub's (decision 0059).
    */
   readonly deliversTo?: string;
+  /**
+   * How many items its party may take, every item of the pick counted
+   * together (decision 0070). What a camp adds to it is the content's,
+   * `itemCap`; the hub holds a start to it, and the engine does not.
+   */
+  readonly items: number;
+}
+
+/**
+ * What an item does on an adventure (decision 0070): it adds a whole number
+ * to the damage of every ability of the party's heroes that carries the tag.
+ * An item serves the whole party, and each one taken adds again.
+ */
+export interface ItemEffect {
+  readonly tag: AbilityTag;
+  readonly adds: number;
 }
 
 /**
@@ -154,4 +170,6 @@ export interface AdventureContent {
   readonly battle: BattleContent;
   readonly jobs: Readonly<Record<string, Job>>;
   readonly retreat: RetreatRule;
+  /** The resources that are items, each with its effect; a snapshot names its items by these ids. */
+  readonly items: Readonly<Partial<Record<string, ItemEffect>>>;
 }

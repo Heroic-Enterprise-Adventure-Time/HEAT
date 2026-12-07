@@ -33,6 +33,7 @@ const wireAdventure = (a: AdventureView) => ({
   snapshot: {
     __typename: 'Snapshot',
     ...a.snapshot,
+    items: wireAmounts('Reward', a.snapshot.items),
     heroes: a.snapshot.heroes.map((h) => ({ __typename: 'SnapshotHero', ...h, unitType: constantCase(h.unitType), stats: { __typename: 'UnitStats', ...h.stats, traits: h.stats.traits.map((t) => ({ __typename: 'TraitLevel', ...t, trait: constantCase(t.trait) })) } })),
   },
 });
@@ -150,13 +151,14 @@ function fakeHub(start: PlayerView) {
     }
     if (op === 'StartAdventure') {
       if (player.openAdventure) return { startAdventure: { __typename: 'AdventureOpen', message: 'an adventure is already open', adventureId: player.openAdventure.id } };
-      const { requestId, location, jobId, heroIds, cargo, staying } = variables['input'] as {
+      const { requestId, location, jobId, heroIds, cargo, staying, items } = variables['input'] as {
         requestId: string;
         location: string;
         jobId: string;
         heroIds: string[];
         cargo: { material: string; amount: number }[];
         staying: string[];
+        items: { material: string; amount: number }[];
       };
       const heroes = player.heroes.filter((h) => heroIds.includes(h.id));
       const adventure: AdventureView = {
@@ -178,6 +180,7 @@ function fakeHub(start: PlayerView) {
         snapshot: {
           version: 'v1',
           jobId,
+          items: items.map((i) => ({ ...i, material: i.material.toLowerCase() })),
           heroes: heroes.map((h) => ({ heroId: h.id, name: h.name, unitType: h.unitType, spriteSet: h.spriteSet, level: h.level, stats: must(UNIT_PROFILES.villager, 'the villager profile').stats })),
         },
       };
@@ -472,12 +475,22 @@ describe('Game', () => {
 
     const adventure = must(await run(game.startAdventure('millbrook', 'wolves-on-the-mill-road', [villager.id])), 'the adventure');
     const sent = hub.calls.find((c) => c.op === 'StartAdventure')?.variables['input'] as { requestId: string };
-    expect(sent).toEqual({ requestId: expect.any(String) as string, location: 'millbrook', jobId: 'wolves-on-the-mill-road', heroIds: [villager.id], cargo: [], staying: [] });
+    expect(sent).toEqual({ requestId: expect.any(String) as string, location: 'millbrook', jobId: 'wolves-on-the-mill-road', heroIds: [villager.id], cargo: [], staying: [], items: [] });
     // The client names the request, and the hub makes it the adventure's id.
     expect(sent.requestId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(adventure.id).toBe(sent.requestId);
     expect(adventure.snapshot.heroes.map((h) => h.name)).toEqual(['Wren']);
     expect(game.adventure()?.job.name).toBe('Wolves on the mill road');
+  });
+
+  it('starts a job with the items the party takes on the wire, none by default, and reads them back on the snapshot (Issue-493)', async () => {
+    const { hub, game, run } = setup(playerWith([villager]));
+    await run();
+    await run(game.startAdventure('millbrook', 'wolves-on-the-mill-road', [villager.id], undefined, [{ material: 'copper-swords', amount: 1 }]));
+    const sent = hub.calls.find((c) => c.op === 'StartAdventure')?.variables['input'] as Record<string, unknown>;
+    expect(sent['items']).toEqual([{ material: 'COPPER_SWORDS', amount: 1 }]);
+    expect(sent['cargo']).toEqual([]);
+    expect(game.adventure()?.snapshot.items).toMatchObject([{ material: 'copper-swords', amount: 1 }]);
   });
 
   it('starts a caravan with its cargo on the wire and who stays, and knows who is on the way to the destination (Issue-355)', async () => {
@@ -486,6 +499,7 @@ describe('Game', () => {
     await run(game.startAdventure('millbrook', 'caravan-to-highcrag', [villager.id], { cargo: [{ material: 'pine-logs', amount: 60 }], staying: [villager.id] }));
     const sent = hub.calls.find((c) => c.op === 'StartAdventure')?.variables['input'] as Record<string, unknown>;
     expect(sent['cargo']).toEqual([{ material: 'PINE_LOGS', amount: 60 }]);
+    expect(sent['items']).toEqual([]);
     expect(sent['staying']).toEqual([villager.id]);
     expect(game.adventure()?.caravan).toMatchObject({ destination: 'highcrag', cargo: [{ material: 'pine-logs', amount: 60 }], staying: [villager.id] });
     // The hero holds a slot at Highcrag, and is on the way there, not to the camp it left.
@@ -566,7 +580,7 @@ const open: AdventureView = {
   version: 'v1',
   caravan: null,
   job: { id: 'wolves-on-the-mill-road', name: 'Wolves on the mill road', description: 'Two wolves.' },
-  snapshot: { version: 'v1', jobId: 'wolves-on-the-mill-road', heroes: [] },
+  snapshot: { version: 'v1', jobId: 'wolves-on-the-mill-road', heroes: [], items: [] },
 };
 
 const settledResult: AdventureResultView = {

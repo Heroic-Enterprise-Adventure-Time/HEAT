@@ -3,7 +3,7 @@ import { Component, computed, inject, linkedSignal, signal } from '@angular/core
 import { Router, RouterLink } from '@angular/router';
 import { sumBy } from 'es-toolkit';
 
-import { FACILITIES, type Material, MAX_PARTY } from '@heat/engine';
+import { FACILITIES, itemCap, type Material, MAX_PARTY } from '@heat/engine';
 
 import { Game, type StartRefusal } from '../../game';
 import { Refusal, refusalWords } from '../../hub';
@@ -17,6 +17,7 @@ import { type MoreItem, MoreMenu } from '../../primitives/more-menu';
 import { ResourceChip } from '../../primitives/resource-chip';
 import { Stepper } from '../../primitives/stepper';
 import { caravanReason, cargoLines, cargoRows, cartCapacityAt, loadWords, noWayBackWords, roomWords } from './caravan-words';
+import { capWords, itemLines, itemRows, itemsReason, noItemsWords, USED_UP } from './item-words';
 import { bonusWords, lockedWords, NO_PAY, retreatWords } from './job-words';
 import { loadLastParty, saveLastParty } from './last-party';
 import { injectRoutedJob } from './routed-job';
@@ -30,11 +31,11 @@ import { injectRoutedJob } from './routed-job';
  * camp at, which the page checks before asking. A caravan's two, a cargo the
  * camp cannot pay and a destination hall with no room for who stays, come
  * back where another start or a build took the balance or the slot since the
- * page last read the camp.
+ * page last read the camp, and so does an item the camp no longer holds.
  */
 const REFUSALS: Readonly<Record<Exclude<StartRefusal, 'Requires'>, string>> = {
   AdventureOpen: 'An adventure is already under way. Only one can be open at a time.',
-  InsufficientResources: 'The camp cannot pay for the cargo now.',
+  InsufficientResources: 'The camp no longer holds what the party would take.',
   HallFull: 'The heroes hall at the destination has no room for everyone who stays.',
   HeroNotHere: 'One of the heroes picked is not at this camp.',
   HeroDead: 'One of the heroes picked is dead.',
@@ -63,7 +64,12 @@ const NO_RIDERS = 'Nobody else is here to ride.';
  * since a unit type's home line places it, opening with the last party sent
  * on the job picked, less whoever of it is not alive here now (Issue-440;
  * decision 0064); and Depart, which starts it and
- * goes to `/adventure`. A refusal is shown in place, under Depart. The job's
+ * goes to `/adventure`. Between the party and Depart, the items the party
+ * takes (Issue-493; decision 0070): each item the camp holds, with what it
+ * adds, set by a stepper clamped to the balance and to the job's cap, under
+ * a line that an item is used up however the adventure ends; a camp that
+ * holds none says so and names where items are made. A refusal is shown in
+ * place, under Depart. The job's
  * replays are behind the panel's "more" menu, at `<job>/replays`
  * (`JobReplaysPanel`; decision 0061).
  *
@@ -157,6 +163,39 @@ export class JobPanel {
       return amount === 0 ? [] : [{ material, amount }];
     }),
   );
+  /** How many items this job's party may take from this camp (`itemCap`, the hub's own reading); 0 until the camp is read. */
+  protected readonly itemCap = computed(() => {
+    const job = this.job();
+    const camp = this.game.camp();
+    return job && camp ? itemCap(job, Object.fromEntries(camp.facilities.map((f) => [f.kind, f.level]))) : 0;
+  });
+  /** Each item the camp holds, beside what it adds. */
+  private readonly itemLines = computed(() => {
+    const camp = this.game.camp();
+    return camp ? itemLines(camp) : [];
+  });
+  /** The items picked, by resource; none again when the address names another job, as the cargo starts again. */
+  private readonly taking = linkedSignal<unknown, ReadonlyMap<Material, number>>({ source: this.opened, computation: () => new Map() });
+  /** Each item's stepper, clamped to the camp's balance and the job's cap. */
+  protected readonly itemRows = computed(() => itemRows(this.itemLines(), this.taking(), this.itemCap()));
+  /** The items as the start sends them: each item still offered, at the amount picked, and none at 0. */
+  private readonly items = computed(() =>
+    this.itemLines().flatMap(({ material }) => {
+      const amount = this.taking().get(material) ?? 0;
+      return amount === 0 ? [] : [{ material, amount }];
+    }),
+  );
+  protected readonly itemsTaken = computed(() => capWords(sumBy(this.items(), (i) => i.amount), this.itemCap()));
+  protected readonly noItems = computed(() => {
+    const camp = this.game.camp();
+    return camp ? noItemsWords(camp) : '';
+  });
+  protected readonly usedUp = USED_UP;
+  /** Why the party cannot set out with the items picked, or null. */
+  protected readonly itemsReason = computed(() => {
+    const camp = this.game.camp();
+    return camp ? itemsReason(camp, this.items(), this.cargo(), this.itemCap()) : null;
+  });
   protected readonly load = computed(() => {
     const origin = this.game.camp();
     return origin ? loadWords(sumBy(this.cargo(), (c) => c.amount), cartCapacityAt(origin)) : '';
@@ -215,8 +254,8 @@ export class JobPanel {
     const destination = this.destination();
     return origin && destination ? caravanReason(origin, destination, this.cargo(), this.staying().size) : null;
   });
-  /** Whether the picks make a party that can set out: somebody picked, and for a caravan, nothing its rules refuse. */
-  protected readonly canDepart = computed(() => this.picked().size > 0 && this.caravanReason() === null);
+  /** Whether the picks make a party that can set out: somebody picked, items the camp holds within the job's cap, and for a caravan, nothing its rules refuse. */
+  protected readonly canDepart = computed(() => this.picked().size > 0 && this.itemsReason() === null && this.caravanReason() === null);
   /**
    * What a lesson points at here (Issue-452; decision 0066): the party's
    * heroes while nobody is picked, and then Depart, which is a target only
@@ -264,6 +303,13 @@ export class JobPanel {
     this.amounts.set(next);
   }
 
+  /** An item's amount as its stepper set it, already clamped (`itemRows`). */
+  protected setTaking(material: Material, amount: number): void {
+    const next = new Map(this.taking());
+    next.set(material, amount);
+    this.taking.set(next);
+  }
+
   protected toggleStay(id: string): void {
     const next = new Set(this.staying());
     if (next.has(id)) next.delete(id);
@@ -278,7 +324,7 @@ export class JobPanel {
       const caravan = this.destination() ? { cargo: this.cargo(), staying: [...this.staying()] } : undefined;
       const location = this.game.location();
       const party = [...this.picked()];
-      await this.game.startAdventure(location, jobId, party, caravan);
+      await this.game.startAdventure(location, jobId, party, caravan, this.items());
       this.lessons.saw({ kind: 'start', facility: this.job()?.facility });
       // Kept only once the party has left: a refused party is not the last one sent.
       saveLastParty(location, jobId, party);

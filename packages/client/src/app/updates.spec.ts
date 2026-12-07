@@ -14,7 +14,7 @@ const adventure: AdventureView = {
   version: 'v1',
   caravan: null,
   job: { id: 'wolves-on-the-mill-road', name: 'Wolves on the mill road', description: 'Two wolves.' },
-  snapshot: { version: 'v1', jobId: 'wolves-on-the-mill-road', heroes: [] },
+  snapshot: { version: 'v1', jobId: 'wolves-on-the-mill-road', heroes: [], items: [] },
 };
 
 const player = (open: AdventureView | null): PlayerView => ({ id: 'p1', camps: [], heroes: [], openAdventure: open, unlocks: [] });

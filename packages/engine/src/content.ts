@@ -10,7 +10,9 @@
  * of this file. The recipes a facility offers are `crafting.ts`.
  */
 
-import type { AdventureContent, Job, RetreatRule, Stage } from "./adventure/index.js";
+import { sumBy } from "es-toolkit";
+
+import type { AdventureContent, ItemEffect, Job, RetreatRule, Stage } from "./adventure/index.js";
 import type { AbilityDefinition, BattleContent, CartProfile, CombatProfile, LineReach, MonsterProfile, ResourceNodeProfile } from "./battle/index.js";
 import { LINES } from "./battle/unit.js";
 import { amountWords, type Material } from "./index.js";
@@ -829,6 +831,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 2,
+    items: 1,
   },
   // Decision 0069's shape since Issue-475: a tree, a beat, a tree, a beat and
   // the wolf, the trees and the wolf the job always had, so one run at its
@@ -848,6 +851,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [{ material: "cloth", amount: 3 }],
     bonusXp: 4,
+    items: 1,
   },
   // The first job a party can be lost on, and the first of decision 0069's
   // shape: three fights that grow harder, one wolf, one wolf and two, with a
@@ -871,6 +875,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [{ material: "cloth", amount: 10 }],
     bonusXp: 10,
+    items: 1,
   },
   // The mine's first job, which pays for a fighter (decision 0031). It
   // mirrors the pine logs job, a vein, a beat, a vein, a beat and the wolf since
@@ -891,6 +896,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 4,
+    items: 1,
   },
   // The first mixed stage (Issue-286, decision 0052): the veins hold the
   // front line and the goblins throw from behind them, out of melee's reach
@@ -912,6 +918,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 6,
+    items: 1,
   },
   // The lumber camp's first job (Issue-291), and the first written for
   // decision 0058's shape, not converted to it: three trees or four, and on
@@ -943,6 +950,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 6,
+    items: 1,
   },
   // The caravan hub's first job, and the first that grants an unlock
   // (Issue-352, decision 0059): a plain job with no cart, the road and two
@@ -969,6 +977,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 8,
+    items: 1,
     grants: ["road-to-highcrag"],
   },
   // The caravan hub's caravan (Issue-354, decision 0059): the first job that
@@ -994,6 +1003,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 8,
+    items: 1,
   },
   // Highcrag's one board job (Issue-351, decision 0059): the mine's first
   // job on another hill, its stages since Issue-475 a vein, a beat, a vein, a
@@ -1016,6 +1026,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 4,
+    items: 1,
   },
   // The quarry's first job (Issue-356): two outcrops or three, and a wolf on
   // half the runs; since Issue-475 an outcrop, a beat, and the rest with the
@@ -1035,6 +1046,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 9,
+    items: 1,
   },
   // The quarry's second (Issue-356): outcrops on the front line and a goblin
   // throwing from behind them, out of melee's reach until they fall, as in
@@ -1054,6 +1066,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 6,
+    items: 1,
   },
   // Highcrag's caravan hub's route back (Issue-356, decision 0059): the road
   // of "Caravan to Highcrag" the other way, the same stages with the cart's
@@ -1073,6 +1086,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 8,
+    items: 1,
   },
   // The mine's second level's job (Issue-357): the old workings' puzzle,
   // deeper, four veins or five with goblins throwing from behind them; since
@@ -1095,6 +1109,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 8,
+    items: 1,
   },
   // The lumber camp's second level's job (Issue-357): four trees, and bandits
   // come for the pine logs, who strike the weakest hero first; since Issue-475
@@ -1117,6 +1132,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 6,
+    items: 1,
   },
 };
 
@@ -1166,8 +1182,45 @@ export function jobFacilityLevel(job: Job): number {
 /** A retreat in a fight: an attempt every 2 s, 30% at first, 20 points more after each failure. */
 export const RETREAT: RetreatRule = { intervalMs: 2000, firstChancePercent: 30, risePercent: 20 };
 
+/**
+ * The items: the resources a party may take on an adventure, each with what
+ * it adds (decision 0070). A copper sword adds 1 to the damage of every melee
+ * attack the party's heroes make, and a fine one 2: a strike at a monster or
+ * at a node, forced or not, and no shot (decision 0072). Working assumptions,
+ * as the swords' costs are.
+ */
+export const ITEM_EFFECTS: Readonly<Partial<Record<Material, ItemEffect>>> = {
+  "copper-swords": { tag: "melee-attack", adds: 1 },
+  "fine-copper-swords": { tag: "melee-attack", adds: 2 },
+};
+
+/** A resource's effect as an item, or undefined for a resource that is no item, or an id this version's content does not know. */
+export function itemEffect(id: string): ItemEffect | undefined {
+  return Object.hasOwn(ITEM_EFFECTS, id) ? ITEM_EFFECTS[id as Material] : undefined;
+}
+
+/**
+ * What a level of a facility at the camp adds to every job's cap on items
+ * (decision 0070). No facility adds yet: which one does is open, and the
+ * building that raises the cap is an issue of its own.
+ */
+export const ITEM_CAP_ADDS: readonly { readonly kind: FacilityKind; readonly level: number; readonly adds: number }[] = [];
+
+/**
+ * How many items a party may take on a job from a camp with these facility
+ * levels: what the job says, and what each level the camp has reached adds.
+ * The one reading of the cap: the hub holds a start to it and the job's page
+ * offers no more.
+ */
+export function itemCap(job: Job, levels: Readonly<Partial<Record<FacilityKind, number>>>): number {
+  return job.items + sumBy(ITEM_CAP_ADDS, (a) => ((levels[a.kind] ?? 0) >= a.level ? a.adds : 0));
+}
+
+/** The most items any party may take, the largest job's cap with everything a camp can add: what bounds a start's input. */
+export const LARGEST_ITEM_CAP = Math.max(0, ...Object.values(JOBS).map((job) => job.items)) + sumBy(ITEM_CAP_ADDS, (a) => a.adds);
+
 /** The content an adventure reads by default. */
-export const ADVENTURE_CONTENT: AdventureContent = { battle: BATTLE_CONTENT, jobs: JOBS, retreat: RETREAT };
+export const ADVENTURE_CONTENT: AdventureContent = { battle: BATTLE_CONTENT, jobs: JOBS, retreat: RETREAT, items: ITEM_EFFECTS };
 
 /**
  * The total XP each level needs; index 0 is level 1. One wolves job arrived
