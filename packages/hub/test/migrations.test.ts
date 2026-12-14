@@ -246,8 +246,8 @@ describe("the migrate function's handler", () => {
     const context = { getRemainingTimeInMillis: () => 300_000, functionName: "heat-test-migrate", awsRequestId: randomUUID() } as unknown as LambdaContext;
     const report = await handler({ migrations: ["anything"] }, context);
     // The set-up's two versions differ, so the first pass leaves each migration open. The rename (0002)
-    // scans the shared table, which the other files fill, and folds whatever old holdings their tests
-    // of the hub's fold have left there when it runs, so neither count is known.
+    // scans the shared table, which the other files fill, and folds whatever old holdings the rename's
+    // own tests have left there when it runs, so neither count is known.
     expect(report).toEqual({
       version: VERSION,
       more: false,

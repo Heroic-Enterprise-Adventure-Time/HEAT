@@ -46,9 +46,8 @@ import { PREVIOUS_VERSION as previous, VERSION as version } from "./versions.js"
  * a death with the camp's living count and the sighting; a repeated and a
  * concurrent submit that pay once; the adventure's item in its location's
  * feed, which a discard never writes (decision 0050); a balance moved during settlement; a
- * stored timeline that wins; a discard that only an unverifiable
- * adventure gets; and a credit onto a holding stored under its old id
- * (decision 0068, Issue-471).
+ * stored timeline that wins; and a discard that only an unverifiable
+ * adventure gets.
  *
  * The outcomes are the engine's for these seeds, checked against `replay`
  * in each test rather than assumed: a fighter with two villagers clears
