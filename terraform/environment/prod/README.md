@@ -2,26 +2,26 @@
 
 HEAT's production environment, `heat.dcg-games.com` in the `heat-prod` account, in one root and one apply, the shape of the `dev` root: the `base` module (the hosted zone, the certificate for the zone name and its wildcard, the account's one user pool with Google as its identity provider), the `environment` module on top of it (the two tables, the functions, the hub and the migrate function, the HTTP API, the site at the zone apex, the browser client, the alarms) and the `login-domain` module last (`auth.heat.dcg-games.com`). Applied by the pipeline on every merge to `release`, through the release pull request, followed by the smoke test, the tag and the GitHub Release (decisions 0016 as confirmed, 0017, 0018 as amended, 0020, 0021 as amended; the overview's "Environments"). History: Issue-41.
 
-**Status: at `v2026.12.03` (c5be565), the twentieth release, applied by the pipeline on 2026-12-03 by the `Release` run on the merge of PR-517 (Issue-516), run 47044322868, under the `prod` GitHub environment.** It is the first release since GitHub began blocking `pull_request_target` in public repositories; the pull request's plan, run 47043475762, and the merge's run both started under the repository's Actions event policy (decision 0071). The run:
+**Status: at `v2026.12.14` (e11a9ea), the twenty-first release, applied by the pipeline on 2026-12-14 by the `Release` run on the merge of PR-530 (Issue-527), run 49354461235, under the `prod` GitHub environment.** The run:
 - passed the guard, "Release source", on the merge from `main`
-- applied 0 added, 5 changed, 0 destroyed from the bundles its no-role build job handed over, as planned:
+- applied 0 added, 6 changed, 0 destroyed from the bundles its no-role build job handed over, as planned:
   - changed: the hub and the migrate function, each with a new code hash and new version variables;
-  - both `live` aliases moved, and the hub's `previous`; the migrate function's `previous` was already at version 1, from its creation in the nineteenth release, and did not move
+  - all four aliases moved: both `live` aliases to the versions published, and both `previous` aliases to the versions that had been live
 - passed the allow-list check
 - published the client and `config.json`
 - ran the data migrations, the step green
 - passed the anonymous smoke test
-- wrote the tag `v2026.12.03` and its GitHub Release; its last step, which fails the run on a failed migration, was skipped
+- wrote the tag `v2026.12.14` and its GitHub Release; its last step, which fails the run on a failed migration, was skipped
 
-It brings prod crafting: the forge with its smelting game and the blacksmith's with its smithing game and the copper sword, each played in its working scene (decision 0070; PR-496, PR-497, PR-501, PR-503, PR-510, PR-512), and the rename of ore and timber to copper ore and pine logs (PR-488, Issue-471), whose migration `0002-copper-ore-and-pine-logs` is the first in prod that changes data. Read back at about 05:46 UTC:
+It brings prod resource nodes that are struck like foes, the weakest in reach first, in place of the chop and mine actions (PR-521, Issue-520, decision 0072), and items a party takes on a job, with the party's bonus and the job's cap (PR-524, Issue-493, decision 0070). Its migrations step completed the rename of ore and timber, `0002-copper-ore-and-pine-logs`. Read back at about 18:05 UTC:
 - **Through `audit-heat-prod`:**
-  - `heat-prod-hub` is `Active` on `nodejs26.x`, with a new code hash, `HEAT_VERSION` c5be565 and `HEAT_PREVIOUS_VERSION` 8518371 (`v2026.11.30`), and the layer `AWSOpenTelemetryDistroJs:16`.
+  - `heat-prod-hub` is `Active` on `nodejs26.x`, with a new code hash, `HEAT_VERSION` e11a9ea and `HEAT_PREVIOUS_VERSION` c5be565 (`v2026.12.03`), and the layer `AWSOpenTelemetryDistroJs:16`.
   - `heat-prod-migrate` is `Active` on `nodejs26.x`, arm64, 512 MB, 300 s, with tracing active and the same layer, a new code hash and the same two version variables.
   - No playtest function exists. The alarms are still eight, all `OK`. Both log groups keep 30 days.
 - **Under `plan-heat-prod`,** which reads the aliases `audit-heat-prod` may not:
-  - the hub's `live` is at version 20 and its `previous` at 19; the migrate function's `live` is at 2 and its `previous` at 1.
-  - the migrate function's `migrate run` line at 05:43:50 UTC says `ran: ["0002-copper-ore-and-pine-logs"]` and `more: false`. `0002` scanned 444 items and changed 15 in one pass, and is `open`, as decision 0068 has it for a pass by the version that first ran it: the next release's pass completes it, and the read of the old keys stays until Issue-472, at the release after that. `0001` is still `complete` and did not run.
-- **From the laptop:** `/` is 200, `/config.json` reports version c5be565, and an anonymous `POST /graphql` is 401.
+  - the hub's `live` is at version 21 and its `previous` at 20; the migrate function's `live` is at 3 and its `previous` at 2.
+  - the migrate function's `migrate run` line at 18:01:29 UTC says `ran: ["0002-copper-ore-and-pine-logs"]` and `more: false`. `0002` is `complete` after 2 passes; the second scanned 445 items and changed 0, so nothing wrote an old key between the passes. That is the "not before" of Issue-472, which removes the hub's read of the old keys (Issue-487). `0001` is still `complete` and did not run.
+- **From the laptop:** `/` is 200, `/config.json` reports version e11a9ea, and an anonymous `POST /graphql` is 401.
 - **Not read:** the traces from prod, since `scripts/trace-report.mjs` was not run for this release, and the run's job summary, which a signed-out page does not show; the function's log line is the journal's own report.
 
 The first apply, below, is kept as the record of that apply and its read-back. Later releases have changed the root since.
