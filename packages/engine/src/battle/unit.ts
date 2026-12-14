@@ -12,7 +12,7 @@
  */
 
 import type { Material, MonsterType, ResourceType, UnitType } from "../index.js";
-import type { AbilityDefinition } from "./ability.js";
+import type { AbilityDefinition, AbilityTag } from "./ability.js";
 
 /** A side's lines, nearest the other side first. The list declares the union (typescript.md, rule 18). */
 export const LINES = ["front", "near", "far", "back"] as const;
@@ -183,12 +183,22 @@ export interface CartMember {
   readonly health: number;
 }
 
+/** What a party's items add to the damage of its heroes' abilities, by the ability's tag; a tag with none is absent. */
+export type PartyAdds = Readonly<Partial<Record<AbilityTag, number>>>;
+
 export interface BattleSetup {
   readonly seed: string;
   readonly party: readonly PartyMember[];
   /** A caravan's cart, standing with the party; none on a job that does not deliver. */
   readonly cart?: CartMember;
   readonly opponents: readonly Opponent[];
+  /**
+   * What the party's items add to a hero's damage, by the tag of the ability
+   * that deals it (decision 0070): a hero's ability that carries the tag
+   * lands with that much more, on a monster, a node or a cart alike. A cart
+   * and the other side take none. None where the party took no item.
+   */
+  readonly partyAdds?: PartyAdds;
   /** The fight's time limit on its own clock; reaching it ends the battle as `timeout`. */
   readonly timeLimitMs: number;
 }

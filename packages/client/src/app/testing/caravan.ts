@@ -16,6 +16,7 @@ export const SPEC_CARAVAN: Job = {
   stages: [{ kind: 'travel', lengthMs: 3000 }, { kind: 'fight', opponents: [{ type: 'bandit', count: 1 }], timeLimitMs: 60_000 }, { kind: 'travel', lengthMs: 3000 }, { kind: 'arrive' }],
   pay: [],
   bonusXp: 0,
+  items: 1,
 };
 
 /** The game's content with the spec caravan in it, and the cart at the health given. */

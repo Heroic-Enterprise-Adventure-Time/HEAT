@@ -49,6 +49,7 @@ describe('replayLine', () => {
     job: { id: 'wolves-on-the-mill-road', name: 'Wolves on the mill road' },
     result: { outcome: 'defeat', heroes: [{ heroId: 'x2', level: 4, dead: true }] },
     snapshot: {
+      items: [],
       heroes: [
         { heroId: 'x1', name: 'Bram', unitType: 'fighter', spriteSet: 'fighter-02', level: 2 },
         { heroId: 'x2', name: 'Tansy', unitType: 'villager', spriteSet: 'villager-01', level: 3 },

@@ -11,6 +11,7 @@ import {
   hallCapacity,
   type Job,
   jobOf,
+  LARGEST_ITEM_CAP,
   location,
   MATERIALS,
   MAX_INPUT_LOG,
@@ -257,6 +258,11 @@ const SnapshotRef = builder.objectRef<AdventureSnapshot>("Snapshot").implement({
     version: t.exposeString("version"),
     jobId: t.exposeID("jobId"),
     heroes: t.expose("heroes", { type: [SnapshotHeroRef] }),
+    items: t.field({
+      type: [RewardRef],
+      description: "The items the party took, each resource once with how many of it, which the start debited from the camp and the battle adds the effects of (decision 0070). None for a party that took none, and for an adventure started before items.",
+      resolve: (snapshot) => snapshot.items ?? [],
+    }),
   }),
 });
 
@@ -725,6 +731,16 @@ const CargoInput = builder.inputType("CargoInput", {
   }),
 });
 
+const ITEMS_SIZE = `a party takes at most ${LARGEST_ITEM_CAP} ${LARGEST_ITEM_CAP === 1 ? "item" : "items"}`;
+
+const ItemInput = builder.inputType("ItemInput", {
+  description: "An amount of one item a party takes on an adventure.",
+  fields: (t) => ({
+    material: t.field({ type: MaterialRef, required: true }),
+    amount: t.field({ type: "PositiveInt", required: true }),
+  }),
+});
+
 const StartAdventureInput = builder.inputType("StartAdventureInput", {
   description: "Which job to start, where, and with whom, and the request's id.",
   fields: (t) => ({
@@ -754,6 +770,16 @@ const StartAdventureInput = builder.inputType("StartAdventureInput", {
       validate: z.array(z.object({ material: z.string(), amount: z.number() })).check(
         z.refine((cargo) => uniq(cargo.map((c) => c.material)).length === cargo.length, "a resource is in the cargo twice"),
         z.refine((cargo) => sumBy(cargo, (c) => c.amount) <= LARGEST_CART, `a cart carries at most ${LARGEST_CART} in all`),
+      ),
+    }),
+    items: t.field({
+      type: [ItemInput],
+      required: true,
+      defaultValue: [],
+      description: `The items the party takes from the camp's warehouse, each resource at most once, at most ${LARGEST_ITEM_CAP} in all, the most any job allows at any camp; a job that allows fewer refuses the start. They are used up however the run ends. Empty for a party that takes none.`,
+      validate: z.array(z.object({ material: z.string(), amount: z.number() })).check(
+        z.refine((items) => uniq(items.map((i) => i.material)).length === items.length, "an item is taken twice"),
+        z.refine((items) => sumBy(items, (i) => i.amount) <= LARGEST_ITEM_CAP, ITEMS_SIZE),
       ),
     }),
     staying: t.idList({
@@ -931,10 +957,7 @@ builder.mutationFields((t) => ({
     ]),
     args: { input: t.arg({ type: StartAdventureInput, required: true }) },
     resolve: (_root, { input }, ctx) =>
-      startAdventure(ctx.repo, callerId(ctx), ctx.version, input.requestId, input.location, input.jobId, input.heroIds, {
-        cargo: input.cargo,
-        staying: input.staying,
-      }),
+      startAdventure(ctx.repo, callerId(ctx), ctx.version, input.requestId, input.location, input.jobId, input.heroIds, { cargo: input.cargo, staying: input.staying }, input.items),
   }),
   submitAdventure: t.field({
     type: AdventureRef,

@@ -1,6 +1,7 @@
 import { type CraftTier, MINI_GAME_RULES, SMELTING, SmeltingRun, tierOfScore } from '@heat/engine';
 
 import { PlayClock } from './play-clock';
+import { share } from './share';
 
 /**
  * A play of the smelting mini game as the page runs it (Issue-491; decision
@@ -36,8 +37,6 @@ export const SMELTING_MARKS = { good: MINI_GAME_RULES.smelting.goodPercent, perf
 
 /** How long a play lasts, in whole seconds, for the page's words. */
 export const SMELTING_SECONDS = SMELTING.ticks / SMELTING.ticksPerSecond;
-
-const share = (part: number, whole: number) => (part * 100) / whole;
 
 function placeOf(heat: number, band: { readonly low: number; readonly high: number }): HeatPlace {
   if (heat < band.low) return 'below';

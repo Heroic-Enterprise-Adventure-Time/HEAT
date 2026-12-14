@@ -33,7 +33,7 @@
 
 import { range } from "es-toolkit";
 
-import { type BattleEvent, CombatEngine, type Opponent, type PlayerOverride, SeededRng } from "../battle/index.js";
+import { type AbilityTag, type BattleEvent, CombatEngine, type Opponent, type PartyAdds, type PlayerOverride, SeededRng } from "../battle/index.js";
 import { ADVENTURE_CONTENT } from "../content.js";
 import { type Material, MATERIALS, type Reward } from "../index.js";
 import {
@@ -99,6 +99,23 @@ function opponentsOf(stage: ExpandedStage, index: number): Opponent[] {
 }
 
 /**
+ * What the items a snapshot names add to the party's damage, by tag: each
+ * item's effect once for each of it taken, effects of one tag together
+ * (decision 0070). An item this content does not know, or an amount that is
+ * no positive whole number, is a snapshot this version cannot play.
+ */
+export function partyAddsOf(items: readonly { readonly material: string; readonly amount: number }[], effects: AdventureContent["items"]): PartyAdds {
+  const adds: Partial<Record<AbilityTag, number>> = {};
+  for (const { material, amount } of items) {
+    const effect = Object.hasOwn(effects, material) ? effects[material] : undefined;
+    if (!effect) throw new Error(`Unknown item ${material}`);
+    if (!Number.isInteger(amount) || amount < 1) throw new Error(`An item is taken a whole number of times from 1, not ${String(amount)}`);
+    adds[effect.tag] = (adds[effect.tag] ?? 0) + effect.adds * amount;
+  }
+  return adds;
+}
+
+/**
  * The adventure engine. Construct it with the snapshot the hub issued and the
  * seed, then call `step()` until `isComplete()`, with `submitOverride()` and
  * `submitOrder()` between steps.
@@ -108,6 +125,8 @@ export class AdventureEngine {
   /** The job's stages as this adventure meets them, rolled from its seed. */
   private readonly stages: readonly ExpandedStage[];
   private readonly retreatRng: SeededRng;
+  /** What the items the party took add, by tag, in every fight and gather of the run. */
+  private readonly partyAdds: PartyAdds;
   private readonly events: AdventureEvent[] = [];
   private readonly overrideLog: AdventureLogEntry[] = [];
   private readonly health = new Map<string, number>();
@@ -155,6 +174,7 @@ export class AdventureEngine {
       if (this.health.has(CART_UNIT_ID)) throw new Error(`Hero ${CART_UNIT_ID} has the cart's id on a job that delivers`);
       this.cartHealth = content.battle.cart.health;
     }
+    this.partyAdds = partyAddsOf(snapshot.items ?? [], content.items);
     this.stages = expandStages(job, seed);
     this.retreatRng = new SeededRng(`${seed}#retreat`);
   }
@@ -332,6 +352,7 @@ export class AdventureEngine {
           seed: `${this.seed}#${String(index)}`,
           party,
           ...cart,
+          partyAdds: this.partyAdds,
           opponents: opponentsOf(stage, index),
           timeLimitMs: stage.timeLimitMs,
         },

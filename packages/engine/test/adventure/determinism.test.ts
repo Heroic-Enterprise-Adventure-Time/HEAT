@@ -33,7 +33,7 @@ function playLive(snap: AdventureSnapshot, seed: string, clicks: readonly Click[
 }
 
 const strike: PlayerOverride = { kind: "force-action", abilityId: "strike" };
-const chop: PlayerOverride = { kind: "force-action", abilityId: "chop" };
+const moveUp: PlayerOverride = { kind: "force-action", abilityId: "move-up" };
 const guard: PlayerOverride = { kind: "force-action", abilityId: "guard" };
 
 const party = [hero("fighter-1", "fighter"), hero("villager-1", "villager"), hero("villager-2", "villager")];
@@ -44,12 +44,12 @@ const clicks: readonly Click[] = [
   { atWallMs: 1000, order: "retreat" },
   { atWallMs: 1500, order: "press-on" }, // before the travel ends: no retreat
   { atWallMs: 4300, heroId: "fighter-1", override: strike },
-  { atWallMs: 5200, heroId: "villager-2", override: chop },
+  { atWallMs: 5200, heroId: "villager-2", override: moveUp },
   { atWallMs: 6000, order: "retreat" },
   { atWallMs: 6500, order: "press-on" }, // before the first attempt
   { atWallMs: 7000, heroId: "fighter-1", override: guard },
-  { atWallMs: 9000, heroId: "villager-1", override: chop },
-  { atWallMs: 9010, heroId: "villager-1", override: strike }, // replaces the chop
+  { atWallMs: 9000, heroId: "villager-1", override: moveUp },
+  { atWallMs: 9010, heroId: "villager-1", override: strike }, // replaces the move up
 ];
 
 describe("Determinism within one version", () => {
@@ -88,7 +88,7 @@ describe("Determinism within one version", () => {
     const ranged = [hero("ranger-1", "ranger"), hero("villager-1", "villager"), hero("villager-2", "villager")];
     const shots: readonly Click[] = [
       { atWallMs: 4200, heroId: "ranger-1", override: { kind: "force-action", abilityId: "shoot" } },
-      { atWallMs: 5200, heroId: "villager-2", override: { kind: "force-action", abilityId: "mine" } },
+      { atWallMs: 5200, heroId: "villager-2", override: { kind: "force-action", abilityId: "move-up" } },
       { atWallMs: 9000, heroId: "ranger-1", override: { kind: "force-action", abilityId: "strike" } }, // not on its list: dropped
     ];
     for (const seed of ["a", "b", "c", "d", "e"]) {
@@ -109,7 +109,7 @@ describe("Determinism within one version", () => {
     const quietSeeds = seeds.filter((seed) => !meets(sticks, seed, "wolf")).slice(0, 5);
     expect([wolfSeeds.length, quietSeeds.length]).toEqual([5, 5]);
     const forced: readonly Click[] = [
-      { atWallMs: 4200, heroId: "villager-1", override: chop }, // with a wolf in reach: dropped
+      { atWallMs: 4200, heroId: "villager-1", override: moveUp }, // used or dropped by where the villager stands
       { atWallMs: 5200, heroId: "villager-2", override: strike },
       { atWallMs: 9000, heroId: "fighter-1", override: guard },
       { atWallMs: 12_000, heroId: "villager-1", override: strike },

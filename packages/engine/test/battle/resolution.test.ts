@@ -45,7 +45,7 @@ function context(actor: UnitState, others: readonly UnitState[], clock = 0): Act
   };
 }
 
-const villagerList = [ABILITIES.strike, ABILITIES.chop, ABILITIES.mine, ABILITIES["move-up"]];
+const villagerList = [ABILITIES.strike, ABILITIES["move-up"]];
 
 describe("getReachableLines", () => {
   it("returns the target lines for the actor's line", () => {
@@ -81,39 +81,11 @@ describe("isAbilityUsable", () => {
     expect(isAbilityUsable(ABILITIES["move-up"], context(unit("v", "party", "front"), []))).toBe(false);
   });
 
-  it("gathers only from its own kind of node", () => {
-    const actor = unit("v", "party", "front");
-    expect(isAbilityUsable(ABILITIES.chop, context(actor, [tree("t")]))).toBe(true);
-    expect(isAbilityUsable(ABILITIES.chop, context(actor, [vein("o")]))).toBe(false);
-    expect(isAbilityUsable(ABILITIES.mine, context(actor, [vein("o")]))).toBe(true);
-    expect(isAbilityUsable(ABILITIES.chop, context(actor, [wolf("w", "front")]))).toBe(false);
-  });
-
-  it("works a node only when no monster is in the ability's reach, in either pass (Issue-341)", () => {
-    const actor = unit("v", "party", "front");
-    const bitten = context(actor, [tree("t"), wolf("w", "front")]);
-    expect(targetCandidates(ABILITIES.chop, bitten, "units")).toEqual([]);
-    expect(targetCandidates(ABILITIES.chop, bitten, "resources")).toEqual([]);
-    expect(isAbilityUsable(ABILITIES.chop, bitten)).toBe(false);
-    // A wolf on a line the chop does not reach is not in the way, and neither is one that is down.
-    expect(isAbilityUsable(ABILITIES.chop, context(actor, [tree("t"), wolf("w", "near")]))).toBe(true);
-    expect(isAbilityUsable(ABILITIES.chop, context(actor, [tree("t"), { ...wolf("w", "front"), alive: false }]))).toBe(true);
-  });
-
   it("lets a regular attack reach a resource node, in the second pass only", () => {
     const ctx = context(unit("f", "party", "front"), [tree("t")]);
     expect(targetCandidates(ABILITIES.strike, ctx, "units")).toEqual([]);
     expect(targetCandidates(ABILITIES.strike, ctx, "resources").map((u) => u.unitId)).toEqual(["t"]);
     expect(isAbilityUsable(ABILITIES.strike, ctx)).toBe(true);
-  });
-
-  it("aims a gather ability at the nodes of its kind in the first pass, whether or not the actor carries its trait", () => {
-    for (const actor of [untrained("f"), unit("v", "party", "front")]) {
-      const ctx = context(actor, [tree("t"), vein("o")]);
-      expect(targetCandidates(ABILITIES.chop, ctx, "units").map((u) => u.unitId)).toEqual(["t"]);
-      expect(targetCandidates(ABILITIES.mine, ctx, "units").map((u) => u.unitId)).toEqual(["o"]);
-      expect(targetCandidates(ABILITIES.chop, ctx, "resources")).toEqual([]);
-    }
   });
 
   it("aims a regular attack at every node in reach alike, with no order among them by trait (decision 0058)", () => {
@@ -146,12 +118,6 @@ describe("selectAction", () => {
     expect(selection?.target.unitId).toBe("w");
   });
 
-  it("prefers a gather ability on a node to a regular attack on it", () => {
-    const actor = unit("v", "party", "front");
-    const selection = selectAction(villagerList, context(actor, [tree("t")]), new SeededRng("s"));
-    expect(selection?.ability.abilityId).toBe("chop");
-  });
-
   it("prefers moving up to striking a resource node", () => {
     const actor = unit("b", "party", "near");
     const list = [ABILITIES.strike, ABILITIES["move-up"]];
@@ -173,32 +139,41 @@ describe("selectAction", () => {
     expect(selectAction(list, context(fighter, [tree("t")]), new SeededRng("s"))?.target.unitId).toBe("t");
   });
 
-  it("works the nodes in the order of the unit's list: a lumberjack chops before it mines, with or without the trait for either", () => {
-    const list = [ABILITIES.chop, ABILITIES.mine, ABILITIES.strike];
-    for (const actor of [untrained("l"), unit("v", "party", "front")]) {
-      const first = selectAction(list, context(actor, [tree("t"), vein("o")]), new SeededRng("s"));
-      expect([first?.ability.abilityId, first?.target.unitId]).toEqual(["chop", "t"]);
-      const last = selectAction(list, context(actor, [vein("o")]), new SeededRng("s"));
-      expect([last?.ability.abilityId, last?.target.unitId]).toEqual(["mine", "o"]);
-    }
-  });
-
-  it("has a specialist strike a monster in reach before it works a node, its list chopping first or not (Issue-341)", () => {
-    const list = [ABILITIES.chop, ABILITIES.mine, ABILITIES.strike, ABILITIES["move-up"]];
+  it("has a unit of a villager's body strike a monster in reach before any node, and the node once the monster is gone (decision 0072)", () => {
     const actor = unit("l", "party", "front");
-    const bitten = selectAction(list, context(actor, [tree("t"), wolf("w", "front")]), new SeededRng("s"));
+    const bitten = selectAction(villagerList, context(actor, [tree("t"), wolf("w", "front")]), new SeededRng("s"));
     expect([bitten?.ability.abilityId, bitten?.target.unitId]).toEqual(["strike", "w"]);
-    const after = selectAction(list, context(actor, [tree("t")]), new SeededRng("s"));
-    expect([after?.ability.abilityId, after?.target.unitId]).toEqual(["chop", "t"]);
-    // A goblin behind the veins is out of a mine's reach, so the vein is worked as before.
-    const behind = selectAction(list, context(actor, [vein("o"), wolf("g", "far")]), new SeededRng("s"));
-    expect([behind?.ability.abilityId, behind?.target.unitId]).toEqual(["mine", "o"]);
+    const after = selectAction(villagerList, context(actor, [tree("t")]), new SeededRng("s"));
+    expect([after?.ability.abilityId, after?.target.unitId]).toEqual(["strike", "t"]);
+    // A goblin behind the veins is out of a strike's reach, so the vein is struck.
+    const behind = selectAction(villagerList, context(actor, [vein("o"), wolf("g", "far")]), new SeededRng("s"));
+    expect([behind?.ability.abilityId, behind?.target.unitId]).toEqual(["strike", "o"]);
   });
 
-  it("drops a forced chop while a monster is in its reach, and takes it once the monster is gone (Issue-341)", () => {
+  it("has a forced strike take the monster in reach before a node, in the list and forced alike (decision 0072)", () => {
     const actor = unit("v", "party", "front");
-    expect(selectForced(ABILITIES.chop, context(actor, [tree("t"), wolf("w", "front")]), new SeededRng("s"))).toBeUndefined();
-    expect(selectForced(ABILITIES.chop, context(actor, [tree("t")]), new SeededRng("s"))?.target.unitId).toBe("t");
+    expect(selectForced(ABILITIES.strike, context(actor, [tree("t"), wolf("w", "front")]), new SeededRng("s"))?.target.unitId).toBe("w");
+    expect(selectForced(ABILITIES.strike, context(actor, [tree("t")]), new SeededRng("s"))?.target.unitId).toBe("t");
+  });
+
+  it("aims a regular attack at the weakest node in reach, whatever its own selection, with no preference by kind (decision 0072)", () => {
+    const actor = unit("v", "party", "front");
+    const nodes = [tree("t1"), { ...tree("t2"), health: 12 }, { ...vein("o"), health: 20 }];
+    expect(selectAction([ABILITIES.strike], context(actor, nodes), new SeededRng("s"))?.target.unitId).toBe("t2");
+    const veinWeaker = [tree("t"), { ...vein("o"), health: 8 }];
+    expect(selectAction([ABILITIES.strike], context(actor, veinWeaker), new SeededRng("s"))?.target.unitId).toBe("o");
+    // A shot, which takes the closest unit, takes the weakest node, on a farther line too.
+    const ranger = unit("r", "party", "far");
+    const lined = [tree("near-tree"), { ...tree("far-tree"), line: "far" as const, health: 10 }];
+    expect(selectAction([ABILITIES.shoot], context(ranger, lined), new SeededRng("s"))?.target.unitId).toBe("far-tree");
+  });
+
+  it("finishes one node before starting the next: a tie between equally weak nodes is drawn, and the one struck is then the weakest", () => {
+    const actor = unit("v", "party", "front");
+    const pick = (seed: string): string | undefined => selectAction([ABILITIES.strike], context(actor, [tree("t1"), tree("t2")]), new SeededRng(seed))?.target.unitId;
+    expect(new Set(range(20).map((i) => pick(`s${String(i)}`)))).toEqual(new Set(["t1", "t2"]));
+    const started = [tree("t1"), { ...tree("t2"), health: 36 }];
+    for (const i of range(20)) expect(selectAction([ABILITIES.strike], context(actor, started), new SeededRng(`s${String(i)}`))?.target.unitId).toBe("t2");
   });
 
   it("returns undefined when nothing is usable", () => {

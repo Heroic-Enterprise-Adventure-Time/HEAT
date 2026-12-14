@@ -13,12 +13,14 @@ import {
   hallCapacity,
   HERO_NAMES,
   heroNames,
+  isMaterial,
   isUnlockId,
   jobOf,
   JOBS,
   location,
   LOCATIONS,
   materialName,
+  MATERIALS,
   must,
   nextLevel,
   PRESENTATIONS,
@@ -219,6 +221,14 @@ describe("static content", () => {
     expect(new Set(all).size).toBe(all.length);
     const largestHall = Math.max(...HALL_CAPACITY);
     for (const p of PRESENTATIONS) expect(heroNames(p).length).toBeGreaterThan(largestHall);
+  });
+});
+
+describe("isMaterial", () => {
+  it("holds for each resource of the list, and not for a renamed id or one never listed", () => {
+    for (const material of MATERIALS) expect(isMaterial(material), material).toBe(true);
+    expect(isMaterial("timber")).toBe(false);
+    expect(isMaterial("iron-bars")).toBe(false);
   });
 });
 

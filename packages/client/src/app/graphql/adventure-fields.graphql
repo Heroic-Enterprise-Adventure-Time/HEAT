@@ -40,5 +40,9 @@ fragment AdventureFields on Adventure {
         }
       }
     }
+    items {
+      amount
+      material
+    }
   }
 }

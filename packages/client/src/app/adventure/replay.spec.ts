@@ -36,7 +36,7 @@ function settled(timeline: ReplayedView['timeline'] = played.timeline): Replayed
     status: 'SETTLED',
     settledAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     job: { id: 'timber-from-the-near-woods', name: 'Pine logs from the near woods' },
-    snapshot: { heroes: snapshot.heroes.map(({ heroId, name, unitType, spriteSet, level }) => ({ heroId, name, unitType, spriteSet, level })) },
+    snapshot: { items: [], heroes: snapshot.heroes.map(({ heroId, name, unitType, spriteSet, level }) => ({ heroId, name, unitType, spriteSet, level })) },
     result: {
       outcome: 'complete',
       stages: [
@@ -129,6 +129,18 @@ describe('Replay page (Issue-290)', () => {
     // No engine runs and nothing can be told to the heroes: a replay is display only.
     expect(screen.queryByRole('group', { name: /next action$/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Party orders' })).not.toBeInTheDocument();
+  });
+
+  it('says what the party took under the party, and nothing for a party that took none (Issue-493)', async () => {
+    const took = settled();
+    await renderReplay(fakeGame(() => Promise.resolve({ ...took, snapshot: { ...took.snapshot, items: [{ material: 'fine-copper-swords', amount: 1 }] } })));
+    expect(await panel().findByText('The party took 1 fine copper sword (+2 to every melee strike).')).toBeInTheDocument();
+  });
+
+  it('says nothing of items for a party that took none', async () => {
+    await renderReplay(fakeGame(() => Promise.resolve(settled())));
+    await panel().findByRole('list', { name: 'Party' });
+    expect(panel().queryByText(/The party took/)).not.toBeInTheDocument();
   });
 
   it("has the pause and speeds of the adventure's own page, and plays again from the start", async () => {

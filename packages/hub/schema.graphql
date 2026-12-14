@@ -495,6 +495,12 @@ type InsufficientResources implements Error {
   short: [Shortfall!]!
 }
 
+"""An amount of one item a party takes on an adventure."""
+input ItemInput {
+  amount: PositiveInt!
+  material: Material!
+}
+
 """
 The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
 """
@@ -825,6 +831,11 @@ The frozen snapshot the hub issued at the start, the engine's AdventureSnapshot 
 """
 type Snapshot {
   heroes: [SnapshotHero!]!
+
+  """
+  The items the party took, each resource once with how many of it, which the start debited from the camp and the battle adds the effects of (decision 0070). None for a party that took none, and for an adventure started before items.
+  """
+  items: [Reward!]!
   jobId: ID!
   version: String!
 }
@@ -883,6 +894,11 @@ input StartAdventureInput {
   The party: 1 to 4 of the player's living heroes at that camp, each once.
   """
   heroIds: [ID!]!
+
+  """
+  The items the party takes from the camp's warehouse, each resource at most once, at most 1 in all, the most any job allows at any camp; a job that allows fewer refuses the start. They are used up however the run ends. Empty for a party that takes none.
+  """
+  items: [ItemInput!]! = []
 
   """
   A job the location posts, on its job board or at a facility the camp has built to the level the job needs.

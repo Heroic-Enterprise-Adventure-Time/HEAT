@@ -1,5 +1,7 @@
 import { FACILITIES, type FacilityKind, type Job, jobFacilityLevel, jobsPostedBy, location, UNLOCKS } from '@heat/engine';
 
+import { listWords } from './list-words';
+
 /**
  * A job in the player's words. The page tells a job by its description, its
  * pay and its bonus XP, and nothing of its stages or of what its enemies
@@ -80,6 +82,5 @@ export function bonusWords(job: Job): string {
  */
 export function retreatWords(job: Job): string {
   const lost = [...(job.pay.length > 0 ? ['the pay'] : []), 'the bonus', ...(job.deliversTo === undefined ? [] : ['the cargo'])];
-  const words = lost.length === 1 ? lost[0] : `${lost.slice(0, -1).join(', ')} and ${lost.at(-1)}`;
-  return `A retreat keeps what dropped and the XP earned, and loses ${words}.`;
+  return `A retreat keeps what dropped and the XP earned, and loses ${listWords(lost)}.`;
 }

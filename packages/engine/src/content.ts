@@ -10,7 +10,9 @@
  * of this file. The recipes a facility offers are `crafting.ts`.
  */
 
-import type { AdventureContent, Job, RetreatRule, Stage } from "./adventure/index.js";
+import { sumBy } from "es-toolkit";
+
+import type { AdventureContent, ItemEffect, Job, RetreatRule, Stage } from "./adventure/index.js";
 import type { AbilityDefinition, BattleContent, CartProfile, CombatProfile, LineReach, MonsterProfile, ResourceNodeProfile } from "./battle/index.js";
 import { LINES } from "./battle/unit.js";
 import { amountWords, type Material } from "./index.js";
@@ -486,7 +488,7 @@ export function isResourceType(type: string): type is ResourceType {
   return (RESOURCE_TYPES as readonly string[]).includes(type);
 }
 
-export type AbilityId = "strike" | "strike-weakest" | "strike-cart" | "bite" | "guard" | "chop" | "mine" | "shoot" | "throw-rock" | "move-up";
+export type AbilityId = "strike" | "strike-weakest" | "strike-cart" | "bite" | "guard" | "shoot" | "throw-rock" | "move-up";
 
 const FRONT_ONLY: readonly LineReach[] = [{ actorLine: "front", targetLines: ["front"] }];
 
@@ -494,14 +496,11 @@ const ANY_LINE: readonly LineReach[] = LINES.map((actorLine) => ({ actorLine, ta
 
 /**
  * Every ability a unit type or monster's list names (battle.md).
- * A gather ability works the node with the least left, so a gatherer fells
- * one tree before starting the next (Issue-15). Chop and mine are a strike
- * at a node with their own look: the same damage and the same warmup, so
- * that forcing a strike at a tree gains nothing over chopping it (decision
- * 0051). Each is aimed at the nodes of its kind, those with a drop its trait
- * gathers, whoever swings: no hit gathers anything (decision 0058). A node
- * is worked only when no monster is in the ability's reach, so nobody chops
- * with a wolf at its throat (Issue-341; battle/resolution.ts). A ranged attack reaches every line from every line, which is what
+ * There is no ability for a node: a regular attack strikes one when nothing
+ * else is usable, the weakest in reach, so one tree is felled before the
+ * next is started, and its look goes by what it lands on (decision 0072;
+ * battle/resolution.ts, action-art.ts). No hit gathers anything (decision
+ * 0058). A ranged attack reaches every line from every line, which is what
  * makes it the answer to a monster standing behind resource nodes; its
  * warmup is longer than a blow's, and as long as the wind-up and the
  * projectile's flight the page shows as it resolves (decisions 0052 and 0057).
@@ -550,22 +549,6 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDefinition>> = {
     warmupMs: 0,
     effect: { kind: "guard", durationMs: 4000 },
   },
-  chop: {
-    abilityId: "chop",
-    name: "Chop",
-    tags: ["gather", "physical"],
-    targeting: { side: "enemy", reach: FRONT_ONLY, selection: "weakest" },
-    warmupMs: 300,
-    effect: { kind: "gather", trait: "woodcutting" },
-  },
-  mine: {
-    abilityId: "mine",
-    name: "Mine",
-    tags: ["gather", "physical"],
-    targeting: { side: "enemy", reach: FRONT_ONLY, selection: "weakest" },
-    warmupMs: 300,
-    effect: { kind: "gather", trait: "mining" },
-  },
   shoot: {
     abilityId: "shoot",
     name: "Shoot",
@@ -604,7 +587,9 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDefinition>> = {
  * with; that is where the first unit types start and not a rule, and a unit
  * type added later may carry several (the owner, 2026-11-20). One carrier
  * standing is enough for a party, and a hit gathers nothing, so a fighter
- * costs a resource run nothing. A ranger stands at the back and shoots
+ * costs a resource run nothing. The four with a villager's body have a
+ * villager's actions, strike and move up, and differ by their traits alone
+ * (decision 0072). A ranger stands at the back and shoots
  * whatever is closest, monsters before nodes like any unit, and a node when
  * nothing else is left (decision 0052). A crafting trait is in the same list
  * (decision 0070): the miner smelts at level 1 (Issue-490), which no battle
@@ -618,22 +603,22 @@ export const UNIT_PROFILES: Readonly<Partial<Record<UnitType, CombatProfile>>> =
   villager: {
     homeLine: "near",
     stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "woodcutting", level: 1 }, { trait: "mining", level: 1 }] },
-    actions: ["strike", "chop", "mine", "move-up"],
+    actions: ["strike", "move-up"],
   },
   miner: {
     homeLine: "near",
     stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "mining", level: 2 }, { trait: "smelting", level: 1 }] },
-    actions: ["mine", "chop", "strike", "move-up"],
+    actions: ["strike", "move-up"],
   },
   lumberjack: {
     homeLine: "near",
     stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "woodcutting", level: 2 }] },
-    actions: ["chop", "mine", "strike", "move-up"],
+    actions: ["strike", "move-up"],
   },
   blacksmith: {
     homeLine: "near",
     stats: { maxHealth: 30, speed: 8, damage: 4, traits: [{ trait: "smelting", level: 2 }, { trait: "smithing", level: 2 }] },
-    actions: ["strike", "chop", "mine", "move-up"],
+    actions: ["strike", "move-up"],
   },
   fighter: {
     homeLine: "front",
@@ -846,6 +831,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 2,
+    items: 1,
   },
   // Decision 0069's shape since Issue-475: a tree, a beat, a tree, a beat and
   // the wolf, the trees and the wolf the job always had, so one run at its
@@ -865,6 +851,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [{ material: "cloth", amount: 3 }],
     bonusXp: 4,
+    items: 1,
   },
   // The first job a party can be lost on, and the first of decision 0069's
   // shape: three fights that grow harder, one wolf, one wolf and two, with a
@@ -888,6 +875,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [{ material: "cloth", amount: 10 }],
     bonusXp: 10,
+    items: 1,
   },
   // The mine's first job, which pays for a fighter (decision 0031). It
   // mirrors the pine logs job, a vein, a beat, a vein, a beat and the wolf since
@@ -908,6 +896,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 4,
+    items: 1,
   },
   // The first mixed stage (Issue-286, decision 0052): the veins hold the
   // front line and the goblins throw from behind them, out of melee's reach
@@ -929,6 +918,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 6,
+    items: 1,
   },
   // The lumber camp's first job (Issue-291), and the first written for
   // decision 0058's shape, not converted to it: three trees or four, and on
@@ -960,6 +950,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 6,
+    items: 1,
   },
   // The caravan hub's first job, and the first that grants an unlock
   // (Issue-352, decision 0059): a plain job with no cart, the road and two
@@ -986,6 +977,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 8,
+    items: 1,
     grants: ["road-to-highcrag"],
   },
   // The caravan hub's caravan (Issue-354, decision 0059): the first job that
@@ -1011,6 +1003,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 8,
+    items: 1,
   },
   // Highcrag's one board job (Issue-351, decision 0059): the mine's first
   // job on another hill, its stages since Issue-475 a vein, a beat, a vein, a
@@ -1033,6 +1026,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 4,
+    items: 1,
   },
   // The quarry's first job (Issue-356): two outcrops or three, and a wolf on
   // half the runs; since Issue-475 an outcrop, a beat, and the rest with the
@@ -1052,6 +1046,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 9,
+    items: 1,
   },
   // The quarry's second (Issue-356): outcrops on the front line and a goblin
   // throwing from behind them, out of melee's reach until they fall, as in
@@ -1071,6 +1066,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 6,
+    items: 1,
   },
   // Highcrag's caravan hub's route back (Issue-356, decision 0059): the road
   // of "Caravan to Highcrag" the other way, the same stages with the cart's
@@ -1090,6 +1086,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 8,
+    items: 1,
   },
   // The mine's second level's job (Issue-357): the old workings' puzzle,
   // deeper, four veins or five with goblins throwing from behind them; since
@@ -1112,6 +1109,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 8,
+    items: 1,
   },
   // The lumber camp's second level's job (Issue-357): four trees, and bandits
   // come for the pine logs, who strike the weakest hero first; since Issue-475
@@ -1134,6 +1132,7 @@ export const JOBS: Readonly<Record<JobId, Job>> = {
     ],
     pay: [],
     bonusXp: 6,
+    items: 1,
   },
 };
 
@@ -1183,8 +1182,45 @@ export function jobFacilityLevel(job: Job): number {
 /** A retreat in a fight: an attempt every 2 s, 30% at first, 20 points more after each failure. */
 export const RETREAT: RetreatRule = { intervalMs: 2000, firstChancePercent: 30, risePercent: 20 };
 
+/**
+ * The items: the resources a party may take on an adventure, each with what
+ * it adds (decision 0070). A copper sword adds 1 to the damage of every melee
+ * attack the party's heroes make, and a fine one 2: a strike at a monster or
+ * at a node, forced or not, and no shot (decision 0072). Working assumptions,
+ * as the swords' costs are.
+ */
+export const ITEM_EFFECTS: Readonly<Partial<Record<Material, ItemEffect>>> = {
+  "copper-swords": { tag: "melee-attack", adds: 1 },
+  "fine-copper-swords": { tag: "melee-attack", adds: 2 },
+};
+
+/** A resource's effect as an item, or undefined for a resource that is no item, or an id this version's content does not know. */
+export function itemEffect(id: string): ItemEffect | undefined {
+  return Object.hasOwn(ITEM_EFFECTS, id) ? ITEM_EFFECTS[id as Material] : undefined;
+}
+
+/**
+ * What a level of a facility at the camp adds to every job's cap on items
+ * (decision 0070). No facility adds yet: which one does is open, and the
+ * building that raises the cap is an issue of its own.
+ */
+export const ITEM_CAP_ADDS: readonly { readonly kind: FacilityKind; readonly level: number; readonly adds: number }[] = [];
+
+/**
+ * How many items a party may take on a job from a camp with these facility
+ * levels: what the job says, and what each level the camp has reached adds.
+ * The one reading of the cap: the hub holds a start to it and the job's page
+ * offers no more.
+ */
+export function itemCap(job: Job, levels: Readonly<Partial<Record<FacilityKind, number>>>): number {
+  return job.items + sumBy(ITEM_CAP_ADDS, (a) => ((levels[a.kind] ?? 0) >= a.level ? a.adds : 0));
+}
+
+/** The most items any party may take, the largest job's cap with everything a camp can add: what bounds a start's input. */
+export const LARGEST_ITEM_CAP = Math.max(0, ...Object.values(JOBS).map((job) => job.items)) + sumBy(ITEM_CAP_ADDS, (a) => a.adds);
+
 /** The content an adventure reads by default. */
-export const ADVENTURE_CONTENT: AdventureContent = { battle: BATTLE_CONTENT, jobs: JOBS, retreat: RETREAT };
+export const ADVENTURE_CONTENT: AdventureContent = { battle: BATTLE_CONTENT, jobs: JOBS, retreat: RETREAT, items: ITEM_EFFECTS };
 
 /**
  * The total XP each level needs; index 0 is level 1. One wolves job arrived

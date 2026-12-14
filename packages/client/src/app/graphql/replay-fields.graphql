@@ -22,5 +22,9 @@ fragment ReplayFields on Adventure {
       spriteSet
       unitType
     }
+    items {
+      amount
+      material
+    }
   }
 }

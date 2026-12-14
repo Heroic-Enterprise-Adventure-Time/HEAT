@@ -4,6 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 
 import { type AdventureTimeline, isPlayableTimeline, location } from '@heat/engine';
 
+import { tookWords } from '../camp/panels/item-words';
 import { groundAt } from '../camp/scene/layout';
 import { Game } from '../game';
 import { BackLink } from '../primitives/back-link';
@@ -83,6 +84,9 @@ export class Replay {
     const adventure = this.adventure();
     return adventure?.result ? partyAfter(adventure.snapshot.heroes, adventure.result.heroes) : null;
   });
+
+  /** The items the party took and what they add (decision 0070, Issue-493); null for a party that took none. */
+  protected readonly took = computed(() => tookWords(this.adventure()?.snapshot.items ?? []));
 
   constructor() {
     let started: AdventureTimeline | null = null;

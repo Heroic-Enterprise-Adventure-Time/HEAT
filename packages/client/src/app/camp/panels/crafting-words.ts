@@ -4,6 +4,7 @@ import { amountWords, CRAFT_TIERS, materialName } from '@heat/engine';
 
 import type { Crafter, CraftView, RecipeOffer } from '../../game';
 import { type Steps, stepsOf } from '../../primitives/steps';
+import { listWords } from './list-words';
 
 /**
  * A craft in the player's words (game.md, "Crafting"; decision 0070): the
@@ -15,8 +16,6 @@ import { type Steps, stepsOf } from '../../primitives/steps';
  * rules are the engine's, read through the recipe's offer (`recipeOffers` in
  * `game.ts`); the hub checks them again.
  */
-
-const listWords = (items: readonly string[]) => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
 /**
  * The count a recipe shows: what the player set, held between 1 and the most

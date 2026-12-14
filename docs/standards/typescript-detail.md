@@ -2,7 +2,7 @@
 
 The detail behind `docs/standards/typescript.md`: what its rules need when their kind of work is done, not at a session's start, the whole of the rules it writes as a single line, what it holds back and why its rules are as they are. Its rules are that document's, by their numbers there; each section here is named for the rule it serves (decision 0060, as amended by Issue-428).
 
-Nothing loads this file. It is read by section when the work names it (`docs/process/sessions.md`, rule 18), and whole by the review skill and the checkup: "Rule 1" and "Held back" when a dependency or a pin is added, updated or overridden, a Dependabot pull request or alert is handled, or the checkup tests the release conditions; "Rule 6" when `must` is used or a strict flag is weighed; "Rule 8" when a test or its runner is added outside a package's specs; "Rule 11" when the schema or an operation changes; "Rule 12" when `scripts/bundle.mjs`, a handler's wrapping or its logging changes; "Rule 16" when `eslint.config.mjs` changes or a lint update goes red; "Rule 17" when a library is added or one is weighed against code of our own; "Rule 18" when a closed set is added, or a subset of one is tested for; "Rules 21 and 22" when an `overrides` entry is added or removed or an alert is dismissed; "Rule 23" when the art build or what the page reads of it changes; "Rule 30" when a key is made of parts by a template literal type; "Rule 33" when a test starts a container; "Why" when a rule's reason is in doubt.
+Nothing loads this file. It is read by section when the work names it (`docs/process/sessions.md`, rule 18), and whole by the review skill and the checkup: "Rule 1" and "Held back" when a dependency or a pin is added, updated or overridden, a Dependabot pull request or alert is handled, or the checkup tests the release conditions; "Rule 6" when `must` is used or a strict flag is weighed; "Rule 8" when a test or its runner is added outside a package's specs; "Rule 11" when the schema or an operation changes; "Rule 12" when `scripts/bundle.mjs`, a handler's wrapping or its logging changes; "Rule 16" when `eslint.config.mjs` changes or a lint update goes red; "Rule 17" when a library is added or one is weighed against code of our own; "Rule 18" when a closed set is added, or a subset of one is tested for; "Rules 21 and 22" when an `overrides` entry is added or removed or an alert is dismissed; "Rule 23" when the art build or what the page reads of it changes; "Rule 25" when a test computes what it expects from a number or a name the content holds; "Rule 30" when a key is made of parts by a template literal type; "Rule 33" when a test starts a container; "Rule 36" when a helper is moved into a module of its own; "Why" when a rule's reason is in doubt.
 
 ## Rule 1: how a pin moves
 
@@ -69,6 +69,10 @@ The art build refuses a ground set without the files the page asks of it, and a 
 
 How rules 24 to 31 relate: rule 19 says where a shared helper lives, rule 24 where its numbers come from and rule 31 where a test file's ids come from; rules 25, 26 and 28 say a test that claims every case iterates over the content's list, its own file's list and the built schema; rule 29 says of a script what rule 24 says of a helper and `docs/README.md`, rule 5, of a document; rule 27 holds a comment to what a test asserts, as `docs/README.md`, rules 5 and 6, hold a document to what is true.
 
+## Rule 25: a single value of the content
+
+A test that computes an expectation from a content value reads that value from the content and does not spell it out: `ADVENTURE_CONTENT.battle.resources.tree.health` in the engine's `test/adventure/items.test.ts`, where `const health = 40;` copied the tree's health, so that a change to the content would have failed the test with a wrong count of blows and not with its cause (the review of PR-524, Issue-525). A value the test sets up itself, a party's level or a seed, is the test's own and is written in it.
+
 ## Rule 30: a key made of a union's members
 
 A key built by a template literal type takes each part's type from its union where one exists, not from `string`: `TargetKey` in the client's `lessons/target-key.ts` is `recruit:${UnitType}` and `menu:${FacilityKind}`, from the engine's unions, so a misspelled unit type or facility does not compile, where `recruit:${string}` compiled and then marked nothing. A part stays `string` where the value it is made from is one: a job's id is, on `Job`, and a hero's is the hub's (the review of PR-457). `Job.id` stays a string on purpose: the engine runs any job, and the engine's tests and the hub's write jobs with ids of their own, such as "wolf-in-the-woods", which `JobId` would make casts, while `JOBS` is already keyed by `JobId` (Issue-458).
@@ -76,6 +80,10 @@ A key built by a template literal type takes each part's type from its union whe
 ## Rule 33: an image's reference
 
 "Build and test" pulls and runs the image, so a moved tag would run code nobody reviewed (`docs/process/best-practices.md`, rule 14). The reference is the `FROM` line of a `*.Dockerfile` beside the set-up, as `packages/hub/test/setup/dynamodb.Dockerfile` is, because Dependabot's `docker` ecosystem moves a version and digest there together and reads no string in TypeScript; the digest is the registry's, read when the version is taken. `imageFrom` (`packages/hub/test/setup/image.ts`) reads it and refuses a reference without a digest, and `packages/hub/test/images.test.ts` refuses a `GenericContainer(` call under `packages/` that does not use `imageFrom`, and a `*.Dockerfile` Dependabot does not watch (Issue-396).
+
+## Rule 36: the search for a helper's copies
+
+When a helper is moved into a module of its own, the package is searched for its body as well as for its name. A copy may be written inline, under no name or another one, as `retreatWords` in the client's `camp/panels/job-words.ts` joined a list the way `listWords` does: a search for functions declared under one name did not find it, and the review of PR-526 did (Issue-525).
 
 ## Held back
 

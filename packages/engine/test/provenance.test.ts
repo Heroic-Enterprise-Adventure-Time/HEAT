@@ -132,6 +132,13 @@ describe("what a provenance says of its files (assets.md, rule 5)", () => {
     expect(provenance["frames"]).toBe(manifest.clips.find((clip) => clip.name === "whole")?.frames);
   });
 
+  it.each(artSets("effects").map((set) => [set.set, set] as const))("%s names what it draws for, abilities or nodes, or says what it is made for (assets.md, rule 48)", (_name, { provenance }) => {
+    const lists = [provenance["abilities"], provenance["nodes"]].filter((list) => list !== undefined);
+    expect(lists.length).toBeGreaterThan(0);
+    for (const list of lists) expect(Array.isArray(list)).toBe(true);
+    if ((lists as unknown[][]).every((list) => list.length === 0)) expect(typeof provenance["madeFor"]).toBe("string");
+  });
+
   it.each(SCENE_EFFECTS.map((set) => [set.set, set] as const))("%s says it plays as the pack's manifest does, in a loop or once", (_name, { dir, provenance }) => {
     const manifest = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8")) as { loop: boolean };
     expect(provenance["plays"]).toBe(manifest.loop ? "loop" : "once");

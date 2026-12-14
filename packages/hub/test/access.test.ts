@@ -39,7 +39,7 @@ const ACCESS = {
     RecentAdventureHero: ["died", "level", "name", "spriteSet", "unitType"],
     Reward: ["amount", "material"],
     SeenHero: ["id", "level", "name", "spriteSet", "unitType"],
-    Snapshot: ["heroes", "jobId", "version"],
+    Snapshot: ["heroes", "items", "jobId", "version"],
     SnapshotHero: ["heroId", "level", "name", "spriteSet", "stats", "unitType"],
     StageResult: ["ended", "endedAtMs", "kind", "stage", "startedAtMs"],
     TraitLevel: ["level", "trait"],

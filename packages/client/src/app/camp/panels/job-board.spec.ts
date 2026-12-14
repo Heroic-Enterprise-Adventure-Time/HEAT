@@ -64,7 +64,7 @@ function wolvesReplay(id: string, outcome: NonNullable<ReplayView['result']>['ou
     settledAt: hoursAgo(hours),
     job: { id: 'wolves-on-the-mill-road', name: 'Wolves on the mill road' },
     result: { outcome, heroes: [{ heroId: 'x1', level: 3, dead: outcome === 'defeat' }] },
-    snapshot: { heroes: [{ heroId: 'x1', name: 'Bram', unitType: 'fighter', spriteSet: 'fighter-02', level: 2 }] },
+    snapshot: { items: [], heroes: [{ heroId: 'x1', name: 'Bram', unitType: 'fighter', spriteSet: 'fighter-02', level: 2 }] },
   };
 }
 
@@ -139,6 +139,7 @@ function adventureOf(heroIds: readonly string[]): AdventureView {
     caravan: null,
     job: { id: 'wolves-on-the-mill-road', name: 'Wolves on the mill road', description: 'Two wolves have been at the carts.' },
     snapshot: {
+      items: [],
       version: 'v1',
       jobId: 'wolves-on-the-mill-road',
       heroes: party

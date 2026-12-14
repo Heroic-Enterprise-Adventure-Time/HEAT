@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { ABILITIES, type AbilityId, location, type PartyOrder, UNIT_PROFILES, type UnitType } from '@heat/engine';
 
 import { cargoWords, stayedWords } from '../camp/panels/caravan-words';
+import { spentWords, tookWords } from '../camp/panels/item-words';
 import { groundAt } from '../camp/scene/layout';
 import { Game } from '../game';
 import { LessonLine } from '../lessons/lesson-line';
@@ -122,6 +123,13 @@ export class Adventure {
     const destination = location(caravan.destination)?.name ?? caravan.destination;
     const lines = [...cargoWords(caravan, settled.result, this.from(), destination), ...stayedWords(caravan, settled.result, this.from(), destination, (id) => this.heroName(id))];
     return lines.length > 0 ? lines : null;
+  });
+  /** The items the party took and what they add, under the party while the run plays (decision 0070, Issue-493); null for a party that took none. */
+  protected readonly took = computed(() => tookWords(this.shown()?.snapshot.items ?? []));
+  /** What the result says of the items: used up however the run ended, or back at the camp when the run was discarded. */
+  protected readonly spent = computed(() => {
+    const settled = this.game.settled();
+    return settled ? spentWords(settled.adventure.snapshot.items, settled.result !== null, this.from()) : null;
   });
   /**
    * What the result says where the player could not be read again after the

@@ -6,7 +6,7 @@ import { constantCase, range } from "es-toolkit";
 import { type GraphQLSchema, isInputObjectType, isObjectType } from "graphql";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { CART_CAPACITY, HALL_CAPACITY, location, MAX_INPUT_LOG, MAX_PARTY, must, UNLOCK_IDS, WAREHOUSE_CAPACITY, warehouseCapacity } from "@heat/engine";
+import { CART_CAPACITY, HALL_CAPACITY, LARGEST_ITEM_CAP, location, MAX_INPUT_LOG, MAX_PARTY, must, UNLOCK_IDS, WAREHOUSE_CAPACITY, warehouseCapacity } from "@heat/engine";
 
 import type { Tables } from "../src/db/client.js";
 import { Repository } from "../src/db/repository.js";
@@ -477,6 +477,22 @@ describe("the camp through the graph", () => {
     const anonymous = await gql(caravan, { id: record.adventureId });
     expect(anonymous.errors?.[0]?.extensions?.["code"]).toBe("UNAUTHENTICATED");
   });
+
+  it("answers the items a party took on its snapshot, and none for a record written before items (Issue-493)", async () => {
+    const at = new Date("2020-01-01T00:00:00.000Z");
+    const bare = settledAdventure("wolves-on-the-mill-road", at);
+    const took = settledAdventure("wolves-on-the-mill-road", at, { snapshot: { ...bare.snapshot, items: [{ material: "copper-swords", amount: 1 }] } });
+    expect(bare.snapshot.items).toBeUndefined();
+    for (const record of [bare, took]) {
+      await putSettledAdventure(db, tables.location, record);
+      onTestFinished(async () => {
+        await db.send(new DeleteCommand({ TableName: tables.location, Key: locationKeys.adventure(record.adventureId) }));
+      });
+    }
+    const items = `query($id: ID!) { adventure(id: $id) { snapshot { items { material amount } } } }` as Query<{ adventure: unknown }>;
+    expect((await gql(items, { id: bare.adventureId }, player())).data?.adventure).toEqual({ snapshot: { items: [] } });
+    expect((await gql(items, { id: took.adventureId }, player())).data?.adventure).toEqual({ snapshot: { items: [{ material: "COPPER_SWORDS", amount: 1 }] } });
+  });
 });
 
 describe("the adventure loop through the graph", () => {
@@ -562,6 +578,9 @@ describe("the adventure loop through the graph", () => {
     const CARAVAN_START = `mutation($cargo: [CargoInput!]!, $staying: [ID!]!) {
       startAdventure(input: { requestId: "${randomUUID()}", location: "millbrook", jobId: "caravan-to-highcrag", heroIds: ["any"], cargo: $cargo, staying: $staying }) { __typename }
     }`;
+    const ITEM_START = `mutation($items: [ItemInput!]!) {
+      startAdventure(input: { requestId: "${randomUUID()}", location: "millbrook", jobId: "wolves-on-the-mill-road", heroIds: ["any"], items: $items }) { __typename }
+    }`;
     const AT = (field: string) => `query($location: ID!) { ${field}(location: $location) { __typename } }`;
     const REPLAYS = `query($job: ID!) { replaysOf(job: $job) { __typename } }`;
     const hero = randomUUID();
@@ -601,6 +620,10 @@ describe("the adventure loop through the graph", () => {
         ["a party of none", START, { requestId: randomUUID(), heroIds: [] }, PARTY_SIZE],
         ["a party of too many", START, { requestId: randomUUID(), heroIds: Array.from({ length: MAX_PARTY + 1 }, () => randomUUID()) }, PARTY_SIZE],
         ["a hero twice, in another case", START, { requestId: randomUUID(), heroIds: [hero, hero.toUpperCase()] }, "a hero is in the party twice"],
+      ],
+      "StartAdventureInput.items": [
+        ["an item twice", ITEM_START, { items: [{ material: "COPPER_SWORDS", amount: 1 }, { material: "COPPER_SWORDS", amount: 1 }] }, "an item is taken twice"],
+        ["more items than any job allows", ITEM_START, { items: [{ material: "COPPER_SWORDS", amount: LARGEST_ITEM_CAP + 1 }] }, `a party takes at most ${LARGEST_ITEM_CAP}`],
       ],
       "StartAdventureInput.requestId": [["what the scalar lets through as a UUID", START, { requestId: NOT_A_UUID, heroIds: [hero] }, "a request id is a UUID"]],
       "StartAdventureInput.staying": [

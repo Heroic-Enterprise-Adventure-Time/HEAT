@@ -38,7 +38,7 @@ export const artSets = (kind: string): ArtSet[] =>
     .sort()
     .map((set) => read(set, new URL(`${set}/`, artDir(kind))));
 
-/** The names a set's provenance lists under a field: its classes, monsters, props, wielders or abilities. */
+/** The names a set's provenance lists under a field: its classes, monsters, props, wielders, abilities or nodes. */
 export function listed({ set, provenance }: ArtSet, field: string): string[] {
   const names = must(provenance[field], `${set}'s ${field}`);
   if (!Array.isArray(names) || !names.every((name) => typeof name === "string")) throw new Error(`${set}'s ${field} is not a list of names`);

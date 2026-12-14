@@ -8,10 +8,13 @@ import {
   FACILITIES,
   hallCapacity,
   hubLevelCarrying,
+  itemCap,
+  itemEffect,
   type Job,
   jobFacilityLevel,
   jobOf,
   type Location,
+  materialName,
   must,
   type Requirement,
   type Reward,
@@ -32,6 +35,7 @@ import {
   HeroChanged,
   InsufficientBalance,
   LocationLocked,
+  type OriginRead,
   type Repository,
 } from "./db/repository.js";
 import { campLocation, refuseNoCamp } from "./locations.js";
@@ -98,6 +102,18 @@ import {
  * hall's free slots, which they share with the party's heroes who stay: not
  * the party's size, and not the cart's load. The record names each by the
  * name it had at the start.
+ *
+ * Any job's party may take items (decision 0070, Issue-493): resources the
+ * content gives an effect, which the snapshot names and the battle adds.
+ * Each is in the pick once with how many of it, and the pick is within the
+ * job's cap at this camp (`itemCap`). The start debits them from the camp's
+ * holdings in the same transaction, with a ledger entry of their own, and
+ * they are used up however the run ends; only a discard returns them
+ * (discard.ts). A resource that is no item, or more items than the cap, is
+ * BAD_USER_INPUT: the page offers neither. An item the camp does not hold is
+ * InsufficientResources. A resource may be an item of the party and in a
+ * caravan's cargo at once: the camp has to hold both, and its holding is
+ * debited once for the two.
  */
 
 /**
@@ -166,6 +182,7 @@ async function startedBy(
   jobId: string,
   heroIds: readonly string[],
   caravan: CaravanRequest,
+  items: readonly Reward[],
 ): Promise<AdventureRecord | undefined> {
   const adventure = await repo.getAdventure(requestId);
   if (!adventure) return undefined;
@@ -175,7 +192,9 @@ async function startedBy(
   const cargo = adventure.caravan?.cargo ?? [];
   const sameCargo = cargo.length === caravan.cargo.length && caravan.cargo.every((c) => cargo.some((d) => d.material === c.material && d.amount === c.amount));
   const sameCaravan = sameCargo && sameIds(adventure.caravan?.staying ?? [], caravan.staying);
-  const same = adventure.playerId === playerId && adventure.location === locationId && adventure.jobId === jobId && sameIds(party, heroIds) && sameCaravan;
+  const took = adventure.snapshot.items ?? [];
+  const sameItems = took.length === items.length && items.every((i) => took.some((t) => t.material === i.material && t.amount === i.amount));
+  const same = sameItems && adventure.playerId === playerId && adventure.location === locationId && adventure.jobId === jobId && sameIds(party, heroIds) && sameCaravan;
   if (!same) badInput(`request ${requestId} started another adventure`);
   return adventure;
 }
@@ -189,12 +208,13 @@ export function startAdventure(
   jobId: string,
   heroIds: readonly string[],
   caravan: CaravanRequest = NO_CARAVAN,
+  items: readonly Reward[] = [],
   now = new Date(),
   issueSeed: () => string = randomUUID,
 ): Promise<AdventureRecord> {
   return retryingConflicts("start", "the party changed while starting; no adventure was started", async () => {
     try {
-      return await startOnce(repo, playerId, version, requestId, locationId, jobId, heroIds, now, issueSeed, caravan);
+      return await startOnce(repo, playerId, version, requestId, locationId, jobId, heroIds, now, issueSeed, caravan, items);
     } catch (e) {
       // A refusal is final only once the work is read as not done after it
       // (graphql.md, rule 9). A repeat of a start that committed, the
@@ -202,7 +222,7 @@ export function startAdventure(
       // finds its own adventure open, or its party on it or back, and is
       // answered with that adventure.
       if (!(e instanceof Refusal)) throw e;
-      const started = await startedBy(repo, playerId, requestId, locationId, jobId, heroIds, caravan);
+      const started = await startedBy(repo, playerId, requestId, locationId, jobId, heroIds, caravan, items);
       if (started) return started;
       throw e;
     }
@@ -220,6 +240,7 @@ async function startOnce(
   now: Date,
   issueSeed: () => string,
   caravan: CaravanRequest,
+  items: readonly Reward[],
 ): Promise<AdventureRecord> {
   const open = await repo.openAdventure(playerId);
   if (open) refuseOpen(open.adventureId);
@@ -228,6 +249,13 @@ async function startOnce(
   const job = jobAt(at.id, jobId);
   if (!job) badInput(`${at.name} has no job ${jobId}`);
   const { destination, hubLevel } = await caravanShape(repo, playerId, job, caravan);
+  for (const { material } of items) if (!itemEffect(material)) badInput(`${materialName(material)} is no item a party takes`);
+  // The cap goes by the camp's levels, and a level is never taken away, so a read that is behind can only say fewer: no condition holds it.
+  const taking = sumBy(items, (i) => i.amount);
+  if (taking > 0) {
+    const cap = itemCap(job, campLevels(await repo.camp(playerId, at.id)));
+    if (taking > cap) badInput(`${job.name} takes at most ${cap} ${cap === 1 ? "item" : "items"}`);
+  }
 
   // A facility's job needs the facility built to the level that posts it
   // (game.md, "Locations and camps"; Issue-357), and a caravan's hub the level
@@ -271,9 +299,9 @@ async function startOnce(
   const checkParty = async (): Promise<{ heroes: Hero[]; riders: Hero[] }> => ({ heroes: await setOut(heroIds), riders: await setOut(riderIds) });
   const { heroes, riders } = await checkParty();
 
-  // A caravan's cargo against the origin's holdings, and its heroes who stay against the destination's hall.
-  // Another start that committed since the first read took the balance or the slot with its own adventure,
-  // so before either refusal the open item is read again, as a hero on an adventure is answered above.
+  // A caravan's cargo and the party's items against the origin's holdings, and a caravan's heroes who stay against
+  // the destination's hall. Another start that committed since the first read took the balance or the slot with its
+  // own adventure, so before any of these refusals the open item is read again, as a hero on an adventure is answered above.
   const refuseCaravan = async (refusal: Refusal): Promise<never> => {
     const winner = await repo.openAdventure(playerId);
     if (winner) refuseOpen(winner.adventureId);
@@ -296,8 +324,25 @@ async function startOnce(
     return { caravan: { destination: destination.id, cargo: [...caravan.cargo], staying: [...caravan.staying], riders: named }, destination: there, capacity, origin };
   };
   const carrying = await checkCaravan();
+  /** The items against what the camp holds beyond a cargo of the same resource, and the camp as read, for their debit. */
+  const checkItems = async (): Promise<OriginRead | undefined> => {
+    if (items.length === 0) return undefined;
+    const origin = await repo.camp(playerId, at.id);
+    const short = items
+      .map(({ material, amount }) => {
+        const loaded = caravan.cargo.find((c) => c.material === material)?.amount ?? 0;
+        return { material, amount, balance: Math.max(0, (origin.holdings.find((h) => h.material === material)?.balance ?? 0) - loaded) };
+      })
+      .filter((i) => i.balance < i.amount);
+    if (short.length > 0) {
+      const words = short.map((i) => `${amountWords(i.material, i.amount)}, and the camp has ${i.balance}`).join("; ");
+      return refuseCaravan(new InsufficientResources(`the party would take ${words}`, short));
+    }
+    return origin;
+  };
+  const itemsFrom = await checkItems();
 
-  const snapshot: AdventureSnapshot = { version, jobId: job.id, heroes: heroes.map(snapshotHero) };
+  const snapshot: AdventureSnapshot = { version, jobId: job.id, heroes: heroes.map(snapshotHero), items: [...items] };
   try {
     return await repo.startAdventure(playerId, {
       adventureId: requestId,
@@ -307,7 +352,7 @@ async function startOnce(
       snapshot,
       version,
       startedAt: now.toISOString(),
-    }, needs, carrying);
+    }, needs, carrying, itemsFrom);
   } catch (e) {
     // The transaction's own check of an unlock, which the reads above passed: an unlock is never taken away, so
     // nothing explains it but a read. The one that failed is the destination's where the origin needs none.
@@ -321,6 +366,7 @@ async function startOnce(
     await checkParty();
     await checkFacilities();
     await checkCaravan();
+    await checkItems();
     throw new Conflict("the party changed while starting; no adventure was started");
   }
 }

@@ -21,6 +21,11 @@
 export const MATERIALS = ["pine-logs", "copper-ore", "cloth", "hide", "stone", "copper-ingots", "copper-swords", "fine-copper-swords"] as const;
 export type Material = (typeof MATERIALS)[number];
 
+/** Whether an id, as a camp's balances or a result names it, is a resource of today's list. */
+export function isMaterial(id: string): id is Material {
+  return (MATERIALS as readonly string[]).includes(id);
+}
+
 /**
  * The ids a resource was stored under before it was renamed, old id to new,
  * kept for good (decision 0068, "The proving case"): `timber` became

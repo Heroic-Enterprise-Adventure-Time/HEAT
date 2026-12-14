@@ -102,7 +102,7 @@ async function ready(unitTypes: readonly UnitType[], holdings: Partial<Record<Ma
 
 /** Starts the caravan through the verb, on the seed given. */
 function start(r: Repository, p: string, heroes: readonly Hero[], request: CaravanRequest, seed = "caravan-0", requestId: string = randomUUID(), issuedBy = version) {
-  return startAdventure(r, p, issuedBy, requestId, home, caravan.id, ids(heroes), request, undefined, () => seed);
+  return startAdventure(r, p, issuedBy, requestId, home, caravan.id, ids(heroes), request, undefined, undefined, () => seed);
 }
 
 const submit = (r: Repository, p: string, adventureId: string, overrides: OverrideInput[] = [], timelines: Timelines = new MemoryTimelines(), content: AdventureContent = ADVENTURE_CONTENT) =>

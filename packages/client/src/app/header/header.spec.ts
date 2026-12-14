@@ -27,6 +27,7 @@ const player: PlayerView = {
     caravan: null,
     job: { id: 'wolves-on-the-mill-road', name: 'Wolves on the mill road', description: 'Two wolves.' },
     snapshot: {
+      items: [],
       version: 'v1',
       jobId: 'wolves-on-the-mill-road',
       heroes: [{ heroId: 'h1', name: 'Wren', unitType: 'villager', spriteSet: 'villager-01', level: 1, stats: must(UNIT_PROFILES.villager, 'the villager profile').stats }],
