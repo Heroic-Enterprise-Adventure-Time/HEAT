@@ -29,7 +29,7 @@ import { AdventureDiscarded, AdventureSettled, AdventureVerifiable, Conflict, En
 import { startAdventure } from "../src/start.js";
 import { SETTLE_ATTEMPTS, submitAdventure } from "../src/submit.js";
 import { MemoryTimelines } from "../src/timelines.js";
-import { connected, player, putOld, putParty as putPartyAt, startOwnJob, storedItem } from "./data.js";
+import { connected, player, putParty as putPartyAt, startOwnJob, storedItem } from "./data.js";
 import { locationKeys, playerKeys } from "./keys.js";
 import { cancelled, everyInterleaving, type Race, winnerBefore } from "./race.js";
 import { BAD_USER_INPUT, refusal } from "./refusal.js";
@@ -613,24 +613,5 @@ describe("the level table", () => {
       if (i > 0) expect(levelForXp(threshold - 1), `one short of ${threshold} XP`).toBe(i);
     }
     expect(levelForXp(1_000_000)).toBe(LEVEL_XP.length);
-  });
-});
-
-describe("a credit onto a holding under its old id (Issue-471)", () => {
-  it("folds the old item into the new one and credits what dropped onto the sum, up to the cap", async () => {
-    const p = player();
-    const heroes = await putParty(p, ["villager", "villager"]);
-    await putOld(db, tables.player, p, at, { timber: 80 });
-    const started = await start(p, heroes, version, timber.id);
-    const settled = await submitAdventure(repo, new MemoryTimelines(), p, version, started.adventureId, []);
-    const dropped = must(settled.result?.rewards.find((r) => r.material === "pine-logs"), "the pine logs").amount;
-    const cap = warehouseCapacity(1);
-    // The fold's own sum, 80 with nothing under the new id, is within the cap; what dropped is credited onto it.
-    expect(settled.result?.credited).toContainEqual({ material: "pine-logs", amount: cap - 80 });
-    expect(settled.result?.lost).toContainEqual({ material: "pine-logs", amount: dropped - (cap - 80) });
-    expect(await balanceOf(p, "pine-logs")).toBe(cap);
-    expect(await storedItem(db, tables.player, playerKeys.holding(p, at, "timber"))).toBeUndefined();
-    expect(await storedItem(db, tables.player, playerKeys.ledger(p, started.adventureId, "credit#pine-logs"))).toMatchObject({ delta: cap - 80, lost: dropped - (cap - 80) });
-    expect(await storedItem(db, tables.player, playerKeys.ledger(p, started.adventureId, "fold-credit#pine-logs"))).toBeUndefined();
   });
 });

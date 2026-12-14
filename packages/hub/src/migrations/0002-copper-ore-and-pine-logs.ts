@@ -38,9 +38,11 @@ import type { Migration, MigrationContext } from "./migration.js";
  *
  * The items are spelled as stored, as ElectroDB wrote them (src/db/keys.ts and
  * src/db/entities.ts): a migration is never edited once merged, so it does
- * not follow a later change to the entities. The hub reads both keys and
- * folds the old one in every write that touches it, whether or not this has
- * run (src/db/repository.ts), until Issue-472 removes that.
+ * not follow a later change to the entities. The hub of the release that
+ * carried it read both keys and folded the old one in every write that
+ * touched it, whether or not this had run; Issue-472 removed that once
+ * `prod`'s journal said this was complete, so a hub's write no longer folds
+ * and a fold that moved has met a credit to the new item.
  */
 
 const NAME = "0002-copper-ore-and-pine-logs";
@@ -77,7 +79,7 @@ function moved(e: unknown): boolean {
 /**
  * Folds one old holding, reading it and the items it depends on again on
  * each attempt: whether it changed anything, false where the old item is gone,
- * which a hub's write folded first.
+ * which a hub's write of the release that read both keys folded first.
  */
 async function fold(context: MigrationContext, pk: string, location: string, former: FormerMaterial): Promise<boolean> {
   const { client, tables, pass } = context;

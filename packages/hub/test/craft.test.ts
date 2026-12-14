@@ -51,7 +51,7 @@ import { retireHero } from "../src/retire.js";
 import { startAdventure } from "../src/start.js";
 import { cappedCredits, SETTLE_ATTEMPTS, submitAdventure } from "../src/submit.js";
 import { MemoryTimelines } from "../src/timelines.js";
-import { alterHero, balances as balancesAt, build, connected, ledgerItems, player, putOld, putParty, putUnlock, startOwnJob, stock as stockAt, storedItem, whole } from "./data.js";
+import { alterHero, balances as balancesAt, build, connected, ledgerItems, player, putParty, putUnlock, startOwnJob, stock as stockAt, storedItem, whole } from "./data.js";
 import { playerKeys } from "./keys.js";
 import { smeltingLog, smithingLog } from "./plays.js";
 import { cancelled, everyInterleaving, type Race, winnerBefore } from "./race.js";
@@ -186,14 +186,6 @@ describe("craftRecipe: a craft", () => {
     await stock(p, { "copper-ore": 5, "copper-ingots": cap });
     await smelt(repo, p, miner);
     expect(await balances(p)).toMatchObject({ "copper-ingots": cap + 1 });
-  });
-
-  it("takes copper ore stored under its old id too, folding it (decision 0068)", async () => {
-    const { p, miner } = await smith({ "copper-ore": 2 });
-    await putOld(db, tables.player, p, at, { ore: 8 });
-    await smelt(repo, p, miner, 2);
-    expect(await balances(p)).toMatchObject({ "copper-ore": 0, "copper-ingots": 2 });
-    expect(await storedItem(db, tables.player, playerKeys.holding(p, at, "ore"))).toBeUndefined();
   });
 });
 
@@ -959,7 +951,7 @@ describe("rolled: what the rolls won make of a batch", () => {
   /** A recipe of the test's own that makes two of each unit, which no recipe of the game does yet. */
   const PAIRS: Recipe = { ...SWORD, makes: { ...SWORD.makes, amount: 2 } };
   const campWith = (holdings: Partial<Record<Material, number>>): Camp =>
-    ({ warehouseLevel: 1, unfolded: [], holdings: Object.entries(holdings).map(([material, balance]) => ({ material, balance })) }) as unknown as Camp;
+    ({ warehouseLevel: 1, holdings: Object.entries(holdings).map(([material, balance]) => ({ material, balance })) }) as unknown as Camp;
 
   it("upgrades whole units only, by the room the warehouse has for the upgraded output", () => {
     // Room for three fine swords is room for one unit of two.
@@ -972,7 +964,7 @@ describe("rolled: what the rolls won make of a batch", () => {
   });
 
   it("adds one for each roll won to a recipe with no upgraded output, up to the cap", () => {
-    expect(rolled(SMELT, 3, 3, campWith({ "copper-ingots": cap - 4 }))).toEqual({ makes: { material: INGOTS, read: cap - 4, credit: 4, lost: 2, fold: undefined }, bonus: 1, lost: 2 });
+    expect(rolled(SMELT, 3, 3, campWith({ "copper-ingots": cap - 4 }))).toEqual({ makes: { material: INGOTS, read: cap - 4, credit: 4, lost: 2 }, bonus: 1, lost: 2 });
   });
 });
 

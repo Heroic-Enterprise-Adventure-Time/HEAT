@@ -116,7 +116,7 @@ describe("an unlock a run earned", () => {
     // The camp it opens has no item, and is level 1 with no heroes until something changes it.
     expect(await repo.camps(p)).toEqual([
       expect.objectContaining({ location: home, stored: true }),
-      { location: highcrag.id, hallLevel: 1, warehouseLevel: 1, activeHeroes: 0, livingHeroes: 0, holdings: [], unfolded: [], facilities: {}, stored: false },
+      { location: highcrag.id, hallLevel: 1, warehouseLevel: 1, activeHeroes: 0, livingHeroes: 0, holdings: [], facilities: {}, stored: false },
     ]);
     // Another player holds nothing of it.
     expect(await repo.unlocks(player())).toEqual([]);

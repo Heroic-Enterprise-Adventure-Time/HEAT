@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import { type DynamoDBDocumentClient, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { type DynamoDBDocumentClient, PutCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import { range } from "es-toolkit";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { FACILITIES, type Material, must, STARTING_LOCATION, warehouseCapacity } from "@heat/engine";
+import { type FormerMaterial, type Material, STARTING_LOCATION, warehouseCapacity } from "@heat/engine";
 
-import { buildFacility } from "../src/build.js";
 import type { Tables } from "../src/db/client.js";
 import { grantCause, Repository } from "../src/db/repository.js";
 import { copperOreAndPineLogs, PAGE_MARGIN_MS } from "../src/migrations/0002-copper-ore-and-pine-logs.js";
@@ -14,8 +13,7 @@ import { MIGRATIONS } from "../src/migrations/list.js";
 import type { MigrationContext } from "../src/migrations/migration.js";
 import { runMigrations } from "../src/migrations/runner.js";
 import { grantResources } from "../src/playtest/grant.js";
-import { recruitHero } from "../src/recruit.js";
-import { balances, connected, emptyResult, place, putCamp, putOld, putRecentAdventure, putSettledAdventure, recentAdventure, settledAdventure, stock, storedItem, whole } from "./data.js";
+import { balances, connected, emptyResult, place, putCamp, putRecentAdventure, putSettledAdventure, recentAdventure, settledAdventure, stock, storedItem, whole } from "./data.js";
 import { playerKeys } from "./keys.js";
 import { everyInterleaving, winnerBefore } from "./race.js";
 import { ensureTables } from "./setup/table.js";
@@ -24,12 +22,10 @@ import { PREVIOUS_VERSION, VERSION } from "./versions.js";
 /**
  * The rename of ore and timber (decision 0068, Issue-471) against DynamoDB
  * Local: the migration that folds every camp's old holding into its new one,
- * run, run again, paused and resumed, and raced with a hub write that folds
- * the same holding; and the hub's own fold, in the read and in each write
- * that touches a resource stored under its old id; and a record written
- * before the rename, read under today's ids. The caravan's writes and
- * settlement's credit are in caravan.test.ts and settle.test.ts, beside the
- * set-ups they share.
+ * run, run again, paused and resumed, and raced with a hub credit of the same
+ * resource; the hub's read of a camp, which no longer reads an old holding
+ * (Issue-472); and a record written before the rename, read under today's
+ * ids.
  *
  * The migration scans a whole player table, so each of its tests has a table
  * of its own; the hub's tests use the shared one, a player each.
@@ -56,6 +52,18 @@ async function own(): Promise<{ tables: Tables; repo: Repository }> {
 }
 
 const newPlayer = () => `p-${randomUUID()}`;
+
+/**
+ * Holdings under the ids a resource was stored under before it was renamed,
+ * `timber` and `ore`, as the deploy before the rename wrote them: put past
+ * the repository, whose entity states today's ids alone, as the migration
+ * reads them.
+ */
+async function putOld(tables: Tables, p: string, holdings: Partial<Record<FormerMaterial, number>>): Promise<void> {
+  for (const [material, balance] of Object.entries(holdings)) {
+    await db.send(new PutCommand({ TableName: tables.player, Item: whole("holding", { ...playerKeys.holding(p, at, material), playerId: p, location: at, material, balance }) }));
+  }
+}
 
 /** Thrown by a test's `pause`, carrying where the pass stopped. */
 class Paused extends Error {
@@ -104,7 +112,7 @@ describe("the migration 0002-copper-ore-and-pine-logs", () => {
     const { tables, repo: mine } = await own();
     const p = newPlayer();
     await putCamp(db, tables, p, at, 1, 1);
-    await putOld(db, tables.player, p, at, { timber: 70, ore: 20 });
+    await putOld(tables, p, { timber: 70, ore: 20 });
     await mine.setBalance(p, at, "pine-logs", 50);
     expect(await pass(tables)).toMatchObject({ changed: 2 });
     expect(await balances(mine, p, at)).toEqual({ "pine-logs": CAP, "copper-ore": 20 });
@@ -122,11 +130,11 @@ describe("the migration 0002-copper-ore-and-pine-logs", () => {
     const { tables, repo: mine } = await own();
     const p = newPlayer();
     await putCamp(db, tables, p, at, 1, 1);
-    await putOld(db, tables.player, p, at, { timber: 90 });
+    await putOld(tables, p, { timber: 90 });
     expect(await pass(tables)).toMatchObject({ changed: 1 });
     expect(await pass(tables)).toMatchObject({ changed: 0 });
     // The previous deploy settles an adventure it started, under the old id.
-    await putOld(db, tables.player, p, at, { timber: 30 });
+    await putOld(tables, p, { timber: 30 });
     expect(await pass(tables, { pass: 2 })).toMatchObject({ changed: 1 });
     expect(await balances(mine, p, at)).toEqual({ "pine-logs": CAP });
     expect(await foldEntry(tables, p, 1, "pine-logs")).toBeUndefined();
@@ -136,12 +144,12 @@ describe("the migration 0002-copper-ore-and-pine-logs", () => {
   it("is given its pass's number by the runner, one for each version that runs it", async () => {
     const { tables, repo: mine } = await own();
     const p = newPlayer();
-    await putOld(db, tables.player, p, at, { ore: 40 });
+    await putOld(tables, p, { ore: 40 });
     const run = (version: string, previousVersion: string) => runMigrations(MIGRATIONS, { client: db, tables, version, previousVersion, timeLeftMs: () => 300_000 });
     const first = await run(VERSION, PREVIOUS_VERSION);
     expect(first.migrations.find((m) => m.name === NAME)?.lastPass).toMatchObject({ changed: 1 });
     expect(await balances(mine, p, at)).toEqual({ "copper-ore": 40 });
-    await putOld(db, tables.player, p, at, { ore: 80 });
+    await putOld(tables, p, { ore: 80 });
     const later = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     const second = await run(later, VERSION);
     expect(second.migrations.find((m) => m.name === NAME)).toMatchObject({ passes: 2, lastPass: { changed: 1 } });
@@ -156,7 +164,7 @@ describe("the migration 0002-copper-ore-and-pine-logs", () => {
     const players = range(60).map(() => newPlayer());
     await Promise.all(players.map(async (p) => {
       await putCamp(db, tables, p, at, 1, 1);
-      await putOld(db, tables.player, p, at, { timber: 10 });
+      await putOld(tables, p, { timber: 10 });
     }));
     let calls = 0;
     let checkpoint: unknown;
@@ -176,26 +184,26 @@ describe("the migration 0002-copper-ore-and-pine-logs", () => {
     for (const p of players) expect(await balances(mine, p, at)).toEqual({ "pine-logs": 10 });
   });
 
-  it("loses nothing to a hub write that folds the same holding between the migration's read and its write", async () => {
+  it("loses nothing to a hub credit of the new holding between the migration's read and its write", async () => {
     const { tables, repo: mine } = await own();
     const p = newPlayer();
     await putCamp(db, tables, p, at, 1, 1);
-    await putOld(db, tables.player, p, at, { timber: 30 });
+    await putOld(tables, p, { timber: 30 });
     await mine.setBalance(p, at, "pine-logs", 20);
     const client = racing(() => grantResources(mine, p, at, randomUUID(), [{ material: "pine-logs", amount: 10 }]));
-    // The grant folded the old item first, so the migration finds it gone on its second read and changes nothing.
-    expect(await pass(tables, { client })).toMatchObject({ changed: 0 });
+    // The grant moved the new item, so the migration's fold misses its condition, reads again and folds onto the grant's.
+    expect(await pass(tables, { client })).toMatchObject({ changed: 1 });
     expect(client.ran()).toBe(true);
     expect(await balances(mine, p, at)).toEqual({ "pine-logs": 60 });
     expect(await oldItem(tables, p, "timber")).toBeUndefined();
   });
 
-  it("loses nothing to a hub write that read the old holding before the migration folded it, wherever the migration lands", async () => {
+  it("loses nothing to a hub credit that read the new holding before the migration folded into it, wherever the migration lands", async () => {
     const { tables, repo: mine } = await own();
     const interleavings = await everyInterleaving(async (k) => {
       const p = newPlayer();
       await putCamp(db, tables, p, at, 1, 1);
-      await putOld(db, tables.player, p, at, { timber: 30 });
+      await putOld(tables, p, { timber: 30 });
       await mine.setBalance(p, at, "pine-logs", 20);
       const late = winnerBefore(mine, k, () => pass(tables));
       const requestId = randomUUID();
@@ -211,160 +219,13 @@ describe("the migration 0002-copper-ore-and-pine-logs", () => {
   });
 });
 
-describe("the hub's fold of an old holding", () => {
-  it("reads a resource stored under both ids as the two balances' sum up to the cap, and says what folding it would lose", async () => {
+describe("a holding under an old id, after the migration", () => {
+  it("is not read by the hub, which reads a camp's holdings under today's ids alone", async () => {
     const p = newPlayer();
     await putCamp(db, shared, p, at, 1, 1);
-    await putOld(db, shared.player, p, at, { timber: 70 });
-    await stock(repo, p, at, { "pine-logs": 50 });
-    const camp = await repo.camp(p, at);
-    expect(camp.holdings).toEqual([{ material: "pine-logs", balance: CAP }]);
-    expect(camp.unfolded).toEqual([{ material: "pine-logs", former: "timber", current: 50, old: 70, lost: 120 - CAP }]);
-  });
-
-  it("folds a credit's resource into one item, the cap's loss in a ledger entry of its own beside the credit's", async () => {
-    const p = newPlayer();
-    await putCamp(db, shared, p, at, 1, 1);
-    await putOld(db, shared.player, p, at, { timber: 70 });
-    await stock(repo, p, at, { "pine-logs": 50 });
-    const requestId = randomUUID();
-    const granted = await grantResources(repo, p, at, requestId, [{ material: "pine-logs", amount: 5 }]);
-    expect(granted.lost).toEqual([{ material: "pine-logs", amount: 5 }]);
-    expect(await balances(repo, p, at)).toEqual({ "pine-logs": CAP });
-    expect(await oldItem(shared, p, "timber")).toBeUndefined();
-    const cause = grantCause(requestId);
-    expect(await storedItem(db, shared.player, playerKeys.ledger(p, cause, "fold-grant#pine-logs"))).toMatchObject({ material: "pine-logs", delta: 0, lost: 120 - CAP });
-    expect(await storedItem(db, shared.player, playerKeys.ledger(p, cause, "grant#pine-logs"))).toMatchObject({ delta: 0, lost: 5 });
-  });
-
-  it("folds a recruit's cost, paid from the old item and the new together", async () => {
-    const p = newPlayer();
-    await putCamp(db, shared, p, at, 1, 1);
-    await putOld(db, shared.player, p, at, { timber: 15 });
-    await stock(repo, p, at, { "pine-logs": 10 });
-    const requestId = randomUUID();
-    await recruitHero(repo, p, at, "villager", requestId);
-    expect(await balances(repo, p, at)).toEqual({ "pine-logs": 5 });
-    expect(await oldItem(shared, p, "timber")).toBeUndefined();
-    expect(await storedItem(db, shared.player, playerKeys.ledger(p, requestId, "debit#pine-logs"))).toMatchObject({ material: "pine-logs", delta: -20 });
-  });
-
-  it("folds a build's cost, with the old item alone where the new one was never written", async () => {
-    const p = newPlayer();
-    const cost = must(FACILITIES.mine.levels[0], "the mine's first level").cost;
-    const logs = must(cost.find((c) => c.material === "pine-logs"), "the mine's pine logs").amount;
-    await putCamp(db, shared, p, at, 1, 1);
-    await putOld(db, shared.player, p, at, { timber: logs });
-    await stock(repo, p, at, Object.fromEntries(cost.filter((c) => c.material !== "pine-logs").map((c) => [c.material, c.amount])));
-    const camp = await buildFacility(repo, p, at, "mine", 1);
-    expect(camp.facilities).toEqual({ mine: 1 });
-    expect((await balances(repo, p, at))["pine-logs"]).toBe(0);
-    expect(await oldItem(shared, p, "timber")).toBeUndefined();
-  });
-
-  it("folds a warehouse's build at the cap of the level it builds, so the build loses nothing the new level holds", async () => {
-    const p = newPlayer();
-    const cost = must(FACILITIES.warehouse.levels[1], "the warehouse's second level").cost;
-    const logs = must(cost.find((c) => c.material === "pine-logs"), "the warehouse's pine logs").amount;
-    await putCamp(db, shared, p, at, 1, 1);
-    await putOld(db, shared.player, p, at, { timber: 80 });
-    await stock(repo, p, at, Object.fromEntries(cost.map((c) => [c.material, c.material === "pine-logs" ? 60 : c.amount])));
-    const camp = await buildFacility(repo, p, at, "warehouse", 2);
-    expect(camp.warehouseLevel).toBe(2);
-    // 140 is over the first level's cap and under the second's.
-    expect((await balances(repo, p, at))["pine-logs"]).toBe(140 - logs);
-    expect(await oldItem(shared, p, "timber")).toBeUndefined();
-  });
-});
-
-/**
- * A fold holds both items at the balances read and the warehouse at the level
- * read, so any write to either between a verb's read and its transaction
- * misses it though the camp may still cover the cost; the verb runs again on
- * a fresh read (graphql.md, rules 18 and 20). The caravan's load is raced in
- * caravan.test.ts.
- */
-describe("the hub's fold of an old holding, raced", () => {
-  /** Stands for a warehouse build that commits between a verb's read and its transaction. */
-  const raiseWarehouse = (p: string) =>
-    db.send(new UpdateCommand({ TableName: shared.player, Key: playerKeys.camp(p, at), UpdateExpression: "SET warehouseLevel = :two", ExpressionAttributeValues: { ":two": 2 } }));
-
-  it("recruits, at every point a grant of the folded resource can land, from the camp as it is after the grant", async () => {
-    const interleavings = await everyInterleaving(async (k) => {
-      const p = newPlayer();
-      await putCamp(db, shared, p, at, 1, 1);
-      await putOld(db, shared.player, p, at, { timber: 15 });
-      await stock(repo, p, at, { "pine-logs": 10 });
-      const late = winnerBefore(repo, k, () => grantResources(repo, p, at, randomUUID(), [{ material: "pine-logs", amount: 5 }]));
-      const requestId = randomUUID();
-      const hero = await recruitHero(late.repo, p, at, "villager", requestId);
-      if (!late.ran()) return false;
-      expect(hero.id, `k=${k}`).toBe(requestId);
-      expect(await balances(repo, p, at), `k=${k}`).toEqual({ "pine-logs": 10 });
-      expect(await oldItem(shared, p, "timber")).toBeUndefined();
-      return true;
-    });
-    expect(interleavings).toBeGreaterThan(0);
-  });
-
-  it("builds, at every point a grant of the folded resource can land, from the camp as it is after the grant", async () => {
-    const cost = must(FACILITIES.mine.levels[0], "the mine's first level").cost;
-    const logs = must(cost.find((c) => c.material === "pine-logs"), "the mine's pine logs").amount;
-    const interleavings = await everyInterleaving(async (k) => {
-      const p = newPlayer();
-      await putCamp(db, shared, p, at, 1, 1);
-      await putOld(db, shared.player, p, at, { timber: logs });
-      await stock(repo, p, at, Object.fromEntries(cost.filter((c) => c.material !== "pine-logs").map((c) => [c.material, c.amount])));
-      const late = winnerBefore(repo, k, () => grantResources(repo, p, at, randomUUID(), [{ material: "pine-logs", amount: 5 }]));
-      const camp = await buildFacility(late.repo, p, at, "mine", 1);
-      if (!late.ran()) return false;
-      expect(camp.facilities, `k=${k}`).toEqual({ mine: 1 });
-      expect((await balances(repo, p, at))["pine-logs"], `k=${k}`).toBe(5);
-      expect(await oldItem(shared, p, "timber")).toBeUndefined();
-      return true;
-    });
-    expect(interleavings).toBeGreaterThan(0);
-  });
-
-  it("recruits, at every point a warehouse build can land, folding up to the cap of the level built and losing nothing", async () => {
-    const interleavings = await everyInterleaving(async (k) => {
-      const p = newPlayer();
-      await putCamp(db, shared, p, at, 1, 1);
-      await putOld(db, shared.player, p, at, { timber: 80 });
-      await stock(repo, p, at, { "pine-logs": 60 });
-      const late = winnerBefore(repo, k, () => raiseWarehouse(p));
-      const requestId = randomUUID();
-      await recruitHero(late.repo, p, at, "villager", requestId);
-      if (!late.ran()) return false;
-      // 140 is over the first level's cap and under the second's; the villager costs 20.
-      expect(await balances(repo, p, at), `k=${k}`).toEqual({ "pine-logs": 120 });
-      expect(await storedItem(db, shared.player, playerKeys.ledger(p, requestId, "fold-debit#pine-logs")), `k=${k}`).toBeUndefined();
-      return true;
-    });
-    expect(interleavings).toBeGreaterThan(0);
-  });
-
-  it("builds, at every point a warehouse build can land, folding up to the cap of the level built and losing nothing", async () => {
-    const cost = must(FACILITIES.mine.levels[0], "the mine's first level").cost;
-    const logs = must(cost.find((c) => c.material === "pine-logs"), "the mine's pine logs").amount;
-    const interleavings = await everyInterleaving(async (k) => {
-      const p = newPlayer();
-      await putCamp(db, shared, p, at, 1, 1);
-      await putOld(db, shared.player, p, at, { timber: 80 });
-      await stock(repo, p, at, { ...Object.fromEntries(cost.filter((c) => c.material !== "pine-logs").map((c) => [c.material, c.amount])), "pine-logs": 60 });
-      // The build reads the camp again after its transaction, and a warehouse built after that is no race.
-      const built = { after: false };
-      const late = winnerBefore(repo, k, async () => {
-        built.after = (await repo.camp(p, at)).facilities.mine === 1;
-        await raiseWarehouse(p);
-      });
-      const camp = await buildFacility(late.repo, p, at, "mine", 1);
-      if (!late.ran()) return false;
-      expect(camp.facilities, `k=${k}`).toEqual({ mine: 1 });
-      expect((await balances(repo, p, at))["pine-logs"], `k=${k}`).toBe(built.after ? CAP - logs : 140 - logs);
-      return true;
-    });
-    expect(interleavings).toBeGreaterThan(0);
+    await stock(repo, p, at, { "pine-logs": 20 });
+    await putOld(shared, p, { timber: 30, ore: 5 });
+    expect(await balances(repo, p, at)).toEqual({ "pine-logs": 20 });
   });
 });
 

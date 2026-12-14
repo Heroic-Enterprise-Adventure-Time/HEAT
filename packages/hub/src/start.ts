@@ -35,7 +35,6 @@ import {
   HeroChanged,
   InsufficientBalance,
   LocationLocked,
-  type OriginRead,
   type Repository,
 } from "./db/repository.js";
 import { campLocation, refuseNoCamp } from "./locations.js";
@@ -321,12 +320,12 @@ async function startOnce(
     const capacity = hallCapacity(there.hallLevel);
     if (there.activeHeroes + caravan.staying.length > capacity) return refuseCaravan(new HallFull(`the heroes hall at ${destination.name} has no room for everyone who stays`));
     const named = riders.map((rider) => ({ heroId: rider.id, name: rider.name }));
-    return { caravan: { destination: destination.id, cargo: [...caravan.cargo], staying: [...caravan.staying], riders: named }, destination: there, capacity, origin };
+    return { caravan: { destination: destination.id, cargo: [...caravan.cargo], staying: [...caravan.staying], riders: named }, destination: there, capacity };
   };
   const carrying = await checkCaravan();
-  /** The items against what the camp holds beyond a cargo of the same resource, and the camp as read, for their debit. */
-  const checkItems = async (): Promise<OriginRead | undefined> => {
-    if (items.length === 0) return undefined;
+  /** The items against what the camp holds beyond a cargo of the same resource. */
+  const checkItems = async (): Promise<void> => {
+    if (items.length === 0) return;
     const origin = await repo.camp(playerId, at.id);
     const short = items
       .map(({ material, amount }) => {
@@ -338,9 +337,8 @@ async function startOnce(
       const words = short.map((i) => `${amountWords(i.material, i.amount)}, and the camp has ${i.balance}`).join("; ");
       return refuseCaravan(new InsufficientResources(`the party would take ${words}`, short));
     }
-    return origin;
   };
-  const itemsFrom = await checkItems();
+  await checkItems();
 
   const snapshot: AdventureSnapshot = { version, jobId: job.id, heroes: heroes.map(snapshotHero), items: [...items] };
   try {
@@ -352,7 +350,7 @@ async function startOnce(
       snapshot,
       version,
       startedAt: now.toISOString(),
-    }, needs, carrying, itemsFrom);
+    }, needs, carrying);
   } catch (e) {
     // The transaction's own check of an unlock, which the reads above passed: an unlock is never taken away, so
     // nothing explains it but a read. The one that failed is the destination's where the origin needs none.
