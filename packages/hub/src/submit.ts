@@ -199,20 +199,19 @@ export function settlement(
   };
 }
 
-/** What a credit reads of the camp it goes to: the warehouse's level, the holdings, and the resources stored under an old id too. */
-export type CreditedCamp = Pick<Camp, "warehouseLevel" | "holdings" | "unfolded">;
+/** What a credit reads of the camp it goes to: the warehouse's level and the holdings. */
+export type CreditedCamp = Pick<Camp, "warehouseLevel" | "holdings">;
 
 /**
  * Each resource credited up to the warehouse's cap at its level, from the
- * holdings read, the rest lost; a resource stored under its old id too takes
- * its old item as read, for the credit to fold (decision 0068).
+ * holdings read, the rest lost.
  */
 export function cappedCredits(rewards: readonly Reward[], camp: CreditedCamp): CappedCredit[] {
   const cap = warehouseCapacity(camp.warehouseLevel);
   return [...byMaterial(rewards)].map(([material, amount]) => {
     const read = camp.holdings.find((h) => h.material === material)?.balance ?? null;
     const credit = clamp(cap - (read ?? 0), 0, amount);
-    return { material, read, credit, lost: amount - credit, fold: camp.unfolded.find((u) => u.material === material) };
+    return { material, read, credit, lost: amount - credit };
   });
 }
 
