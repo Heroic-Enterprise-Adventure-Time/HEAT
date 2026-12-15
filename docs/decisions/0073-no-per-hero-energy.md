@@ -1,6 +1,6 @@
 # 0073: No per-hero energy: compositions vary by the heroes there are to pick, not by taking heroes away
 
-- **Status:** Decided. Nothing was built.
+- **Status:** Decided
 - **Date:** 2026-12-14
 - **Settles:** Issue-337: whether each hero has energy that a job costs. The owner raised it on 2026-11-19 and decided against it on 2026-12-14, in the Issue-337 session.
 
