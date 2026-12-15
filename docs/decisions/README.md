@@ -98,3 +98,4 @@ The design and architecture documents say what is true now. They are edited as t
 | [0070](0070-crafting-a-mini-game-the-hub-replays-and-items-for-the-party.md) | Crafting: recipes at a facility, a mini game the hub replays, and items a party takes on an adventure | Decided, amended |
 | [0071](0071-pull-request-target-allowed-by-an-actions-policy.md) | `pull_request_target` allowed for the two plan workflows by a repository Actions event policy | Decided, amended |
 | [0072](0072-a-node-is-struck-the-weakest-in-reach-first.md) | No ability for a node: a node is struck, the weakest in reach first, and its look goes by what is hit | Decided, amended |
+| [0073](0073-no-per-hero-energy.md) | No per-hero energy: compositions vary by the heroes there are to pick, not by taking heroes away | Decided |
