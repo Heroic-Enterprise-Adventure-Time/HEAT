@@ -209,7 +209,7 @@ jobs:
           path: client/
 
       - name: Assume the apply role through GitHub's OIDC provider
-        uses: aws-actions/configure-aws-credentials@v6.3.1
+        uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: arn:aws:iam::${{ env.ACCOUNT_ID }}:role/heat-sandbox-apply
           role-session-name: sandbox-apply-${{ env.ISSUE }}
@@ -505,7 +505,7 @@ jobs:
           path: dist/
 
       - name: Assume the apply role through GitHub's OIDC provider
-        uses: aws-actions/configure-aws-credentials@v6.3.1
+        uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: arn:aws:iam::${{ env.ACCOUNT_ID }}:role/heat-sandbox-apply
           role-session-name: sandbox-destroy-${{ env.ISSUE }}
@@ -587,7 +587,7 @@ jobs:
         uses: $/.github/actions/terraform
 
       - name: Assume the apply role through GitHub's OIDC provider
-        uses: aws-actions/configure-aws-credentials@v6.3.1
+        uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: arn:aws:iam::${{ env.ACCOUNT_ID }}:role/heat-sandbox-apply
           role-session-name: sandbox-sweep
